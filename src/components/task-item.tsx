@@ -101,10 +101,13 @@ export function TaskItem({
           <GhostButton accessibilityLabel="Move" onPress={() => setMenu(true)}>
             <Text style={s.act}>⋯</Text>
           </GhostButton>
-          <RemoveButton
-            accessibilityLabel={inDay && task.area ? "Remove from this day" : "Remove"}
-            onPress={() => (inDay && task.area ? ops.unschedule(task) : ops.remove(task.id))} />
         </>
+      ) : null}
+      {/* ✕ is always there (to drop a task at once); in tight boxes only while you're on the task. */}
+      {showActions || !compact ? (
+        <RemoveButton
+          accessibilityLabel={inDay && task.area ? "Remove from this day" : "Remove"}
+          onPress={() => (inDay && task.area ? ops.unschedule(task) : ops.remove(task.id))} />
       ) : null}
 
       {timeSheet ? (
