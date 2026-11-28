@@ -52,6 +52,8 @@ export function useTaskOps() {
   const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   // Id of a task just created from this screen, so its input can take focus once.
   const [focusId, setFocusId] = useState<string | null>(null);
+  // Lines written this visit: a full day box keeps showing them instead of folding them away.
+  const [recent, setRecent] = useState<ReadonlySet<string>>(() => new Set());
 
   const eachSlice = useCallback(
     (fn: (rows: TaskRow[]) => TaskRow[]) => qc.setQueriesData<TaskRow[]>({ queryKey: ["tasks"] }, (rows) => (rows ? fn(rows) : rows)),
@@ -85,11 +87,12 @@ export function useTaskOps() {
   const ops = useMemo(
     () => ({
       /** Create a task at a placement (area column, a day, or loose within a week). */
-      add(placement: Placement, weekStart: string, text = "", position = 0, opts: { done?: boolean; wasFocus?: boolean } = {}) {
+      add(placement: Placement, weekStart: string, text = "", position = 0, opts: { done?: boolean; wasFocus?: boolean; focus?: boolean } = {}) {
         const id = Crypto.randomUUID();
         const cols = placementColumns(placement, weekStart);
         add.mutate({ id, text, done: !!opts.done, position, ...(opts.wasFocus ? { was_focus: true } : {}), ...cols });
-        if (!opts.done) setFocusId(id); // a new empty line gets the cursor; a filed done one doesn't
+        if (!opts.done) setRecent((r) => new Set(r).add(id));
+        if (!opts.done && opts.focus !== false) setFocusId(id); // a new empty line gets the cursor; a filed done one or one written in a blank row doesn't
         return id;
       },
       setText(id: string, text: string) {
@@ -167,7 +170,7 @@ export function useTaskOps() {
     [add, persist, del, eachSlice, invalidate],
   );
 
-  return useMemo(() => ({ ...ops, focusId }), [ops, focusId]);
+  return useMemo(() => ({ ...ops, focusId, recent }), [ops, focusId, recent]);
 }
 
 export type TaskOps = ReturnType<typeof useTaskOps>;

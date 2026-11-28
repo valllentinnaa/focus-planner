@@ -258,27 +258,60 @@ export function Rule({ dashed }: { dashed?: boolean }) {
   return <View style={[s.rule, dashed && { borderStyle: "dashed" }]} />;
 }
 
-/** Decorative empty ruled rows, like the paper planner. Tapping one adds a task when onAdd is set. */
-export function BlankRows({ count, size = 18, onAdd }: { count: number; size?: number; onAdd?: () => void }) {
+/**
+ * Empty ruled rows, like the paper planner. With onWrite, each row is a real place to type: the
+ * phone puts the cursor right in it (no blank item made first and focused later, which iPhones
+ * don't allow), and a task is only made once something is written (Enter or tapping away).
+ * With onAdd (older use), tapping a row calls it.
+ */
+export function BlankRows({ count, size = 18, onAdd, onWrite }: { count: number; size?: number; onAdd?: () => void; onWrite?: (text: string) => void }) {
   if (count <= 0) return null;
   return (
     <>
-      {Array.from({ length: count }).map((_, i) => (
-        <Pressable
-          key={`blank-${i}`}
-          onPress={onAdd}
-          disabled={!onAdd}
-          accessibilityRole={onAdd ? "button" : undefined}
-          accessibilityLabel={onAdd ? "Add a line" : undefined}
-          style={s.blankRow}
-        >
-          <CheckBox size={size} checked={false} faint />
-          <View style={{ flex: 1 }}>
-            <Rule dashed />
-          </View>
-        </Pressable>
-      ))}
+      {Array.from({ length: count }).map((_, i) =>
+        onWrite ? (
+          <DraftRow key={`blank-${i}`} size={size} onWrite={onWrite} />
+        ) : (
+          <Pressable
+            key={`blank-${i}`}
+            onPress={onAdd}
+            disabled={!onAdd}
+            accessibilityRole={onAdd ? "button" : undefined}
+            accessibilityLabel={onAdd ? "Add a line" : undefined}
+            style={s.blankRow}
+          >
+            <CheckBox size={size} checked={false} faint />
+            <View style={{ flex: 1 }}>
+              <Rule dashed />
+            </View>
+          </Pressable>
+        ),
+      )}
     </>
+  );
+}
+
+function DraftRow({ size, onWrite }: { size: number; onWrite: (text: string) => void }) {
+  const [text, setText] = useState("");
+  const commit = () => {
+    const t = text.trim();
+    if (t) onWrite(t);
+    setText("");
+  };
+  return (
+    <View style={s.blankRow}>
+      <CheckBox size={size} checked={false} faint />
+      <RuleInput
+        value={text}
+        onChangeText={setText}
+        onSubmitEditing={commit}
+        onBlur={commit}
+        submitBehavior="submit"
+        blurOnSubmit={false}
+        accessibilityLabel="Add a line"
+        style={{ flex: 1, fontSize: size <= 16 ? 13 : 14 }}
+      />
+    </View>
   );
 }
 

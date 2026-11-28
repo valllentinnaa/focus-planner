@@ -73,7 +73,7 @@ export default function MonthScreen() {
             <BlankRows
               count={Math.max(0, 6 - monthRows.length)}
               size={16}
-              onAdd={() => ops.add({ kind: "loose" }, toISO(mondayOf(weeks[currentWeekIndex]!.start)))}
+              onWrite={(text) => ops.add({ kind: "loose" }, toISO(mondayOf(weeks[currentWeekIndex]!.start)), text, monthRows.length, { focus: false })}
             />
           </View>
           <GhostButton onPress={() => setAdding({ weekIndex: currentWeekIndex })} style={{ marginTop: 4 }}>+ Add</GhostButton>
@@ -102,7 +102,7 @@ export default function MonthScreen() {
                     <BlankRows
                       count={Math.max(0, 4 - rows.length)}
                       size={16}
-                      onAdd={() => ops.add({ kind: "loose" }, toISO(mondayOf(week.start)))}
+                      onWrite={(text) => ops.add({ kind: "loose" }, toISO(mondayOf(week.start)), text, rows.length, { focus: false })}
                     />
                   </View>
                   <GhostButton onPress={() => setAdding({ weekIndex: index })} style={{ marginTop: 8 }}>+ Add</GhostButton>

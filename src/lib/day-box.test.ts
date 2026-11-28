@@ -61,3 +61,11 @@ describe("pickTasks / blankRowsFor", () => {
     expect(taskRoomFor(5)).toBe(2);
   });
 });
+
+describe("pickTasks keeps just-written lines in view", () => {
+  it("shows a pinned task even on a full day", () => {
+    const items = ["a", "b", "c", "d", "e", "f"].map((text) => ({ text, done: false }));
+    const { shown } = pickTasks(items, 4, (t) => t.text === "f");
+    expect(shown.map((t) => t.text)).toEqual(["a", "b", "c", "d", "f"]);
+  });
+});

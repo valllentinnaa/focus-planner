@@ -96,7 +96,7 @@ export default function QuarterScreen() {
                     stepOps={stepOps}
                   />
                 ))}
-                <BlankRows count={Math.max(0, 6 - list.length)} onAdd={() => addGoal(area, list.length)} />
+                <BlankRows count={Math.max(0, 6 - list.length)} onWrite={(text) => quarter && goalOps.add({ quarter_id: quarter.id, area, text, position: list.length })} />
               </View>
               <GhostButton style={{ marginTop: space.md }} onPress={() => addGoal(area, list.length)}>
                 + Add line

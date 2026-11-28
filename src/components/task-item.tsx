@@ -78,7 +78,11 @@ export function TaskItem({
         }}
         onBlur={() => {
           moveTimeOut();
-          hideTimer.current = setTimeout(() => setActive(false), 250);
+          hideTimer.current = setTimeout(() => {
+            setActive(false);
+            // Left empty: drop it, so blank items never pile up out of sight.
+            if (!task.text.trim() && !task.habit_id) ops.remove(task.id);
+          }, 250);
         }}
         onSubmitEditing={moveTimeOut}
         style={[{ flex: 1, fontSize: compact ? 13 : 14 }, task.done && s.done, tint ? { color: tint } : null, tint && task.done ? s.tintDone : null]}

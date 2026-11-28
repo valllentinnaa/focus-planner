@@ -24,9 +24,10 @@ export function pickEvents<E extends Ev>(events: E[], isToday: boolean, now: Dat
  * is always shown on top of that — otherwise clicking the empty row on a full day would add a
  * line you can't see to write in.
  */
-export function pickTasks<T extends { done: boolean; text?: string }>(items: T[], max = DAY_BOX_MAX_TASKS) {
+export function pickTasks<T extends { done: boolean; text?: string }>(items: T[], max = DAY_BOX_MAX_TASKS, pinned: (t: T) => boolean = () => false) {
   if (items.length <= max) return { shown: items, hidden: 0, hiddenOpen: 0 };
-  const blank = (t: T) => t.text !== undefined && !t.text.trim();
+  // Blank ones, and ones you just wrote (pinned), always show — never folded out of sight.
+  const blank = (t: T) => (t.text !== undefined && !t.text.trim()) || pinned(t);
   const open = items.filter((t) => !t.done && !blank(t));
   const keep = new Set<T>([...open.slice(0, max), ...items.filter(blank)]);
   for (const t of items) if (keep.size < max && t.done) keep.add(t);

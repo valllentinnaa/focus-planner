@@ -20,7 +20,7 @@ import { AREAS, AREA_LABELS } from "@/lib/tasks";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { PageTitle, Screen, SwipePager, useIsWide, useScreenScroll } from "@/components/screen";
 import { DateNav } from "@/components/date-nav";
-import { BlankRows, GhostButton, RuleInput, RuledArea, SectionLabel } from "@/components/ui";
+import { BlankRows, RuleInput, RuledArea, SectionLabel } from "@/components/ui";
 import { TaskItem } from "@/components/task-item";
 import { MealRow } from "@/components/meal-row";
 import { useMeals } from "@/data/food";
@@ -165,11 +165,8 @@ export default function WeekScreen() {
                     ))
                   : null}
                 {byArea[area]!.map((t) => <TaskItem key={t.id} task={t} ops={ops} draggable showDay />)}
-                <BlankRows count={Math.max(0, 5 - byArea[area]!.length)} onAdd={() => ops.add({ kind: "area", area }, key, "", byArea[area]!.length)} />
+                <BlankRows count={Math.max(1, 5 - byArea[area]!.length)} onWrite={(text) => ops.add({ kind: "area", area }, key, text, byArea[area]!.length, { focus: false })} />
               </View>
-              <GhostButton onPress={() => ops.add({ kind: "area", area }, key, "", byArea[area]!.length)} style={{ marginTop: 4 }}>
-                + add
-              </GhostButton>
             </DropZone>
           ))}
           {loose.length ? (
@@ -279,7 +276,7 @@ function DayBox({ label, iso, isToday, markRef, tasks, events, eventsLoading, on
   // 6 lines in all, so a busy past day doesn't make its row of boxes tall. Finished things fold first.
   const ev = pickEvents(events, isToday, now);
   const room = taskRoomFor(ev.shown.length);
-  const tk = pickTasks(tasks, room);
+  const tk = pickTasks(tasks, room, (t) => ops.recent.has(t.id));
   const shownMeals = meals.slice(0, Math.max(0, room - tk.shown.length));
   const hiddenMeals = meals.length - shownMeals.length;
   const hidden = ev.hidden + tk.hidden + hiddenMeals;
@@ -317,11 +314,11 @@ function DayBox({ label, iso, isToday, markRef, tasks, events, eventsLoading, on
           ),
         )}
         {/* Always room to write a new task. */}
-        <BlankRows count={blankRowsFor(ev.shown.length + tk.shown.length + shownMeals.length)} size={16} onAdd={() => ops.add({ kind: "day", date: iso }, weekStart)} />
+        <BlankRows count={blankRowsFor(ev.shown.length + tk.shown.length + shownMeals.length)} size={16} onWrite={(text) => ops.add({ kind: "day", date: iso }, weekStart, text, tasks.length, { focus: false })} />
       </View>
       {/* Footer: add on the left; what's folded away (opens the day) on the right. */}
       <View style={s.foot}>
-        <GhostButton onPress={() => ops.add({ kind: "day", date: iso }, weekStart)}>+ add</GhostButton>
+        <View />
         {fit.hidden ? (
           <Pressable onPress={onOpen} hitSlop={6} style={s.more} accessibilityRole="button" accessibilityLabel={`${foldLabel(fit.hidden, hiddenOpen)} on ${label}. Open the day`}>
             <Text style={s.moreText}>{foldLabel(fit.hidden, hiddenOpen)} →</Text>

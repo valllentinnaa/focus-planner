@@ -15,7 +15,7 @@ import { Columns, Column, PageTitle, Screen, useIsWide } from "@/components/scre
 import { DayFocus } from "@/components/day-focus";
 import { FromMyWeek } from "@/components/from-my-week";
 import { DateNav } from "@/components/date-nav";
-import { GhostButton, RuledArea, SectionLabel } from "@/components/ui";
+import { BlankRows, RuledArea, SectionLabel } from "@/components/ui";
 import { TaskItem } from "@/components/task-item";
 import { CalendarEventRow, EventsLoading } from "@/components/calendar-event";
 import { useCalendarEvents, useCalendarOps } from "@/data/calendar";
@@ -215,10 +215,13 @@ export default function TodayScreen() {
                 )}
               </View>
               {show("tasks") ? (
-                <View style={s.addRow}>
-                  <GhostButton onPress={() => ops.add({ kind: "day", date: iso }, toISO(monday))}>+ Add item</GhostButton>
-                  <FromMyWeek iso={iso} weekStart={toISO(monday)} ops={ops} />
-                </View>
+                <>
+                  {/* Write straight into the empty line (an empty item is never made). */}
+                  <BlankRows count={1} onWrite={(text) => ops.add({ kind: "day", date: iso }, toISO(monday), text, tasks.length, { focus: false })} />
+                  <View style={s.addRow}>
+                    <FromMyWeek iso={iso} weekStart={toISO(monday)} ops={ops} />
+                  </View>
+                </>
               ) : null}
             </View>
             ) : null}
