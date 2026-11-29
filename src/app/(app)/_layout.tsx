@@ -4,6 +4,7 @@ import { takePendingLink } from "@/data/circles";
 import { useSettings } from "@/data/profile";
 import { colors } from "@/theme/tokens";
 import { preloadPages } from "@/lib/preload-pages";
+import { useWeeklyPlanning } from "@/data/weekly-planning";
 
 export const unstable_settings = { anchor: "index" };
 
@@ -19,6 +20,9 @@ export default function AppLayout() {
       .then((path) => path && router.push(path))
       .catch(() => undefined);
   }, [ready, router]);
+
+  // Sunday's "Weekly planning" task, once per week.
+  useWeeklyPlanning(ready, settings.weeklyPlanning);
 
   // Web: fetch the other pages' code in the background once the app is idle.
   useEffect(() => {

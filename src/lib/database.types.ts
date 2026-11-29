@@ -30,6 +30,9 @@ export type ProfileRow = {
   /** { work: "sky", … } — swatch names; see lib/area-colors. */
   area_colors?: unknown;
   show_area_colors?: boolean;
+  /** Add "Weekly planning" to every Sunday. */
+  weekly_planning?: boolean;
+  weekly_planning_through?: string | null;
 } & Timestamps;
 
 export type WeekRow = {

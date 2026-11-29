@@ -80,6 +80,11 @@ export default function SettingsScreen() {
       <View style={s.col}>
         <AppearanceSection />
 
+        <View>
+          <SectionLabel>Week</SectionLabel>
+          <Toggle label="Add “Weekly planning” every Sunday" value={settings.weeklyPlanning} onChange={(on) => update({ weeklyPlanning: on })} />
+        </View>
+
         <PagesSection />
         <Link href="/daily-settings" asChild>
           <Pressable style={s.navRow} accessibilityRole="link">
