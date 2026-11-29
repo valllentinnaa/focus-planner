@@ -20,7 +20,7 @@ import { AREAS, AREA_LABELS } from "@/lib/tasks";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { PageTitle, Screen, SwipePager, useIsWide, useScreenScroll } from "@/components/screen";
 import { DateNav } from "@/components/date-nav";
-import { BlankRows, RuleInput, RuledArea, SectionLabel } from "@/components/ui";
+import { BlankRows, GhostButton, RuleInput, RuledArea, SectionLabel } from "@/components/ui";
 import { TaskItem } from "@/components/task-item";
 import { MealRow } from "@/components/meal-row";
 import { useMeals } from "@/data/food";
@@ -39,6 +39,8 @@ export default function WeekScreen() {
   const wide = useIsWide();
   const { settings, loading: settingsLoading } = useSettings();
   const [weekStart, setWeekStart] = useState(() => mondayOf(new Date()));
+  // "+ From my 12W": the new-week picker, any time.
+  const [pickFrom12w, setPickFrom12w] = useState(false);
   const setWeekStartState = (d: Date) => setWeekStart(mondayOf(d));
   const key = weekKey(weekStart);
   const prevKey = weekKey(addWeeks(weekStart, -1));
@@ -100,9 +102,11 @@ export default function WeekScreen() {
     <Screen>
       <NewWeekDialog
         enabled={key === weekKey(new Date()) && !doc.promptDismissed}
+        manual={pickFrom12w}
+        onCloseManual={() => setPickFrom12w(false)}
         onDismiss={() => patch({ promptDismissed: true })}
         onApply={(lines) => {
-          patch({ promptDismissed: true });
+          if (!pickFrom12w) patch({ promptDismissed: true });
           (Object.keys(lines) as (keyof typeof lines)[]).forEach((area) => {
             lines[area].forEach((text, i) => ops.add({ kind: "area", area }, key, text, byArea[area]!.length + i));
           });
@@ -151,6 +155,9 @@ export default function WeekScreen() {
 
       <SwipePager labels={["Life areas", "The week"]} initialPage={1} ratios={[35, 65]}>
         <View style={{ gap: space.xl }}>
+          <GhostButton onPress={() => setPickFrom12w(true)} style={{ alignSelf: "flex-start", marginBottom: -space.md }}>
+            + From my 12W
+          </GhostButton>
           {AREAS.map((area) => (
             <DropZone key={area} id={`area-${area}`} onDrop={(t) => ops.move(t, { kind: "area", area })} style={s.zone} highlightStyle={s.zoneActive}>
               <SectionLabel>{AREA_LABELS[area]}</SectionLabel>

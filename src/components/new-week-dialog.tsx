@@ -1,5 +1,6 @@
 // Shown once per week, on the Week page only, the first time the current week is opened, if the 12W has open goals.
 // Pick goals (or a project's next actions) to copy into the week's life areas.
+// Also opens any time from the Week's "+ From my 12W" button (manual).
 import { useState } from "react";
 import { useIsFocused } from "expo-router";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -13,21 +14,26 @@ export function NewWeekDialog({
   enabled,
   onDismiss,
   onApply,
+  manual = false,
+  onCloseManual,
 }: {
+  /** Opened by the "+ From my 12W" button (shows even if the week's prompt was answered). */
+  manual?: boolean;
+  onCloseManual?: () => void;
   enabled: boolean;
   onDismiss: () => void;
   onApply: (lines: Record<WeekArea, string[]>) => void;
 }) {
   const { quarter } = useCurrentQuarter();
   // Only load the 12W goals when the prompt can actually show (not once it's been answered).
-  const { goals, loading, stepOps } = useGoals(enabled ? (quarter?.id ?? null) : null);
+  const { goals, loading, stepOps } = useGoals(enabled || manual ? (quarter?.id ?? null) : null);
   const [dismissed, setDismissed] = useState(false);
   const [goalPicks, setGoalPicks] = useState<Set<string>>(new Set());
   const [stepPicks, setStepPicks] = useState<Set<string>>(new Set());
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
   const focused = useIsFocused();
-  const open = newWeekPromptOpen({ enabled, focused, loading, hasQuarter: !!quarter, goals, dismissed });
+  const open = manual ? focused && !loading && !!quarter : newWeekPromptOpen({ enabled, focused, loading, hasQuarter: !!quarter, goals, dismissed });
 
   if (!quarter) return null;
   const weekNo = quarterWeekNumber(quarter.start_date, new Date());
@@ -37,7 +43,13 @@ export function NewWeekDialog({
     else n.add(id);
     setter(n);
   };
+  const reset = () => {
+    setGoalPicks(new Set());
+    setStepPicks(new Set());
+  };
   const close = () => {
+    reset();
+    if (manual) return onCloseManual?.();
     setDismissed(true);
     onDismiss();
   };
@@ -48,7 +60,7 @@ export function NewWeekDialog({
         <View style={s.sheet}>
           <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.lg }}>
             <View>
-              <Eyebrow>New week{weekNo ? ` · ${weekNo} of 12` : ""}</Eyebrow>
+              <Eyebrow>{manual ? "From my 12W" : "New week"}{weekNo ? ` · ${weekNo} of 12` : ""}</Eyebrow>
               <Display italic style={{ fontSize: 34, lineHeight: 38, marginTop: 4 }}>What moves forward?</Display>
               <Body muted style={{ marginTop: 6 }}>Pick goals from your 12W. For projects, choose this week&apos;s next actions.</Body>
             </View>
@@ -97,12 +109,14 @@ export function NewWeekDialog({
               );
             })}
             <View style={s.actions}>
-              <GhostButton onPress={close}>Skip</GhostButton>
+              <GhostButton onPress={close}>{manual ? "Cancel" : "Skip"}</GhostButton>
               <SolidButton
                 disabled={!goalPicks.size && !stepPicks.size}
                 onPress={() => {
                   onApply(linesFromPicks(goals, goalPicks, stepPicks));
-                  setDismissed(true);
+                  reset();
+                  if (manual) onCloseManual?.();
+                  else setDismissed(true);
                 }}
               >
                 Add to week
