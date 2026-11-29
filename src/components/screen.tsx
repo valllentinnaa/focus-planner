@@ -148,7 +148,18 @@ export function Hint({ children }: { children: ReactNode }) {
  * Side-by-side columns on wide screens; on phones, each child becomes a full-width
  * page you swipe between, with dot + arrow controls below (mirrors the web prototype).
  */
-export function SwipePager({ labels, children, initialPage = 0 }: { labels: string[]; children: ReactNode[]; initialPage?: number }) {
+export function SwipePager({
+  labels,
+  children,
+  initialPage = 0,
+  ratios,
+}: {
+  labels: string[];
+  children: ReactNode[];
+  initialPage?: number;
+  /** Wide screens: how the width is shared, e.g. [35, 65]. Equal when not given. */
+  ratios?: number[];
+}) {
   const wide = useIsWide();
   const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   const [w, setW] = useState(0);
@@ -166,7 +177,7 @@ export function SwipePager({ labels, children, initialPage = 0 }: { labels: stri
     return (
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.xl }}>
         {pages.map((c, i) => (
-          <View key={i} style={{ flex: 1, minWidth: 0 }}>{c}</View>
+          <View key={i} style={{ flex: ratios?.[i] ?? 1, minWidth: 0 }}>{c}</View>
         ))}
       </View>
     );

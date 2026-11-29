@@ -149,7 +149,7 @@ export default function WeekScreen() {
 
       <WeekFocus doc={doc} patch={patch} tasks={tasks} ops={ops} />
 
-      <SwipePager labels={["Life areas", "The week"]} initialPage={1}>
+      <SwipePager labels={["Life areas", "The week"]} initialPage={1} ratios={[35, 65]}>
         <View style={{ gap: space.xl }}>
           {AREAS.map((area) => (
             <DropZone key={area} id={`area-${area}`} onDrop={(t) => ops.move(t, { kind: "area", area })} style={s.zone} highlightStyle={s.zoneActive}>
