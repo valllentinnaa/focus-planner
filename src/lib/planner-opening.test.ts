@@ -12,13 +12,19 @@ describe("claimLaunchOpening", () => {
 
   it("applies once when the app launched on Week, never again (tapping Week later)", () => {
     noteLaunchPath("/");
-    expect(claimLaunchOpening()).toBe(true);
-    expect(claimLaunchOpening()).toBe(false);
+    expect(claimLaunchOpening(false)).toBe(true);
+    expect(claimLaunchOpening(false)).toBe(false);
+  });
+
+  it("never applies on a reload: you stay on the page you were on", () => {
+    noteLaunchPath("/");
+    expect(claimLaunchOpening(true)).toBe(false);
+    expect(claimLaunchOpening(false)).toBe(false);
   });
 
   it("never applies when the app launched on another page", () => {
     noteLaunchPath("/settings");
     noteLaunchPath("/"); // later navigation to Week
-    expect(claimLaunchOpening()).toBe(false);
+    expect(claimLaunchOpening(false)).toBe(false);
   });
 });
