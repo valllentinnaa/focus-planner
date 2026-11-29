@@ -1,5 +1,5 @@
 // Share / invite / profile links, and the "reopen after sign-in" path check. Pure, so it's testable.
-export type LinkKind = "w" | "join" | "u";
+export type LinkKind = "w" | "s" | "join" | "u";
 
 const TOKEN = /^[0-9a-f]{32}$/;
 

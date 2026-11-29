@@ -16,11 +16,13 @@ export function useFoodWeek(weekStart: string) {
   });
 }
 
-export function useFoodItems(weekStart: string) {
+/** live: someone else can edit it too (a shared shopping list), so check for changes. */
+export function useFoodItems(weekStart: string, live = false) {
   return useItems({
     table: "food_items",
     filters: { week_start: weekStart },
     orderBy: ["position", "created_at"],
+    refetchInterval: live ? 15_000 : false,
   });
 }
 

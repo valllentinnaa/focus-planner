@@ -1,9 +1,11 @@
 import { addDays, addWeeks, format } from "date-fns";
 import { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import { CalendarDays, X } from "lucide-react-native";
+import { CalendarDays, Share2, X } from "lucide-react-native";
 import { MealRow } from "@/components/meal-row";
 import { useFoodItems, useFoodWeek } from "@/data/food";
+import { shoppingSharingAvailable, useFriendShopping, useShoppingShares } from "@/data/shopping-share";
+import { ShoppingShareSheet } from "@/components/shopping-share";
 import { fromISO, mondayOf, toISO, weekKey } from "@/lib/dates";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { Columns, Column, PageTitle, Screen } from "@/components/screen";
@@ -23,7 +25,9 @@ export default function FoodScreen() {
   const prevKey = weekKey(addWeeks(weekStart, -1));
   const { doc, patch } = useFoodWeek(key);
   const prev = useFoodWeek(prevKey);
-  const { items, add, update, remove } = useFoodItems(key);
+  const shares = useShoppingShares();
+  const [sharing, setSharing] = useState(false);
+  const { items, add, update, remove } = useFoodItems(key, shares.sharingWith.size > 0);
   const [drafts, setDrafts] = useState<Record<string, string>>({ shopping: "", cooking: "" });
 
   const addText = (list: "shopping" | "cooking", raw: string) => {
@@ -62,7 +66,26 @@ export default function FoodScreen() {
           const done = rows.filter((i) => i.done).length;
           return (
             <Column key={list.key}>
-              <SectionLabel right={<Text style={s.count}>{done}/{rows.length} done</Text>}>{list.label}</SectionLabel>
+              <SectionLabel
+                right={
+                  <View style={s.labelRight}>
+                    <Text style={s.count}>{done}/{rows.length} done</Text>
+                    {list.key === "shopping" && shoppingSharingAvailable ? (
+                      <Pressable
+                        onPress={() => setSharing(true)}
+                        accessibilityLabel="Share your shopping list"
+                        hitSlop={8}
+                        style={({ pressed }) => [s.shareBtn, pressed && { opacity: 0.6 }]}
+                      >
+                        <Share2 size={13} color={colors.gold} strokeWidth={1.75} />
+                        <Text style={s.shareText}>{shares.sharingWith.size ? `Shared · ${shares.sharingWith.size}` : "Share"}</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                }
+              >
+                {list.label}
+              </SectionLabel>
               <View style={s.addRow}>
                 <RuleInput
                   value={drafts[list.key] ?? ""}
@@ -100,6 +123,12 @@ export default function FoodScreen() {
               {Array.from({ length: Math.max(1, 4 - rows.length) }).map((_, i) => (
                 <BlankItem key={`blank-${list.key}-${i}`} onAdd={(text) => addText(list.key, text)} />
               ))}
+              {/* Friends' shopping lists shared with you: same week, you can add, tick, delete. */}
+              {list.key === "shopping"
+                ? shares.sharedWithMe.map((f) => (
+                    <FriendList key={f.user_id} ownerId={f.user_id} name={f.name} weekStart={key} onLeave={() => shares.leave(f.user_id)} />
+                  ))
+                : null}
             </Column>
           );
         })}
@@ -182,7 +211,30 @@ export default function FoodScreen() {
         ) : null}
         <RuledArea lines={2} value={doc.notes} onChangeText={(v) => patch({ notes: v })} />
       </View>
+      {sharing ? <ShoppingShareSheet onClose={() => setSharing(false)} /> : null}
     </Screen>
+  );
+}
+
+/** Someone's shopping list shared with you: live, and you can add, tick and delete on it. */
+function FriendList({ ownerId, name, weekStart, onLeave }: { ownerId: string; name: string; weekStart: string; onLeave: () => void }) {
+  const list = useFriendShopping(ownerId, weekStart);
+  const done = list.items.filter((i) => i.done).length;
+  return (
+    <View style={{ marginTop: space.xl }}>
+      <SectionLabel right={<Text style={s.count}>{done}/{list.items.length} done</Text>}>{`${name.trim() || "A friend"}’s shopping list`}</SectionLabel>
+      {list.items.map((it) => (
+        <View key={it.id} style={s.row}>
+          <CheckBox size={18} checked={it.done} onChange={(d) => list.setDone(it.id, d)} />
+          <Body style={[{ flex: 1 }, it.done && s.done]}>{it.text}</Body>
+          <RemoveButton accessibilityLabel="Remove" onPress={() => list.remove(it.id)} />
+        </View>
+      ))}
+      <BlankItem onAdd={list.add} />
+      <Pressable onPress={onLeave} hitSlop={6} style={({ pressed }) => [{ alignSelf: "flex-start", marginTop: space.sm }, pressed && { opacity: 0.6 }]}>
+        <Text style={s.leave}>Stop seeing this list</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -223,6 +275,10 @@ const s = StyleSheet.create({
   chipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   chipText: { fontFamily: fonts.sans, fontSize: 13, color: colors.ink },
   chipTextOn: { color: colors.paper },
+  labelRight: { flexDirection: "row", alignItems: "center", gap: space.md },
+  shareBtn: { flexDirection: "row", alignItems: "center", gap: 5 },
+  shareText: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 1.5, textTransform: "uppercase", color: colors.gold },
+  leave: { fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground, textDecorationLine: "underline" },
   count: { fontFamily: fonts.sans, fontSize: 10, letterSpacing: 1.5, color: colors.mutedForeground },
   addRow: { flexDirection: "row", alignItems: "center", gap: space.sm, marginVertical: space.md },
   row: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: 8, borderBottomWidth: 1, borderStyle: "dashed", borderBottomColor: colors.rule },

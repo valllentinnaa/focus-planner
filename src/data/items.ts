@@ -22,6 +22,8 @@ export function useItems<T extends ListTable>(opts: {
   oneOf?: { column: keyof Row<T> & string; values: string[] };
   orderBy?: (keyof Row<T> & string)[];
   enabled?: boolean;
+  /** Check again every N ms (a list someone else can edit too). */
+  refetchInterval?: number | false;
 }) {
   const userId = useUserId();
   const qc = useQueryClient();
@@ -31,8 +33,11 @@ export function useItems<T extends ListTable>(opts: {
   const query = useQuery({
     queryKey,
     enabled: !!userId && opts.enabled !== false,
+    refetchInterval: opts.refetchInterval ?? false,
     queryFn: async () => {
-      let q = rawDb.from(opts.table).select("*");
+      // Always only my own rows: some lists can be shared with me (a friend's shopping list), and
+      // those must never mix into mine. RLS alone would return everything I'm allowed to see.
+      let q = rawDb.from(opts.table).select("*").eq("user_id", userId!);
       for (const [col, val] of Object.entries(opts.filters)) if (val !== undefined) q = q.eq(col, val as string);
       if (opts.range) q = q.gte(opts.range.column, opts.range.from).lte(opts.range.column, opts.range.to);
       if (opts.oneOf) {

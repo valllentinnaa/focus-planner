@@ -22,3 +22,10 @@ describe("links", () => {
     expect(isPendingPath(null)).toBe(false);
   });
 });
+
+describe("shopping list link", () => {
+  it("builds /s/<token>", () => {
+    const tok = "0123456789abcdef0123456789abcdef";
+    expect(buildLink("https://plan.example", "s", tok)).toBe(`https://plan.example/s/${tok}`);
+  });
+});
