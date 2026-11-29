@@ -10,7 +10,7 @@ import { fromISO, mondayOf, toISO, weekKey } from "@/lib/dates";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { Columns, Column, PageTitle, Screen } from "@/components/screen";
 import { DateNav } from "@/components/date-nav";
-import { Body, CheckBox, OutlineButton, RemoveButton, RuleInput, RuledArea, SectionLabel } from "@/components/ui";
+import { Body, CheckBox, OutlineButton, RemoveButton, RuleInput, SectionLabel } from "@/components/ui";
 
 const LISTS = [
   { key: "shopping", label: "Shopping list" },
@@ -22,9 +22,7 @@ const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Satu
 export default function FoodScreen() {
   const [weekStart, setWeekStart] = useState(() => mondayOf(new Date()));
   const key = weekKey(weekStart);
-  const prevKey = weekKey(addWeeks(weekStart, -1));
   const { doc, patch } = useFoodWeek(key);
-  const prev = useFoodWeek(prevKey);
   const shares = useShoppingShares();
   const [sharing, setSharing] = useState(false);
   const { items, add, update, remove } = useFoodItems(key, shares.sharingWith.size > 0);
@@ -201,16 +199,6 @@ export default function FoodScreen() {
       </Modal>
       </View>
 
-      <View>
-        <SectionLabel>Notes for next week</SectionLabel>
-        {prev.doc.notes.trim() ? (
-          <View style={s.lastWeek}>
-            <Text style={s.lastWeekLabel}>From last week</Text>
-            <Text style={s.lastWeekText}>{prev.doc.notes.trim()}</Text>
-          </View>
-        ) : null}
-        <RuledArea lines={2} value={doc.notes} onChangeText={(v) => patch({ notes: v })} />
-      </View>
       {sharing ? <ShoppingShareSheet onClose={() => setSharing(false)} /> : null}
     </Screen>
   );
@@ -287,7 +275,4 @@ const s = StyleSheet.create({
   schedRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.rule },
   dayShort: { fontFamily: fonts.display, fontSize: 18, color: colors.ink, width: 36 },
   dayLong: { fontFamily: fonts.sans, fontSize: 10, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground, width: 90 },
-  lastWeek: { borderLeftWidth: 2, borderLeftColor: colors.rule, paddingLeft: space.md, marginBottom: space.sm, gap: 2 },
-  lastWeekLabel: { fontFamily: fonts.sans, fontSize: 9, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },
-  lastWeekText: { fontFamily: fonts.sans, fontSize: 13, color: colors.mutedForeground },
 });

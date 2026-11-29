@@ -20,7 +20,7 @@ import { AREAS, AREA_LABELS } from "@/lib/tasks";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { PageTitle, Screen, SwipePager, useIsWide, useScreenScroll } from "@/components/screen";
 import { DateNav } from "@/components/date-nav";
-import { BlankRows, GhostButton, RuleInput, RuledArea, SectionLabel } from "@/components/ui";
+import { BlankRows, GhostButton, RuleInput, SectionLabel } from "@/components/ui";
 import { TaskItem } from "@/components/task-item";
 import { MealRow } from "@/components/meal-row";
 import { useMeals } from "@/data/food";
@@ -43,10 +43,8 @@ export default function WeekScreen() {
   const [pickFrom12w, setPickFrom12w] = useState(false);
   const setWeekStartState = (d: Date) => setWeekStart(mondayOf(d));
   const key = weekKey(weekStart);
-  const prevKey = weekKey(addWeeks(weekStart, -1));
 
   const { doc, patch } = useWeek(key);
-  const prev = useWeek(prevKey);
   const { tasks, loading: tasksLoading } = useWeekTasks(key);
   // Times-based habits from the 12W plan, to place on days (Personal Development).
   const habitsToPlace = useHabitsToPlace(key);
@@ -86,8 +84,6 @@ export default function WeekScreen() {
     for (const t of tasks) if (t.task_date) (m[t.task_date] ??= []).push(t);
     return m;
   }, [tasks]);
-
-  const prevNotes = prev.doc.notes.trim();
 
   const weekFocus = resolveFocus({ focus: doc.focus, focusTaskId: doc.focusTaskId, focusDone: doc.focusDone }, tasks);
   const focusLink = {
@@ -213,16 +209,6 @@ export default function WeekScreen() {
         </View>
       </SwipePager>
 
-      <View>
-        <SectionLabel>Notes for next week</SectionLabel>
-        {prevNotes ? (
-          <View style={s.lastWeek}>
-            <Text style={s.lastWeekLabel}>From last week</Text>
-            <Text style={s.lastWeekText}>{prevNotes}</Text>
-          </View>
-        ) : null}
-        <RuledArea lines={2} value={doc.notes} onChangeText={(v) => patch({ notes: v })} />
-      </View>
     </Screen>
     </FocusLink.Provider>
   );
@@ -353,7 +339,4 @@ const s = StyleSheet.create({
   dayHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginBottom: 2 },
   dayName: { fontFamily: fonts.display, fontSize: 18, color: colors.ink },
   dayDate: { fontFamily: fonts.sans, fontSize: 9, letterSpacing: 2, color: colors.mutedForeground },
-  lastWeek: { borderLeftWidth: 2, borderLeftColor: colors.rule, paddingLeft: space.md, marginBottom: space.sm, gap: 2 },
-  lastWeekLabel: { fontFamily: fonts.sans, fontSize: 9, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },
-  lastWeekText: { fontFamily: fonts.sans, fontSize: 13, color: colors.mutedForeground },
 });
