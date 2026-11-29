@@ -1,9 +1,13 @@
 import { claimLaunchOpening, launchDestination, noteLaunchPath, resetLaunchForTests } from "./planner-opening";
 
 describe("launchDestination", () => {
-  it("opens Today when it's enabled, the Week otherwise", () => {
-    expect(launchDestination(true)).toBe("today");
-    expect(launchDestination(false)).toBe("week");
+  it("phone: Today when it's enabled, the Week otherwise", () => {
+    expect(launchDestination(true, false)).toBe("today");
+    expect(launchDestination(false, false)).toBe("week");
+  });
+  it("computer (wide screen): always the Week", () => {
+    expect(launchDestination(true, true)).toBe("week");
+    expect(launchDestination(false, true)).toBe("week");
   });
 });
 

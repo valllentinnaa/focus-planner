@@ -1,8 +1,8 @@
 /**
- * Where the app opens: Today when the Today page is enabled, otherwise the Week (scrolled to
- * today's box — see the Week page).
+ * Where the app opens: on a phone (narrow screen), Today when the Today page is enabled; on a
+ * computer (wide screen), always the Week. Otherwise the Week (scrolled to today's box).
  */
-export const launchDestination = (dailyEnabled: boolean): "week" | "today" => (dailyEnabled ? "today" : "week");
+export const launchDestination = (dailyEnabled: boolean, wide = false): "week" | "today" => (dailyEnabled && !wide ? "today" : "week");
 
 // The opening rule applies once per app launch, and only when the app actually opened on Week.
 // Tapping "Week" later is navigation, not an opening, and must never bounce to Today.

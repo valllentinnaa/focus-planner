@@ -52,14 +52,15 @@ export default function WeekScreen() {
   const { quarter } = useCurrentQuarter();
   const todayISO = toISO(new Date());
 
-  // Opening the app: Today first when it's enabled (only on launch — tapping Week stays here).
+  // Opening the app: on a phone, Today first when it's enabled; on a computer, the Week
+  // (only on launch — tapping Week stays here, and a reload keeps you where you were).
   const resolved = useRef(false);
   useEffect(() => {
     if (resolved.current || settingsLoading) return;
     resolved.current = true;
     if (!claimLaunchOpening()) return;
-    if (launchDestination(settings.showDaily) === "today") router.replace("/today");
-  }, [settingsLoading, settings.showDaily, router]);
+    if (launchDestination(settings.showDaily, wide) === "today") router.replace("/today");
+  }, [settingsLoading, settings.showDaily, wide, router]);
 
   // Otherwise: today's box is in view straight away, without scrolling for it.
   const todayBox = useRef<ComponentRef<typeof View>>(null);
