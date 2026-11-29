@@ -147,10 +147,11 @@ export default function WeekScreen() {
         <Text style={s.calendarWarning}>{"Some calendar events couldn't load right now."}</Text>
       ) : null}
 
-      <WeekFocus doc={doc} patch={patch} tasks={tasks} ops={ops} />
 
       <SwipePager labels={["Life areas", "The week"]} initialPage={1} ratios={[35, 65]}>
         <View style={{ gap: space.xl }}>
+          {/* Focus of the week sits at the top of the left side; the right side is all day boxes. */}
+          <WeekFocus doc={doc} patch={patch} tasks={tasks} ops={ops} />
           <GhostButton onPress={() => setPickFrom12w(true)} style={{ alignSelf: "flex-start", marginBottom: -space.md }}>
             + From my 12W
           </GhostButton>

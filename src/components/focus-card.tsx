@@ -5,9 +5,9 @@ import { StyleSheet, Text, View, type StyleProp, type TextInputProps, type TextS
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { CheckBox, GhostButton, RuleInput } from "./ui";
 
-export function FocusCard({ label, right, children }: { label: string; right?: ReactNode; children: ReactNode }) {
+export function FocusCard({ label, right, children, compact }: { label: string; right?: ReactNode; children: ReactNode; compact?: boolean }) {
   return (
-    <View style={s.card}>
+    <View style={[s.card, compact && s.cardCompact]}>
       <View style={s.head}>
         <Text style={s.label}>{label}</Text>
         {typeof right === "string" ? <Text style={s.right}>{right}</Text> : right}
@@ -62,6 +62,7 @@ export const focusCardStyles = StyleSheet.create({
 });
 
 const s = StyleSheet.create({
+  cardCompact: { padding: space.md },
   card: { borderWidth: 1, borderColor: colors.gold, borderRadius: 4, backgroundColor: alpha("card", "66"), padding: space.lg, gap: 4 },
   head: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: space.md },
   label: { fontFamily: fonts.sans, fontSize: 10, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },

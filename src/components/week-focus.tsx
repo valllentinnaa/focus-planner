@@ -1,7 +1,8 @@
 // "Focus of the week": one of the week's tasks. Tick it here or in the list and both are done;
-// then it asks what else is a must this week and lets you pick the next focus.
+// then it asks what else is a must this week and lets you pick the next focus (a short dropdown list).
+// Compact: it sits at the top of the life-areas column, so the day boxes get the full right side.
 import { createContext, useContext, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { format } from "date-fns";
 import type { TaskRow } from "@/lib/database.types";
 import { fromISO } from "@/lib/dates";
@@ -61,8 +62,9 @@ export function WeekFocus({
   };
 
   return (
-    <FocusCard label="Focus of the week" right={focus.task ? where(focus.task) : undefined}>
+    <FocusCard compact label="Focus of the week" right={focus.task ? where(focus.task) : undefined}>
       <FocusInput
+          style={s.focusText}
           done={focus.done}
           onDone={tick}
           autoFocus={writeNew}
@@ -74,7 +76,7 @@ export function WeekFocus({
 
       {asking ? (
         <View style={s.ask}>
-          <Text style={s.askTitle}>Done. Anything else that’s a must this week?</Text>
+          <Text style={s.askTitle}>Done. Anything else that’s a must?</Text>
           <Choices tasks={candidates} onPick={link} />
           <View style={s.askActions}>
             <GhostButton
@@ -96,8 +98,8 @@ export function WeekFocus({
             <GhostButton style={{ alignSelf: "flex-start" }} onPress={() => setPicking(false)}>Cancel</GhostButton>
           </View>
         ) : (
-          <GhostButton style={{ alignSelf: "flex-start", marginTop: 4 }} onPress={() => setPicking(true)}>
-            {focus.done ? "Pick the next focus" : "Pick from your list"}
+          <GhostButton style={{ alignSelf: "flex-start" }} onPress={() => setPicking(true)}>
+            {focus.done ? "Pick the next focus ▾" : "Pick from your list ▾"}
           </GhostButton>
         )
       ) : null}
@@ -105,27 +107,29 @@ export function WeekFocus({
   );
 }
 
+/** A simple dropdown-style list: one line per task, its area/day on the right. Scrolls when long. */
 function Choices({ tasks, onPick }: { tasks: TaskRow[]; onPick: (t: TaskRow) => void }) {
   if (!tasks.length) return <Text style={s.empty}>Nothing open left on your list. Enjoy it.</Text>;
   return (
-    <View style={s.choices}>
+    <ScrollView style={s.choices} nestedScrollEnabled>
       {tasks.map((t) => (
-        <Pressable key={t.id} style={({ pressed }) => [s.choice, pressed && { opacity: 0.7 }]} onPress={() => onPick(t)}>
-          <Text style={s.choiceWhere}>{where(t)}</Text>
-          <Text style={s.choiceText} numberOfLines={2}>{t.text.trim()}</Text>
+        <Pressable key={t.id} style={({ pressed }) => [s.choice, pressed && { backgroundColor: colors.muted }]} onPress={() => onPick(t)}>
+          <Text style={s.choiceText} numberOfLines={1}>{t.text.trim()}</Text>
+          <Text style={s.choiceWhere} numberOfLines={1}>{where(t)}</Text>
         </Pressable>
       ))}
-    </View>
+    </ScrollView>
   );
 }
 
 const s = StyleSheet.create({
-  ask: { marginTop: space.md, gap: space.sm, borderTopWidth: 1, borderTopColor: colors.rule, paddingTop: space.md },
-  askTitle: { fontFamily: fonts.displayItalic, fontSize: 19, color: colors.gold },
+  focusText: { fontSize: 20, lineHeight: 26 },
+  ask: { marginTop: space.sm, gap: 6 },
+  askTitle: { fontFamily: fonts.displayItalic, fontSize: 16, color: colors.gold },
   askActions: { flexDirection: "row", gap: space.md, alignItems: "center" },
-  choices: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-  choice: { borderWidth: 1, borderColor: colors.rule, borderRadius: 6, paddingVertical: 8, paddingHorizontal: 12, maxWidth: 280, backgroundColor: colors.paper },
-  choiceWhere: { fontFamily: fonts.sans, fontSize: 9, letterSpacing: 1.4, textTransform: "uppercase", color: colors.mutedForeground },
-  choiceText: { fontFamily: fonts.sans, fontSize: 14, color: colors.ink, marginTop: 2 },
+  choices: { maxHeight: 220, borderWidth: 1, borderColor: colors.rule, borderRadius: 6, backgroundColor: colors.paper },
+  choice: { flexDirection: "row", alignItems: "baseline", gap: space.md, paddingVertical: 8, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: colors.rule },
+  choiceWhere: { flexShrink: 0, fontFamily: fonts.sans, fontSize: 9, letterSpacing: 1.4, textTransform: "uppercase", color: colors.mutedForeground },
+  choiceText: { flex: 1, fontFamily: fonts.sans, fontSize: 14, color: colors.ink },
   empty: { fontFamily: fonts.sans, fontSize: 13, color: colors.mutedForeground },
 });
