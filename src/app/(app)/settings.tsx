@@ -3,7 +3,9 @@ import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { useAuth } from "@/data/auth";
-import { calendarAvailable, useCalendarOps, useCalendarStatus } from "@/data/calendar";
+import { addDays } from "date-fns";
+import { calendarAvailable, useCalendarEvents, useCalendarOps, useCalendarStatus } from "@/data/calendar";
+import { mondayOf, toISO } from "@/lib/dates";
 import { useRestartOnboarding, useSettings } from "@/data/profile";
 import { env } from "@/lib/env";
 import { MENU_PAGES, PAGES, PHONE_MAX_EXTRA, type MenuPage } from "@/lib/menu";
@@ -313,6 +315,11 @@ function GoogleCalendarSection() {
   const { calendar: result } = useLocalSearchParams<{ calendar?: string }>();
   const { accounts, loading } = useCalendarStatus();
   const ops = useCalendarOps();
+  // Which accounts Google stopped accepting (they need signing in again), from this week's events.
+  const monday = mondayOf(new Date());
+  const { errors } = useCalendarEvents(toISO(monday), toISO(addDays(monday, 6)));
+  const needsReconnect = new Set(errors.filter((e) => e.error === "reconnect").map((e) => e.account));
+  const reconnect = () => ops.connect().catch(() => setMessage(CONNECT_RESULT.error!));
   // Back from Google (web redirect lands here fresh): show the outcome once.
   const [message, setMessage] = useState<string | null>(() => (result ? (CONNECT_RESULT[result] ?? null) : null));
   const { refreshAll } = ops;
@@ -341,8 +348,14 @@ function GoogleCalendarSection() {
         <View key={a.id} style={s.account}>
           <View style={s.accountHead}>
             <Text style={s.accountEmail}>{a.email || "Google account"}</Text>
+            {needsReconnect.has(a.email) ? (
+              <OutlineButton gold onPress={reconnect}>Reconnect</OutlineButton>
+            ) : null}
             <GhostButton disabled={ops.busy} onPress={() => ops.disconnect(a.id)}>Disconnect</GhostButton>
           </View>
+          {needsReconnect.has(a.email) ? (
+            <Text style={s.reconnectNote}>Google stopped letting the planner read this calendar. Reconnect and sign in with {a.email || "this account"} again — your settings stay.</Text>
+          ) : null}
           {a.calendars.map((c) => (
             <Toggle key={c.id} label={c.summary || c.calendar_id} color={c.color} value={c.enabled} onChange={(v) => ops.setEnabled(c.id, v)} />
           ))}
@@ -361,7 +374,15 @@ function GoogleCalendarSection() {
         </OutlineButton>
         {accounts.length ? (
           <>
-            <GhostButton disabled={ops.busy} onPress={ops.resync}>Refresh calendars</GhostButton>
+            <GhostButton
+              disabled={ops.busy}
+              onPress={() => {
+                setMessage("Refreshing…");
+                ops.resync((ok) => setMessage(ok ? "Calendars refreshed." : "Couldn't refresh right now. Try again in a moment."));
+              }}
+            >
+              {ops.busy ? "Refreshing…" : "Refresh calendars"}
+            </GhostButton>
             <GhostButton onPress={ops.restoreHidden}>Restore removed events</GhostButton>
           </>
         ) : null}
@@ -383,6 +404,7 @@ function Toggle({ label, value, onChange, color }: { label: string; value: boole
 }
 
 const s = StyleSheet.create({
+  reconnectNote: { fontFamily: fonts.sans, fontSize: 12, color: colors.destructive, marginBottom: space.sm },
   col: { gap: space.xl, maxWidth: 560 },
   navRow: { flexDirection: "row", alignItems: "center", gap: space.md },
   shareHead: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.ink },

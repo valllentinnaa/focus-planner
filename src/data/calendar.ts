@@ -149,7 +149,8 @@ export function useCalendarOps() {
     restoreHidden: () => restoreHidden.mutate(),
     setEnabled: (id: string, enabled: boolean) => setEnabled.mutate({ id, enabled }),
     disconnect: (connectionId: string) => disconnect.mutate(connectionId),
-    resync: () => resync.mutate(),
+    /** Re-read the calendars; onDone(ok) so the screen can say what happened. */
+    resync: (onDone?: (ok: boolean) => void) => resync.mutate(undefined, { onSuccess: () => onDone?.(true), onError: () => onDone?.(false) }),
     refreshAll,
     busy: disconnect.isPending || resync.isPending,
   };

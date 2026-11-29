@@ -138,16 +138,13 @@ export default function WeekScreen() {
         </Link>
       ) : null}
 
-      {calendar.errors.length ? (
-        <Link href="/settings" asChild>
-          <Pressable>
-            <Text style={s.calendarWarning}>
-              {calendar.errors.some((e) => e.error === "reconnect")
-                ? "Google Calendar needs reconnecting — open Settings ↗"
-                : "Some calendar events couldn't load right now."}
-            </Text>
-          </Pressable>
-        </Link>
+      {/* Google stopped accepting the sign-in: one tap goes straight to Google to sign in again. */}
+      {calendar.errors.some((e) => e.error === "reconnect") ? (
+        <Pressable onPress={() => void calendarOps.connect().catch(() => undefined)} accessibilityRole="button">
+          <Text style={s.calendarWarning}>Google Calendar stopped syncing — tap to reconnect ↗</Text>
+        </Pressable>
+      ) : calendar.errors.length ? (
+        <Text style={s.calendarWarning}>{"Some calendar events couldn't load right now."}</Text>
       ) : null}
 
       <WeekFocus doc={doc} patch={patch} tasks={tasks} ops={ops} />
