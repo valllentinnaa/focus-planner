@@ -97,15 +97,18 @@ export default function WeekScreen() {
     // Task rows read this to show ★ and offer "Make this the week's focus".
     <FocusLink.Provider value={focusLink}>
     <Screen>
+      {/* First time you open this week or next week (planning ahead), once per week. */}
       <NewWeekDialog
-        enabled={key === weekKey(new Date()) && !doc.promptDismissed}
+        key={key}
+        weekStart={weekStart}
+        enabled={(key === weekKey(new Date()) || key === weekKey(addWeeks(new Date(), 1))) && !doc.promptDismissed}
         manual={pickFrom12w}
         onCloseManual={() => setPickFrom12w(false)}
         onDismiss={() => patch({ promptDismissed: true })}
         onApply={(lines) => {
           if (!pickFrom12w) patch({ promptDismissed: true });
           (Object.keys(lines) as (keyof typeof lines)[]).forEach((area) => {
-            lines[area].forEach((text, i) => ops.add({ kind: "area", area }, key, text, byArea[area]!.length + i));
+            lines[area].forEach((text, i) => ops.add({ kind: "area", area }, key, text, byArea[area]!.length + i, { focus: false }));
           });
         }}
       />

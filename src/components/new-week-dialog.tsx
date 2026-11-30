@@ -1,4 +1,5 @@
-// Shown once per week, on the Week page only, the first time the current week is opened, if the 12W has open goals.
+// Shown once per week, on the Week page only, the first time you open that week — the current week,
+// or next week when you plan ahead (e.g. on Sunday) — if the 12W has open goals.
 // Pick goals (or a project's next actions) to copy into the week's life areas.
 // Also opens any time from the Week's "+ From my 12W" button (manual).
 import { useState } from "react";
@@ -16,7 +17,10 @@ export function NewWeekDialog({
   onApply,
   manual = false,
   onCloseManual,
+  weekStart,
 }: {
+  /** The week being planned (its number in the 12 weeks is shown). */
+  weekStart?: Date;
   /** Opened by the "+ From my 12W" button (shows even if the week's prompt was answered). */
   manual?: boolean;
   onCloseManual?: () => void;
@@ -36,7 +40,7 @@ export function NewWeekDialog({
   const open = manual ? focused && !loading && !!quarter : newWeekPromptOpen({ enabled, focused, loading, hasQuarter: !!quarter, goals, dismissed });
 
   if (!quarter) return null;
-  const weekNo = quarterWeekNumber(quarter.start_date, new Date());
+  const weekNo = quarterWeekNumber(quarter.start_date, weekStart ?? new Date());
   const toggle = (set: Set<string>, setter: (s: Set<string>) => void, id: string) => {
     const n = new Set(set);
     if (n.has(id)) n.delete(id);
