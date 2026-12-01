@@ -2,7 +2,7 @@ import { addDays, format } from "date-fns";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import type { TaskRow } from "@/lib/database.types";
-import { fromISO } from "@/lib/dates";
+import { fromISO, dayChipLabel } from "@/lib/dates";
 import { AREAS, AREA_LABELS } from "@/lib/tasks";
 import type { TaskOps } from "@/data/tasks";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
@@ -159,7 +159,7 @@ export function TaskItem({
                 const active = task.task_date === iso;
                 return (
                   <Pressable key={iso} style={[s.chip, active && s.chipActive]} onPress={() => { ops.move(task, { kind: "day", date: iso }); setMenu(false); }}>
-                    <Text style={[s.chipText, active && s.chipTextActive]}>{format(d, "EEE d")}</Text>
+                    <Text style={[s.chipText, active && s.chipTextActive]}>{dayChipLabel(d)}</Text>
                   </Pressable>
                 );
               })}

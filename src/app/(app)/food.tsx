@@ -6,7 +6,7 @@ import { MealRow } from "@/components/meal-row";
 import { useFoodItems, useFoodWeek } from "@/data/food";
 import { shoppingSharingAvailable, useFriendShopping, useShoppingShares } from "@/data/shopping-share";
 import { ShoppingShareSheet } from "@/components/shopping-share";
-import { fromISO, mondayOf, toISO, weekKey } from "@/lib/dates";
+import { fromISO, mondayOf, toISO, weekKey, dayChipLabel } from "@/lib/dates";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { Columns, Column, PageTitle, Screen } from "@/components/screen";
 import { DateNav } from "@/components/date-nav";
@@ -178,7 +178,7 @@ export default function FoodScreen() {
                       setPicking(null);
                     }}
                   >
-                    <Text style={[s.chipText, on && s.chipTextOn]}>{format(addDays(weekStart, i), "EEE d")}</Text>
+                    <Text style={[s.chipText, on && s.chipTextOn]}>{dayChipLabel(addDays(weekStart, i))}</Text>
                   </Pressable>
                 );
               })}

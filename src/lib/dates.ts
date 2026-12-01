@@ -81,3 +81,8 @@ export function monthWeeks(month: Date): MonthWeek[] {
 export function inWeek(iso: string, week: MonthWeek) {
   return iso >= toISO(week.start) && iso <= toISO(week.end);
 }
+
+/** A day button's label: "Today" for today, otherwise "Tue 1". */
+export function dayChipLabel(d: Date, today: Date = new Date()): string {
+  return toISO(d) === toISO(today) ? "Today" : format(d, "EEE d");
+}

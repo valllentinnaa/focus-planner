@@ -2,11 +2,11 @@
 // Drag it onto a day, or use Move to pick one — it becomes Pilates on that day and the count goes
 // down (×2). Shows every week as a reminder of what's left in its period (week / month / 12 weeks).
 // Ticking it means "did one": it lands ticked on today (or this week's nearest day) and the count drops.
-import { addDays, format } from "date-fns";
+import { addDays } from "date-fns";
 import { X } from "lucide-react-native";
 import { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import { fromISO, toISO } from "@/lib/dates";
+import { fromISO, toISO, dayChipLabel } from "@/lib/dates";
 import { PERIOD_LABEL, type HabitPeriod } from "@/lib/habits";
 import { plannedHabitDrag, type TaskOps } from "@/data/tasks";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
@@ -66,7 +66,7 @@ export function HabitPlanRow({
                       setMoving(false);
                     }}
                   >
-                    <Text style={s.chipText}>{format(fromISO(iso), "EEE d")}</Text>
+                    <Text style={s.chipText}>{dayChipLabel(fromISO(iso))}</Text>
                   </Pressable>
                 );
               })}

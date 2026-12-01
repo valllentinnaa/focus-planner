@@ -1,4 +1,4 @@
-import { maskDMY, monthWeeks, parseDMY, quarterWeekNumber, toDMY, toISO, weekKey, inWeek } from "./dates";
+import { maskDMY, monthWeeks, parseDMY, quarterWeekNumber, toDMY, toISO, weekKey, inWeek, dayChipLabel } from "./dates";
 
 describe("quarterWeekNumber", () => {
   const start = "2026-01-05"; // a Monday
@@ -60,5 +60,13 @@ describe("day-first dates", () => {
     expect(maskDMY("15092026", "1509202")).toBe("15/09/2026");
     expect(maskDMY("15/0", "15/09")).toBe("15/0");
     expect(maskDMY("15.9", "15.")).toBe("15.9");
+  });
+});
+
+describe("dayChipLabel", () => {
+  it("says Today for today, else the short day", () => {
+    const today = new Date(2026, 11, 1);
+    expect(dayChipLabel(new Date(2026, 11, 1, 15), today)).toBe("Today");
+    expect(dayChipLabel(new Date(2026, 11, 2), today)).toBe("Wed 2");
   });
 });

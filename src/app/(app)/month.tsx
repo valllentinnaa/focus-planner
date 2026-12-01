@@ -6,7 +6,7 @@ import { useMonthTasks, useTaskOps } from "@/data/tasks";
 import { useCalendarEvents, useCalendarOps } from "@/data/calendar";
 import { EventsLoading, MonthAgenda } from "@/components/calendar-event";
 import { rangeAgenda } from "@/lib/calendar-events";
-import { fromISO, inWeek, mondayOf, monthWeeks, toISO, type MonthWeek } from "@/lib/dates";
+import { fromISO, inWeek, mondayOf, monthWeeks, toISO, type MonthWeek, dayChipLabel } from "@/lib/dates";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { Column, Columns, PageTitle, Screen, SwipePager, useIsWide } from "@/components/screen";
 import { BlankRows, Display, GhostButton, RuleInput, SectionLabel, SolidButton } from "@/components/ui";
@@ -217,7 +217,7 @@ function AddDialog({ weeks, initialWeek, onAdd, onClose }: {
             </Pressable>
             {days.map((iso) => (
               <Pressable key={iso} style={[s.chip, dayISO === iso && s.chipActive]} onPress={() => setDayISO(iso)}>
-                <Text style={[s.chipText, dayISO === iso && s.chipTextActive]}>{format(fromISO(iso), "EEE d")}</Text>
+                <Text style={[s.chipText, dayISO === iso && s.chipTextActive]}>{dayChipLabel(fromISO(iso))}</Text>
               </Pressable>
             ))}
           </View>
