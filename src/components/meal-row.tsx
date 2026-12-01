@@ -14,7 +14,10 @@ export function MealRow({
   onDone,
   onTime,
   compact,
+  hideTime,
 }: {
+  /** Phone Week boxes: order by time, but don't print it. */
+  hideTime?: boolean;
   meal: FoodItemRow;
   onDone: (done: boolean) => void;
   onTime?: (time: string | null) => void;
@@ -25,7 +28,7 @@ export function MealRow({
   return (
     <View style={s.row}>
       <CheckBox size={compact ? 16 : 18} checked={meal.done} onChange={onDone} />
-      {time ? (
+      {time && !hideTime ? (
         <Pressable onPress={() => onTime && setPicking(true)} hitSlop={6} accessibilityLabel={`At ${time}. Change time`}>
           <Text style={[s.time, meal.done && s.done]}>{time}</Text>
         </Pressable>
@@ -34,7 +37,7 @@ export function MealRow({
       <Text style={[s.text, compact && { fontSize: 13 }, meal.done && s.done]} numberOfLines={2}>
         {meal.text}
       </Text>
-      {onTime && !time ? (
+      {onTime && !time && !hideTime ? (
         <Pressable onPress={() => setPicking(true)} hitSlop={8} accessibilityLabel="Add a time" style={({ pressed }) => [s.clock, pressed && { opacity: 0.5 }]}>
           <Clock size={compact ? 12 : 14} color={colors.gold} strokeWidth={1.75} />
         </Pressable>

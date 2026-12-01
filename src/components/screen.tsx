@@ -173,6 +173,67 @@ export function SwipePager({
     if (initialPage > 0) requestAnimationFrame(() => ref.current?.scrollTo({ x: initialPage * w, animated: false }));
   }, [w, wide, initialPage]);
 
+  // iPhone Safari: a swipe that starts at the screen edge is the browser's "go back" gesture,
+  // which steals the swipe between pages (and can't be turned off). So swipes that start near the
+  // edge are caught here and turned into page changes (or ordinary scrolling, if vertical).
+  const pagesCount = pages.length;
+  useEffect(() => {
+    if (Platform.OS !== "web" || wide || w <= 0 || typeof document === "undefined") return;
+    const EDGE = 22;
+    const scroller = () => (ref.current as unknown as { getScrollableNode?: () => HTMLElement } | null)?.getScrollableNode?.() ?? null;
+    const pageScroller = (el: HTMLElement | null) => {
+      for (let n = el?.parentElement ?? null; n; n = n.parentElement) {
+        const oy = getComputedStyle(n).overflowY;
+        if ((oy === "auto" || oy === "scroll") && n.scrollHeight > n.clientHeight) return n;
+      }
+      return (document.scrollingElement as HTMLElement | null) ?? null;
+    };
+    let drag: { x0: number; y0: number; left: number; top: number; dir?: "x" | "y"; page: HTMLElement | null } | null = null;
+    const onStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      const node = scroller();
+      if (!t || !node || e.touches.length > 1 || (t.clientX > EDGE && t.clientX < window.innerWidth - EDGE)) return;
+      const r = node.getBoundingClientRect();
+      if (r.width === 0 || t.clientY < r.top || t.clientY > r.bottom) return; // not on this pager (or hidden)
+      e.preventDefault(); // keep Safari from taking it as "back"
+      const page = pageScroller(node);
+      drag = { x0: t.clientX, y0: t.clientY, left: node.scrollLeft, top: page?.scrollTop ?? 0, page };
+    };
+    const onMove = (e: TouchEvent) => {
+      const t = e.touches[0];
+      const node = scroller();
+      if (!drag || !t || !node) return;
+      const dx = t.clientX - drag.x0;
+      const dy = t.clientY - drag.y0;
+      drag.dir ??= Math.abs(dx) > 8 || Math.abs(dy) > 8 ? (Math.abs(dx) > Math.abs(dy) ? "x" : "y") : undefined;
+      e.preventDefault();
+      if (drag.dir === "x") node.scrollLeft = drag.left - dx;
+      else if (drag.dir === "y" && drag.page) drag.page.scrollTop = drag.top - dy;
+    };
+    const onEnd = (e: TouchEvent) => {
+      const node = scroller();
+      if (!drag || !node) return;
+      if (drag.dir === "x") {
+        const dx = (e.changedTouches[0]?.clientX ?? drag.x0) - drag.x0;
+        const from = Math.round(drag.left / w);
+        const to = Math.max(0, Math.min(pagesCount - 1, from + (dx > 40 ? -1 : dx < -40 ? 1 : 0)));
+        node.scrollTo({ left: to * w, behavior: "smooth" });
+        setActive(to);
+      }
+      drag = null;
+    };
+    document.addEventListener("touchstart", onStart, { passive: false });
+    document.addEventListener("touchmove", onMove, { passive: false });
+    document.addEventListener("touchend", onEnd);
+    document.addEventListener("touchcancel", onEnd);
+    return () => {
+      document.removeEventListener("touchstart", onStart);
+      document.removeEventListener("touchmove", onMove);
+      document.removeEventListener("touchend", onEnd);
+      document.removeEventListener("touchcancel", onEnd);
+    };
+  }, [wide, w, pagesCount]);
+
   if (wide) {
     return (
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.xl }}>

@@ -68,11 +68,11 @@ export function EventsLoading({ rows = 2 }: { rows?: number }) {
 }
 
 /** Week day box: time + title, up to two lines. */
-export function CalendarEventRow({ event, day, onRemove }: { event: DayEvent; /** The day box it sits in. */ day?: string; onRemove: (key: string) => void }) {
+export function CalendarEventRow({ event, day, onRemove, hideTime }: { event: DayEvent; /** The day box it sits in. */ day?: string; onRemove: (key: string) => void; /** Phone Week boxes: order by time, but don't print it. */ hideTime?: boolean }) {
   return (
     <EventLine event={event} onRemove={onRemove}>
       <Text style={[s.text, isPast(event, undefined, day) && s.past]} numberOfLines={2}>
-        {event.allDay ? null : <Text style={s.when}>{event.label}  </Text>}
+        {event.allDay || hideTime ? null : <Text style={s.when}>{event.label}  </Text>}
         {event.title}
       </Text>
     </EventLine>

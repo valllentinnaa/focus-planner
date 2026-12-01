@@ -27,7 +27,10 @@ export function TaskItem({
   showDay,
   tint,
   kids,
+  hideTime,
 }: {
+  /** Phone Week boxes: order by time, but don't print it (Today shows the hours). */
+  hideTime?: boolean;
   /** The days of a multi-day list item ("limfni ×3"), each ticked on its own. */
   kids?: TaskRow[];
   /** Life-area colour for the text (Today, when colours are on). null/undefined = normal ink. */
@@ -63,7 +66,9 @@ export function TaskItem({
   const multi = !!kids?.length;
   const openDays = kids?.filter((k) => !k.done).length ?? 0;
   const pickedDays = multi ? kids!.map((k) => k.task_date!).filter(Boolean) : task.task_date ? [task.task_date] : [];
-  const multiSelect = !!task.area && !task.parent_id && !task.habit_id;
+  // Several days only from the Week's life-area list (showDay). Anywhere else (Today, a day box)
+  // picking a day moves the task there.
+  const multiSelect = !!showDay && !!task.area && !task.parent_id && !task.habit_id;
   const toggleDay = (iso: string) =>
     ops.setDays(task, pickedDays.includes(iso) ? pickedDays.filter((d) => d !== iso) : [...pickedDays, iso]);
   const isFocus = !!focus && focus.focusTaskId === task.id;
@@ -74,7 +79,7 @@ export function TaskItem({
       {draggable ? <DragHandle task={task} label={task.text} /> : null}
       <CheckBox size={compact ? 16 : 18} checked={task.done} onChange={(done) => ops.setDone(task.id, done)} />
       {isFocus ? <Text style={s.star} accessibilityLabel="Week's focus">★</Text> : null}
-      {task.task_time ? (
+      {task.task_time && !hideTime ? (
         <Pressable onPress={() => setTimeSheet(true)} hitSlop={6} accessibilityLabel={`At ${shortTime(task.task_time)}. Change time`}>
           <Text style={[s.time, compact && { fontSize: 11 }, task.done && s.done, tint ? { color: tint } : null, tint && task.done ? s.tintDone : null]}>{shortTime(task.task_time)}</Text>
         </Pressable>

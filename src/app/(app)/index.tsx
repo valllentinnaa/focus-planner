@@ -301,7 +301,7 @@ function DayBox({ label, iso, isToday, markRef, tasks, events, eventsLoading, on
       <View style={{ gap: 2 }}>
         {fit.shown.map((item) =>
           item.kind === "event" ? (
-            <CalendarEventRow key={item.event.key} event={item.event} day={iso} onRemove={onRemoveEvent} />
+            <CalendarEventRow key={item.event.key} event={item.event} day={iso} onRemove={onRemoveEvent} hideTime={!wide} />
           ) : isAgendaMeal(item.task) ? (
             <MealRow
               key={item.task.id}
@@ -309,9 +309,10 @@ function DayBox({ label, iso, isToday, markRef, tasks, events, eventsLoading, on
               compact
               onDone={(done) => onMealDone(item.task.id, done)}
               onTime={(t) => onMealTime(item.task.id, t)}
+              hideTime={!wide}
             />
           ) : (
-            <TaskItem key={item.task.id} task={item.task} ops={ops} compact draggable inDay />
+            <TaskItem key={item.task.id} task={item.task} ops={ops} compact draggable inDay hideTime={!wide} />
           ),
         )}
         {/* Always room to write a new task. */}
