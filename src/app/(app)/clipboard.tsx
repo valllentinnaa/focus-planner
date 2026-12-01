@@ -15,7 +15,7 @@ import { Hint, PageTitle, Screen } from "@/components/screen";
 import { CheckBox, Display, GhostButton, RemoveButton, RuleInput } from "@/components/ui";
 
 export default function ClipboardScreen() {
-  const { items, add, update, removeItem, moveToDay, addVoice, addShared, savingVoice } = useClipboard();
+  const { items, add, update, removeItem, moveToDay, addVoice, addShared, savingVoice, saveError } = useClipboard();
   const voiceUrls = useClipboardVoiceUrls(items.map((i) => i.audio_path));
   const imageUrls = useClipboardImageUrls(items.map((i) => i.image_path));
   const [viewing, setViewing] = useState<string | null>(null);
@@ -101,6 +101,9 @@ export default function ClipboardScreen() {
 
         <View style={s.list}>
           {items.length === 0 ? <Text style={s.empty}>Nothing here — lovely and clear.</Text> : null}
+          {saveError ? (
+            <Text style={s.saveError}>{`Couldn't save that change: ${saveError.message ?? "unknown error"}`}</Text>
+          ) : null}
           {/* Open lines first; ticked ones sink below, crossed out. */}
           {[...items.filter((i) => !i.done_at), ...items.filter((i) => i.done_at)].map((it) => (
             <View key={it.id}>
@@ -218,6 +221,7 @@ function DatePicker({ onPick, onClose }: { onPick: (iso: string) => void; onClos
 }
 
 const s = StyleSheet.create({
+  saveError: { fontFamily: fonts.sans, fontSize: 12, color: colors.destructive, marginBottom: space.sm },
   list: { marginTop: space.lg, gap: 2 },
   row: { flexDirection: "row", alignItems: "center", gap: 6 },
   thumb: { width: 26, height: 26, borderRadius: 4, backgroundColor: colors.muted, marginRight: 2 },

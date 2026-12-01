@@ -96,6 +96,8 @@ export function useItems<T extends ListTable>(opts: {
     items: query.data ?? [],
     loading: query.isLoading,
     error: query.error,
+    /** The last save that the database refused (so the screen can say so instead of silently undoing). */
+    saveError: (update.error ?? add.error ?? remove.error) as { message?: string } | null,
     add: (row: Omit<Insert<T>, "id" | "user_id">) => {
       const id = newId();
       add.mutate({ ...(row as Insert<T>), id });
