@@ -11,6 +11,7 @@ import { Clock, X } from "lucide-react-native";
 import { extractTime, parseHM, shortTime } from "@/lib/task-time";
 import { DragHandle } from "./drag";
 import { useFocusLink } from "./week-focus";
+import { useDayFocusLink } from "./day-focus";
 
 /**
  * One task line: check it off (strikes through), edit its text, postpone it to next week,
@@ -25,7 +26,10 @@ export function TaskItem({
   inDay,
   showDay,
   tint,
+  kids,
 }: {
+  /** The days of a multi-day list item ("limfni ×3"), each ticked on its own. */
+  kids?: TaskRow[];
   /** Life-area colour for the text (Today, when colours are on). null/undefined = normal ink. */
   tint?: string | null;
   task: TaskRow;
@@ -54,6 +58,14 @@ export function TaskItem({
     if (found && found.rest) ops.setTime(task.id, found.time, found.rest);
   };
   const focus = useFocusLink();
+  const dayFocus = useDayFocusLink();
+  // Multi-day: ×open days (or ×all once done), the days as tags, and multi-select in Move.
+  const multi = !!kids?.length;
+  const openDays = kids?.filter((k) => !k.done).length ?? 0;
+  const pickedDays = multi ? kids!.map((k) => k.task_date!).filter(Boolean) : task.task_date ? [task.task_date] : [];
+  const multiSelect = !!task.area && !task.parent_id && !task.habit_id;
+  const toggleDay = (iso: string) =>
+    ops.setDays(task, pickedDays.includes(iso) ? pickedDays.filter((d) => d !== iso) : [...pickedDays, iso]);
   const isFocus = !!focus && focus.focusTaskId === task.id;
   const days = Array.from({ length: 7 }, (_, i) => addDays(fromISO(task.week_start), i));
 
@@ -87,10 +99,11 @@ export function TaskItem({
         onSubmitEditing={moveTimeOut}
         style={[{ flex: 1, fontSize: compact ? 13 : 14 }, task.done && s.done, tint ? { color: tint } : null, tint && task.done ? s.tintDone : null]}
       />
-      {showDay && task.task_date ? (
-        <Text style={s.when} accessibilityLabel={`Scheduled ${format(fromISO(task.task_date), "EEEE")}`}>
-          {format(fromISO(task.task_date), "EEE")}
-        </Text>
+      {multi ? <Text style={[s.count, task.done && s.done]}>×{task.done ? kids!.length : openDays}</Text> : null}
+      {showDay && pickedDays.length ? (
+        <Pressable onPress={() => setMenu(true)} hitSlop={4} accessibilityLabel={`On ${pickedDays.map((d) => format(fromISO(d), "EEEE")).join(", ")}. Change days`}>
+          <Text style={s.when}>{pickedDays.map((d) => format(fromISO(d), "EEE")).join(" · ")}</Text>
+        </Pressable>
       ) : null}
       {showActions ? (
         <>
@@ -136,6 +149,11 @@ export function TaskItem({
               </Pressable>
             </View>
 
+            {dayFocus && !task.done ? (
+              <Pressable style={s.makeFocus} onPress={() => { dayFocus.makeFocus(task); setMenu(false); }}>
+                <Text style={s.postponeText}>☀  Make this today’s focus</Text>
+              </Pressable>
+            ) : null}
             {focus ? (
               <Pressable
                 style={[s.makeFocus, isFocus && s.chipActive, !isFocus && !focus.canChange && { opacity: 0.5 }]}
@@ -152,21 +170,30 @@ export function TaskItem({
               </Pressable>
             ) : null}
 
-            <Text style={s.group}>Schedule to a day</Text>
+            <Text style={s.group}>{multiSelect ? "Schedule to days — pick one or more" : "Schedule to a day"}</Text>
             <View style={s.dayGrid}>
               {days.map((d) => {
                 const iso = format(d, "yyyy-MM-dd");
-                const active = task.task_date === iso;
+                const active = multiSelect ? pickedDays.includes(iso) : task.task_date === iso;
                 return (
-                  <Pressable key={iso} style={[s.chip, active && s.chipActive]} onPress={() => { ops.move(task, { kind: "day", date: iso }); setMenu(false); }}>
+                  <Pressable
+                    key={iso}
+                    style={[s.chip, active && s.chipActive]}
+                    accessibilityState={{ selected: active }}
+                    onPress={() => {
+                      if (multiSelect) return toggleDay(iso);
+                      ops.move(task, { kind: "day", date: iso });
+                      setMenu(false);
+                    }}
+                  >
                     <Text style={[s.chipText, active && s.chipTextActive]}>{dayChipLabel(d)}</Text>
                   </Pressable>
                 );
               })}
             </View>
 
-            {task.task_date ? (
-              <Pressable style={s.chip} onPress={() => { ops.unschedule(task); setMenu(false); }}>
+            {pickedDays.length ? (
+              <Pressable style={s.chip} onPress={() => { if (multiSelect) ops.setDays(task, []); else ops.unschedule(task); setMenu(false); }}>
                 <Text style={s.chipText}>Not scheduled</Text>
               </Pressable>
             ) : null}
@@ -241,6 +268,7 @@ export function TimeSheet({ initial, title, onClose, onSave }: { initial: string
 }
 
 const s = StyleSheet.create({
+  count: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.gold, fontVariant: ["tabular-nums"] },
   tintDone: { opacity: 0.65 },
   time: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 0.5, color: colors.gold, fontVariant: ["tabular-nums"] },
   timeFor: { fontFamily: fonts.sans, fontSize: 13, color: colors.mutedForeground },

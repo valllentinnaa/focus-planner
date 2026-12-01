@@ -12,7 +12,8 @@ import { useDayTasks, useTaskOps } from "@/data/tasks";
 import { fromISO, isISODate, mondayOf, toISO } from "@/lib/dates";
 import { colors, fonts, space } from "@/theme/tokens";
 import { Columns, Column, PageTitle, Screen, useIsWide } from "@/components/screen";
-import { DayFocus } from "@/components/day-focus";
+import { DayFocus, DayFocusLink } from "@/components/day-focus";
+import type { TaskRow } from "@/lib/database.types";
 import { FromMyWeek } from "@/components/from-my-week";
 import { DateNav } from "@/components/date-nav";
 import { BlankRows, RuledArea, SectionLabel } from "@/components/ui";
@@ -130,7 +131,19 @@ export default function TodayScreen() {
     ...layout.custom.map((f) => ({ key: f.id, long: f.size === "long", node: customField(f) })),
   ];
 
+  // "Make this today's focus" from a task's Move menu: the task moves up into the focus; a focus
+  // already there goes back to the day (done → kept as a finished focus, open → as a task).
+  const dayFocusLink = {
+    makeFocus: (t: TaskRow) => {
+      const old = doc.focus.trim();
+      if (old) ops.add({ kind: "day", date: iso }, toISO(monday), old, tasks.length, doc.focusDone ? { done: true, wasFocus: true } : { focus: false });
+      patch({ focus: t.text.trim(), focusDone: false });
+      ops.remove(t.id);
+    },
+  };
+
   return (
+    <DayFocusLink.Provider value={dayFocusLink}>
     <Screen>
       <PageTitle
         eyebrow="Today"
@@ -268,6 +281,7 @@ export default function TodayScreen() {
         />
       ) : null}
     </Screen>
+    </DayFocusLink.Provider>
   );
 }
 

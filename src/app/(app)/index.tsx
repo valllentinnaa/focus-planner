@@ -80,6 +80,12 @@ export default function WeekScreen() {
     return m;
   }, [tasks]);
   const loose = useMemo(() => tasks.filter((t) => !t.area && !t.task_date), [tasks]);
+  // Days of multi-day list items ("limfni ×3"), by list item.
+  const kidsOf = useMemo(() => {
+    const m = new Map<string, TaskRow[]>();
+    for (const t of tasks) if (t.parent_id) m.set(t.parent_id, [...(m.get(t.parent_id) ?? []), t]);
+    return m;
+  }, [tasks]);
   const byDay = useMemo(() => {
     const m: Record<string, TaskRow[]> = {};
     for (const t of tasks) if (t.task_date) (m[t.task_date] ??= []).push(t);
@@ -165,11 +171,11 @@ export default function WeekScreen() {
               <View style={{ gap: 4 }}>
                 {area === "personal" && settings.showFood ? <ShoppingLine weekStart={key} /> : null}
                 {area === "development"
-                  ? habitsToPlace.map(({ habit, left, period }) => (
-                      <HabitPlanRow key={habit.id} habit={habit} left={left} period={period} weekStart={key} ops={ops} />
+                  ? habitsToPlace.map(({ habit, left, target, done, period }) => (
+                      <HabitPlanRow key={habit.id} habit={habit} left={left} target={target} done={done} period={period} weekStart={key} ops={ops} />
                     ))
                   : null}
-                {byArea[area]!.map((t) => <TaskItem key={t.id} task={t} ops={ops} draggable showDay />)}
+                {byArea[area]!.map((t) => <TaskItem key={t.id} task={t} ops={ops} draggable showDay kids={kidsOf.get(t.id)} />)}
                 <BlankRows count={Math.max(1, 5 - byArea[area]!.length)} onWrite={(text) => ops.add({ kind: "area", area }, key, text, byArea[area]!.length, { focus: false })} />
               </View>
             </DropZone>

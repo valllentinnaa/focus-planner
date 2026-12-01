@@ -55,6 +55,12 @@ export function useTaskOps() {
   // Lines written this visit: a full day box keeps showing them instead of folding them away.
   const [recent, setRecent] = useState<ReadonlySet<string>>(() => new Set());
 
+  /** Every cached task row (all slices), deduped — to find a task's days or its list item. */
+  const cachedRows = useCallback(() => {
+    const seen = new Map<string, TaskRow>();
+    for (const [, rows] of qc.getQueriesData<TaskRow[]>({ queryKey: ["tasks"] })) for (const r of rows ?? []) seen.set(r.id, r);
+    return [...seen.values()];
+  }, [qc]);
   const eachSlice = useCallback(
     (fn: (rows: TaskRow[]) => TaskRow[]) => qc.setQueriesData<TaskRow[]>({ queryKey: ["tasks"] }, (rows) => (rows ? fn(rows) : rows)),
     [qc],
@@ -96,7 +102,13 @@ export function useTaskOps() {
         return id;
       },
       setText(id: string, text: string) {
-        eachSlice((rows) => rows.map((r) => (r.id === id ? { ...r, text } : r)));
+        // A day of a multi-day task edits the list item; the list item's days follow (DB trigger too).
+        const row = cachedRows().find((r) => r.id === id);
+        const root = row?.parent_id ?? id;
+        const kids = cachedRows().filter((r) => r.parent_id === root).map((r) => r.id);
+        eachSlice((rows) => rows.map((r) => (r.id === root || r.parent_id === root ? { ...r, text } : r)));
+        id = root;
+        if (kids.length) setTimeout(() => kids.forEach((k) => persist.mutate({ id: k, text })), TEXT_SAVE_MS + 50);
         const existing = timers.current.get(id);
         if (existing) clearTimeout(existing);
         timers.current.set(
@@ -116,12 +128,99 @@ export function useTaskOps() {
         eachSlice((rows) => rows.map((r) => (r.id === id ? { ...r, ...change } : r)));
         persist.mutate({ id, ...change }, { onSettled: invalidate });
       },
-      setDone(id: string, done: boolean) {
-        eachSlice((rows) => rows.map((r) => (r.id === id ? { ...r, done } : r)));
-        persist.mutate({ id, done }, { onSettled: invalidate });
+      setDone(id: string, done: boolean): void {
+        const all = cachedRows();
+        const row = all.find((r) => r.id === id);
+        const kids = all.filter((r) => r.parent_id === id);
+        if (kids.length) {
+          // The list item of a multi-day task: ticking it ticks the next open day (like a habit);
+          // when every day is done, unticking reopens them all.
+          const today = toISO(new Date());
+          const open = kids.filter((k) => !k.done).sort((a, b) => (a.task_date ?? "").localeCompare(b.task_date ?? ""));
+          if (done && open.length) {
+            const next = open.find((k) => k.task_date === today) ?? open[0]!;
+            return ops.setDone(next.id, true);
+          }
+          if (!done) kids.forEach((k) => k.done && ops.setDone(k.id, false));
+          return;
+        }
+        eachSlice((rows) => {
+          let next = rows.map((r) => (r.id === id ? { ...r, done } : r));
+          // A day of a multi-day task: its list item is done once every day is (DB keeps this too).
+          const pid = row?.parent_id;
+          if (pid) {
+            const sibs = cachedRows().map((r) => (r.id === id ? { ...r, done } : r)).filter((r) => r.parent_id === pid);
+            const allDone = sibs.every((r) => r.done);
+            next = next.map((r) => (r.id === pid ? { ...r, done: allDone } : r));
+          }
+          return next;
+        });
+        // A day of a multi-day task: then keep its list item in step (the database trigger does the
+        // same) — saved after the day itself, in order.
+        const pid = row?.parent_id;
+        const parentDone = pid ? cachedRows().filter((r) => r.parent_id === pid).every((r) => (r.id === id ? done : r.done)) : false;
+        persist.mutate(
+          { id, done },
+          { onSettled: () => (pid ? persist.mutate({ id: pid, done: parentDone }, { onSettled: invalidate }) : invalidate()) },
+        );
+      },
+      /**
+       * Put a list item on several days (multi-select in Move). 0 or 1 day: it's a plain task on
+       * that day. 2+ days: it stays in its list as "×N" with one linked copy per day, each ticked on
+       * its own (multi_day_tasks migration).
+       */
+      setDays(task: TaskRow, days: string[]): void {
+        const want = [...new Set(days)].sort();
+        const kids = cachedRows().filter((r) => r.parent_id === task.id);
+        if (want.length <= 1 && !kids.length) {
+          return want[0] ? ops.move(task, { kind: "day", date: want[0] }) : ops.unschedule(task);
+        }
+        // The whole change is saved as one sequence (parent, then its days) so nothing races.
+        const steps: (() => PromiseLike<{ error: unknown }>)[] = [];
+        if (want.length <= 1) {
+          const keep = kids.find((k) => k.task_date === want[0]);
+          const cols = { task_date: want[0] ?? null, task_time: keep?.task_time ?? null, done: keep?.done ?? false };
+          eachSlice((rows) => rows.filter((r) => r.parent_id !== task.id).map((r) => (r.id === task.id ? { ...r, ...cols } : r)));
+          steps.push(() => rawDb.from("tasks").delete().eq("parent_id", task.id));
+          steps.push(() => rawDb.from("tasks").update(cols as never).eq("id", task.id));
+        } else {
+          const have = new Set(kids.map((k) => k.task_date ?? ""));
+          // A plain day task becoming multi-day: its day (and tick, and time) becomes one of the copies.
+          const wasDay = !kids.length ? task.task_date : null;
+          const gone = kids.filter((k) => !want.includes(k.task_date ?? "")).map((k) => k.id);
+          const fresh = want
+            .filter((d) => !have.has(d))
+            .map((d, i) => ({
+              id: Crypto.randomUUID(),
+              text: task.text,
+              done: d === wasDay ? task.done : false,
+              position: i,
+              parent_id: task.id,
+              area: null,
+              task_date: d,
+              task_time: d === wasDay ? (task.task_time ?? null) : null,
+              week_start: task.week_start,
+            }));
+          eachSlice((rows) => [
+            ...rows
+              .filter((r) => !gone.includes(r.id))
+              .map((r) => (r.id === task.id && !kids.length ? { ...r, task_date: null, task_time: null, done: false } : r)),
+            ...(rows.some((r) => r.id === task.id) ? fresh.map((f) => ({ ...f, user_id: task.user_id, created_at: "", updated_at: "" }) as TaskRow) : []),
+          ]);
+          if (!kids.length) steps.push(() => rawDb.from("tasks").update({ task_date: null, task_time: null, done: false } as never).eq("id", task.id));
+          if (gone.length) steps.push(() => rawDb.from("tasks").delete().in("id", gone));
+          if (fresh.length) steps.push(() => rawDb.from("tasks").insert(fresh as never));
+        }
+        void (async () => {
+          for (const step of steps) {
+            const { error } = await step();
+            if (error) break;
+          }
+          void invalidate();
+        })();
       },
       remove(id: string) {
-        eachSlice((rows) => rows.filter((r) => r.id !== id));
+        eachSlice((rows) => rows.filter((r) => r.id !== id && r.parent_id !== id));
         del.mutate(id);
       },
       /**
@@ -155,6 +254,8 @@ export function useTaskOps() {
       },
       /** Push to next week: a dated task +7 days; an area/loose task to the next week. */
       postpone(task: TaskRow) {
+        // A multi-day list item moves to next week without its days (pick them again there).
+        cachedRows().filter((r) => r.parent_id === task.id).forEach((k) => ops.remove(k.id));
         const cols = postponeColumns(task);
         eachSlice((rows) => rows.map((r) => (r.id === task.id ? { ...r, ...cols } : r)));
         persist.mutate({ id: task.id, ...cols }, { onSettled: invalidate });
@@ -167,7 +268,7 @@ export function useTaskOps() {
       nextDay: (date: string) => toISO(addDays(fromISO(date), 1)),
       mondayOfISO: (date: string) => toISO(mondayOf(fromISO(date))),
     }),
-    [add, persist, del, eachSlice, invalidate],
+    [add, persist, del, eachSlice, invalidate, cachedRows],
   );
 
   return useMemo(() => ({ ...ops, focusId, recent }), [ops, focusId, recent]);

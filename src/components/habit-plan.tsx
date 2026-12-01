@@ -2,6 +2,7 @@
 // Drag it onto a day, or use Move to pick one — it becomes Pilates on that day and the count goes
 // down (×2). Shows every week as a reminder of what's left in its period (week / month / 12 weeks).
 // Ticking it means "did one": it lands ticked on today (or this week's nearest day) and the count drops.
+// Once every time is done it stays in the list as the original "dance ×2", ticked and crossed out.
 import { addDays } from "date-fns";
 import { X } from "lucide-react-native";
 import { useState } from "react";
@@ -16,18 +17,36 @@ import { CheckBox, GhostButton } from "./ui";
 export function HabitPlanRow({
   habit,
   left,
+  target = 0,
+  done = false,
   period,
   weekStart,
   ops,
 }: {
   habit: { id: string; text: string };
   left: number;
+  /** How many times in the period (shown once all are done). */
+  target?: number;
+  /** Every time placed and ticked. */
+  done?: boolean;
   period: HabitPeriod;
   weekStart: string;
   ops: TaskOps;
 }) {
   const [moving, setMoving] = useState(false);
-  if (left <= 0) return null; // all placed for this period — nothing to remind
+  if (done && left <= 0) {
+    return (
+      <View style={s.row}>
+        <View style={{ width: 18 }} />
+        <CheckBox size={18} checked onChange={() => undefined} />
+        <View style={s.main}>
+          <Text style={[s.text, s.struck]} numberOfLines={1}>{habit.text.trim()}</Text>
+          <Text style={[s.count, s.struck]}>×{target}</Text>
+        </View>
+      </View>
+    );
+  }
+  if (left <= 0) return null; // all on days, not all ticked yet — they're in the day boxes
   const when = period === "week" ? null : `this ${period === "month" ? "month" : PERIOD_LABEL.cycle}`;
   return (
     <View style={s.row}>
@@ -91,6 +110,7 @@ const s = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: colors.rule, borderStyle: "dashed",
   },
   text: { flexShrink: 1, fontFamily: fonts.sans, fontSize: 15, color: colors.ink },
+  struck: { textDecorationLine: "line-through", color: colors.mutedForeground },
   count: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.gold, fontVariant: ["tabular-nums"] },
   when: { fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground },
   act: { fontFamily: fonts.sans, fontSize: 16, color: colors.mutedForeground },

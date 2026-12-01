@@ -57,11 +57,18 @@ export function useHabitsToPlace(weekStart: string) {
     queryKey: ["tasks", userId, "habit-placements", ids.join(","), from, to],
     enabled: !!userId && ids.length > 0,
     queryFn: async () => {
-      const { data, error } = await rawDb.from("tasks").select("id, habit_id, task_date").in("habit_id", ids).gte("task_date", from).lte("task_date", to);
+      const { data, error } = await rawDb.from("tasks").select("id, habit_id, task_date, done").in("habit_id", ids).gte("task_date", from).lte("task_date", to);
       if (error) throw error;
-      return (data ?? []) as { id: string; habit_id: string; task_date: string }[];
+      return (data ?? []) as { id: string; habit_id: string; task_date: string; done: boolean }[];
     },
   });
   const placed = q.data ?? [];
-  return timed.map((h) => ({ habit: h, period: periodOf(h), left: leftToPlace(h, placed, ranges.get(h.id)) }));
+  return timed.map((h) => {
+    const r = ranges.get(h.id);
+    const left = leftToPlace(h, placed, r);
+    const mine = placed.filter((t) => t.habit_id === h.id && (!r || (t.task_date >= r.from && t.task_date <= r.to)));
+    // All times placed and every one ticked: shown as "dance ×2", ticked.
+    const done = left === 0 && mine.length > 0 && mine.every((t) => t.done);
+    return { habit: h, period: periodOf(h), left, target: h.habit_per_week ?? 0, done };
+  });
 }

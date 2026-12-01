@@ -1,7 +1,7 @@
 // "Focus of the day". Tick it and it asks what else is a must today: pick one of today's open
 // tasks (it becomes the focus), write a new one, or stop there. The finished focus is kept on
 // the day as a done task, so nothing you did disappears — shown crossed out above the new focus.
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { TaskRow } from "@/lib/database.types";
 import type { DailyDoc } from "@/data/daily";
@@ -9,6 +9,10 @@ import type { TaskOps } from "@/data/tasks";
 import { colors, fonts, space } from "@/theme/tokens";
 import { FocusCard, FocusInput } from "./focus-card";
 import { CheckBox, GhostButton } from "./ui";
+
+/** Lets a task's Move menu on Today offer "Make this today's focus". */
+export const DayFocusLink = createContext<{ makeFocus: (t: TaskRow) => void } | null>(null);
+export const useDayFocusLink = () => useContext(DayFocusLink);
 
 export function DayFocus({
   doc,
