@@ -39,6 +39,8 @@ export default function WeekScreen() {
   const wide = useIsWide();
   const { settings, loading: settingsLoading } = useSettings();
   const [weekStart, setWeekStart] = useState(() => mondayOf(new Date()));
+  // Life areas whose done items are unfolded ("✓ N done ▸").
+  const [showDone, setShowDone] = useState<Set<string>>(() => new Set());
   // "+ From my 12W": the new-week picker, any time.
   const [pickFrom12w, setPickFrom12w] = useState(false);
   const setWeekStartState = (d: Date) => setWeekStart(mondayOf(d));
@@ -76,7 +78,8 @@ export default function WeekScreen() {
 
   const byArea = useMemo(() => {
     const m: Record<string, TaskRow[]> = { personal: [], work: [], development: [] };
-    for (const t of tasks) if (t.area) m[t.area]!.push(t); // also when scheduled to a day
+    // Also when scheduled to a day. A habit put on a day isn't listed here: its "dance ×2" row is.
+    for (const t of tasks) if (t.area && !t.habit_id) m[t.area]!.push(t);
     return m;
   }, [tasks]);
   const loose = useMemo(() => tasks.filter((t) => !t.area && !t.task_date), [tasks]);
@@ -170,13 +173,43 @@ export default function WeekScreen() {
               <SectionLabel>{AREA_LABELS[area]}</SectionLabel>
               <View style={{ gap: 4 }}>
                 {area === "personal" && settings.showFood ? <ShoppingLine weekStart={key} /> : null}
+                {/* Open first; everything done folds into one "✓ N done" line, so the list keeps its size. */}
                 {area === "development"
-                  ? habitsToPlace.map(({ habit, left, target, done, period }) => (
-                      <HabitPlanRow key={habit.id} habit={habit} left={left} target={target} done={done} period={period} weekStart={key} ops={ops} />
-                    ))
+                  ? habitsToPlace
+                      .filter((h) => !h.done)
+                      .map(({ habit, left, target, done, period }) => (
+                        <HabitPlanRow key={habit.id} habit={habit} left={left} target={target} done={done} period={period} weekStart={key} ops={ops} />
+                      ))
                   : null}
-                {byArea[area]!.map((t) => <TaskItem key={t.id} task={t} ops={ops} draggable showDay kids={kidsOf.get(t.id)} />)}
-                <BlankRows count={Math.max(1, 5 - byArea[area]!.length)} onWrite={(text) => ops.add({ kind: "area", area }, key, text, byArea[area]!.length, { focus: false })} />
+                {byArea[area]!.filter((t) => !t.done).map((t) => <TaskItem key={t.id} task={t} ops={ops} draggable showDay kids={kidsOf.get(t.id)} />)}
+                <BlankRows count={Math.max(1, 5 - byArea[area]!.filter((t) => !t.done).length)} onWrite={(text) => ops.add({ kind: "area", area }, key, text, byArea[area]!.length, { focus: false })} />
+                {(() => {
+                  const doneTasks = byArea[area]!.filter((t) => t.done);
+                  const doneHabits = area === "development" ? habitsToPlace.filter((h) => h.done) : [];
+                  const n = doneTasks.length + doneHabits.length;
+                  if (!n) return null;
+                  const open = showDone.has(area);
+                  return (
+                    <>
+                      <Pressable
+                        onPress={() => setShowDone((cur) => { const next = new Set(cur); if (open) next.delete(area); else next.add(area); return next; })}
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: open }}
+                        style={({ pressed }) => [s.doneToggle, pressed && { opacity: 0.6 }]}
+                      >
+                        <Text style={s.moreText}>{open ? "Hide done ↑" : `+${n} done →`}</Text>
+                      </Pressable>
+                      {open
+                        ? [
+                            ...doneHabits.map(({ habit, left, target, done, period }) => (
+                              <HabitPlanRow key={habit.id} habit={habit} left={left} target={target} done={done} period={period} weekStart={key} ops={ops} />
+                            )),
+                            ...doneTasks.map((t) => <TaskItem key={t.id} task={t} ops={ops} draggable showDay kids={kidsOf.get(t.id)} />),
+                          ]
+                        : null}
+                    </>
+                  );
+                })()}
               </View>
             </DropZone>
           ))}
@@ -332,6 +365,7 @@ function DayBox({ label, iso, isToday, markRef, tasks, events, eventsLoading, on
 }
 
 const s = StyleSheet.create({
+  doneToggle: { alignSelf: "flex-end", paddingVertical: 4 },
   titleRight: { gap: space.sm, alignItems: "flex-start" },
   themeReminder: { borderLeftWidth: 2, borderLeftColor: colors.gold, paddingLeft: space.md, paddingVertical: 2, gap: 2 },
   themeReminderLabel: { fontFamily: fonts.sans, fontSize: 9, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },
