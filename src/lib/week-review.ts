@@ -6,7 +6,7 @@ export function shouldShowWeekReview(now: Date, weekStartISO: string, currentWee
   return !seen && weekStartISO === currentWeekISO && now.getDay() === 0 && now.getHours() >= 8;
 }
 
-export type WeekSummary = { done: number; total: number; open: number; perDay: number[]; doneTexts: string[] };
+export type WeekSummary = { done: number; total: number; open: number; perDay: number[]; doneTexts: string[]; doneItems: TaskRow[] };
 
 /**
  * Count real items once: a multi-day list item counts through its days (not itself), and a
@@ -23,5 +23,28 @@ export function weekSummary(tasks: TaskRow[], weekStartISO: string): WeekSummary
     const i = Math.round((new Date(`${t.task_date}T12:00:00`).getTime() - start) / 86_400_000);
     if (i >= 0 && i < 7) perDay[i]! += 1;
   }
-  return { done: done.length, total: items.length, open: items.length - done.length, perDay, doneTexts: done.map((t) => t.text.trim()) };
+  return { done: done.length, total: items.length, open: items.length - done.length, perDay, doneTexts: done.map((t) => t.text.trim()), doneItems: done };
+}
+
+const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+/**
+ * The few wins to show: what came from the 12W plan first (a placed habit, or a task matching a
+ * 12W goal or action), then round the life areas — the first of each, then the second of each…
+ */
+export function pickHighlights(done: TaskRow[], twelveWeekTexts: string[], limit = 4): string[] {
+  const plan = new Set(twelveWeekTexts.map(norm).filter(Boolean));
+  const fromPlan = (t: TaskRow) => !!t.habit_id || plan.has(norm(t.text));
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const take = (t: TaskRow) => {
+    const k = norm(t.text);
+    if (out.length >= limit || !k || seen.has(k)) return;
+    seen.add(k);
+    out.push(t.text.trim());
+  };
+  done.filter(fromPlan).forEach(take);
+  const byArea = (["work", "personal", "development", null] as const).map((a) => done.filter((t) => !fromPlan(t) && (t.area ?? null) === a));
+  for (let i = 0; out.length < limit && byArea.some((l) => l.length > i); i++) byArea.forEach((l) => l[i] && take(l[i]!));
+  return out;
 }

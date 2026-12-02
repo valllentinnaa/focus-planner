@@ -1,5 +1,5 @@
 import type { TaskRow } from "./database.types";
-import { shouldShowWeekReview, weekSummary } from "./week-review";
+import { pickHighlights, shouldShowWeekReview, weekSummary } from "./week-review";
 
 const t = (id: string, over: Partial<TaskRow>): TaskRow =>
   ({ id, user_id: "u", text: id, done: false, week_start: "2026-11-30", area: null, task_date: null, position: 0, created_at: "", updated_at: "", ...over }) as TaskRow;
@@ -28,5 +28,19 @@ describe("week review", () => {
       "2026-11-30",
     );
     expect(s).toMatchObject({ done: 3, total: 5, open: 2, perDay: [1, 0, 1, 0, 0, 0, 1] });
+  });
+});
+
+describe("pickHighlights", () => {
+  it("12W first, then round the life areas", () => {
+    const done = [
+      t("w1", { area: "work", text: "Invoice" }),
+      t("w2", { area: "work", text: "Outreach" }),
+      t("p1", { area: "personal", text: "Call mum" }),
+      t("h", { area: "development", text: "Pilates", habit_id: "g" }),
+      t("d1", { area: "development", text: "Read" }),
+      t("g", { area: "work", text: "Launch beta" }),
+    ];
+    expect(pickHighlights(done, ["Launch Beta"], 4)).toEqual(["Pilates", "Launch beta", "Invoice", "Call mum"]);
   });
 });
