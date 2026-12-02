@@ -1,14 +1,15 @@
 // Clipboard — a quick dump. Type a line and hit Enter, or record a voice note. Flag it burgundy if
 // it needs attention. Give it a date and it moves into your planner as a task on that day.
 import { format } from "date-fns";
-import { CalendarPlus, Flag } from "lucide-react-native";
+import { CalendarPlus, Flag, ImagePlus } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { importSharedInbox, isVoiceLimitError, useClipboard, useClipboardImageUrls, useClipboardVoiceUrls, usePlan, VOICE_LIMIT } from "@/data/clipboard";
 import { VoicePlayer, VoiceRecorder } from "@/components/checkin/voice-note";
 import type { ClipboardItemRow } from "@/lib/database.types";
 import { formatSeconds, type Recording } from "@/lib/voice";
 import { dateChoices } from "@/lib/clipboard";
+import { canPickFiles, MAX_FILE_BYTES, pickImages } from "@/lib/pick-file";
 import { fromISO, maskDMY, parseDMY } from "@/lib/dates";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { Hint, PageTitle, Screen } from "@/components/screen";
@@ -58,6 +59,34 @@ export default function ClipboardScreen() {
     setDraft("");
   };
 
+  // Done lines stay out of the way until asked for.
+  const [showDone, setShowDone] = useState(false);
+  const doneCount = items.filter((i) => i.done_at).length;
+
+  // Paste an image (⌘V / long-press → Paste) anywhere on the page: it lands as a new line.
+  const addImages = (images: Blob[]) => {
+    if (!images.length) return;
+    setNotice("Saving image…");
+    void addShared({ images })
+      .then((n) => setNotice(n ? null : "Couldn't save that image."))
+      .catch(() => setNotice("Couldn't save that image."));
+  };
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof document === "undefined") return;
+    const onPaste = (e: ClipboardEvent) => {
+      const files = Array.from(e.clipboardData?.items ?? [])
+        .filter((i) => i.kind === "file" && i.type.startsWith("image/"))
+        .map((i) => i.getAsFile())
+        .filter((f): f is File => !!f && f.size <= MAX_FILE_BYTES);
+      if (!files.length) return;
+      e.preventDefault();
+      addImages(files);
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addShared]);
+
   return (
     <Screen>
       <PageTitle eyebrow="Quick dump" title="Clipboard" />
@@ -72,6 +101,14 @@ export default function ClipboardScreen() {
             blurOnSubmit={false}
             style={{ flex: 1, fontSize: 16 }}
           />
+          {canPickFiles ? (
+            <GhostButton
+              accessibilityLabel="Add an image"
+              onPress={() => void pickImages().then((r) => r && addImages(r.files.map((f) => f.body)))}
+            >
+              <ImagePlus size={17} color={colors.mutedForeground} strokeWidth={1.6} />
+            </GhostButton>
+          ) : null}
           <VoiceRecorder
             compact
             label="Record a voice note"
@@ -104,8 +141,8 @@ export default function ClipboardScreen() {
           {saveError ? (
             <Text style={s.saveError}>{`Couldn't save that change: ${saveError.message ?? "unknown error"}`}</Text>
           ) : null}
-          {/* Open lines first; ticked ones sink below, crossed out. */}
-          {[...items.filter((i) => !i.done_at), ...items.filter((i) => i.done_at)].map((it) => (
+          {/* Open lines; ticked ones are hidden until "Show done" (then below, crossed out). */}
+          {[...items.filter((i) => !i.done_at), ...(showDone ? items.filter((i) => i.done_at) : [])].map((it) => (
             <View key={it.id}>
               <View style={s.row}>
                 <CheckBox
@@ -149,6 +186,11 @@ export default function ClipboardScreen() {
               </View>
             </View>
           ))}
+          {doneCount ? (
+            <Pressable onPress={() => setShowDone((v) => !v)} accessibilityRole="button" style={({ pressed }) => [s.showDone, pressed && { opacity: 0.6 }]}>
+              <Text style={s.showDoneText}>{showDone ? "Hide done ↑" : `Show done (${doneCount}) →`}</Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
 
@@ -221,6 +263,8 @@ function DatePicker({ onPick, onClose }: { onPick: (iso: string) => void; onClos
 }
 
 const s = StyleSheet.create({
+  showDone: { alignSelf: "flex-end", paddingVertical: space.sm },
+  showDoneText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase", color: colors.mutedForeground },
   saveError: { fontFamily: fonts.sans, fontSize: 12, color: colors.destructive, marginBottom: space.sm },
   list: { marginTop: space.lg, gap: 2 },
   row: { flexDirection: "row", alignItems: "center", gap: 6 },
