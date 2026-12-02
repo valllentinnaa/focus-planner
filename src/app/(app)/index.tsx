@@ -1,5 +1,5 @@
 import { addDays, addWeeks, format } from "date-fns";
-import { Link, useRouter } from "expo-router";
+import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSettings } from "@/data/profile";
@@ -31,6 +31,8 @@ import { HabitPlanRow } from "@/components/habit-plan";
 import { useHabitsToPlace } from "@/data/habits";
 import { NewWeekDialog } from "@/components/new-week-dialog";
 import { CheckinNudge } from "@/components/checkin/nudge";
+import { WeekReview } from "@/components/week-review";
+import { shouldShowWeekReview, weekSummary } from "@/lib/week-review";
 
 const DAY_LABELS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -69,6 +71,20 @@ export default function WeekScreen() {
   const showToday = !settingsLoading && !tasksLoading && key === weekKey(new Date());
 
   const qWeek = quarter ? quarterWeekNumber(quarter.start_date, weekStart) : null;
+
+  // Sunday's "Week N, completed" (once per week; ?review=1 opens it any time to look again).
+  const params = useLocalSearchParams<{ review?: string }>();
+  const nextKey = weekKey(addWeeks(weekStart, 1));
+  const nextWeek = useWeekTasks(nextKey);
+  const [reviewClosed, setReviewClosed] = useState(false);
+  const reviewOpen =
+    !reviewClosed &&
+    !tasksLoading &&
+    (params.review === "1" || shouldShowWeekReview(new Date(), key, weekKey(new Date()), doc.reviewSeen));
+  const closeReview = () => {
+    setReviewClosed(true);
+    if (!doc.reviewSeen) patch({ reviewSeen: true });
+  };
   const weekEnd = useMemo(() => addDays(weekStart, 6), [weekStart]);
   const calendar = useCalendarEvents(key, toISO(weekEnd));
   const calendarOps = useCalendarOps();
@@ -106,6 +122,19 @@ export default function WeekScreen() {
     // Task rows read this to show ★ and offer "Make this the week's focus".
     <FocusLink.Provider value={focusLink}>
     <Screen>
+      {reviewOpen ? (
+        <WeekReview
+          weekNo={qWeek}
+          summary={weekSummary(tasks, key)}
+          focus={doc.focus.trim() ? { text: doc.focus, done: doc.focusTaskId ? !!tasks.find((t) => t.id === doc.focusTaskId)?.done : doc.focusDone } : null}
+          nextWeekEmpty={!nextWeek.loading && !nextWeek.tasks.some((t) => t.text.trim())}
+          onPlanNext={() => {
+            closeReview();
+            setWeekStartState(addWeeks(weekStart, 1));
+          }}
+          onClose={closeReview}
+        />
+      ) : null}
       {/* First time you open this week or next week (planning ahead), once per week. */}
       <NewWeekDialog
         key={key}
