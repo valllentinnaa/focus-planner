@@ -1,4 +1,4 @@
-// The week review's party moment on the web (CSS 3D): slow light rays turning behind the oyster,
+// The week review's party moment on the web (CSS 3D): slow light rays turning from the top,
 // gold dust drifting up and twinkling, a burst of glints as the pearl appears, a star that spins
 // in and keeps breathing, a shimmering "completed" — and a small bell chord (Web Audio).
 import { useEffect, type CSSProperties } from "react";
@@ -7,11 +7,11 @@ const v = (o: Record<string, string | number>) => o as CSSProperties;
 
 const CSS = `
 .wr-aurora{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-.wr-rays{position:absolute;left:50%;top:150px;width:1600px;height:1600px;margin:-800px 0 0 -800px;opacity:0;
+.wr-rays{position:absolute;left:50%;top:110px;width:1600px;height:1600px;margin:-800px 0 0 -800px;opacity:0;
   background:repeating-conic-gradient(from 0deg,rgba(200,185,149,.16) 0deg 4deg,transparent 4deg 18deg);
   -webkit-mask:radial-gradient(circle,#000 0,rgba(0,0,0,.6) 18%,transparent 52%);mask:radial-gradient(circle,#000 0,rgba(0,0,0,.6) 18%,transparent 52%);
-  animation:wr-in 2.4s ease 1.6s forwards,wr-turn 80s linear infinite}
-.wr-rays2{background:repeating-conic-gradient(from 9deg,rgba(255,255,255,.22) 0deg 2deg,transparent 2deg 23deg);animation:wr-in 2.4s ease 2s forwards,wr-turn 120s linear infinite reverse}
+  animation:wr-in 2s ease .3s forwards,wr-turn 80s linear infinite}
+.wr-rays2{background:repeating-conic-gradient(from 9deg,rgba(255,255,255,.22) 0deg 2deg,transparent 2deg 23deg);animation:wr-in 2s ease .6s forwards,wr-turn 120s linear infinite reverse}
 @keyframes wr-turn{to{rotate:360deg}}
 @keyframes wr-in{to{opacity:1}}
 .wr-dust{position:absolute;bottom:-12px;width:var(--s);height:var(--s);border-radius:50%;background:radial-gradient(circle,#fff8e2 0,var(--fp-gold) 60%,transparent 70%);
@@ -79,7 +79,7 @@ export function LiveStar({ done, delay }: { done: boolean; delay: number }) {
   );
 }
 
-/** A few gold glints rising from the oyster and twinkling out. */
+/** A few gold glints bursting up and twinkling out. */
 export function Glints({ start }: { start: number }) {
   useStyles();
   const g = Array.from({ length: 14 }, (_, i) => {
@@ -90,7 +90,7 @@ export function Glints({ start }: { start: number }) {
   return (
     <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 0 }} aria-hidden>
       {g.map((p, i) => (
-        <span key={i} className="wr-glint" style={v({ "--y0": "60px", "--s": `${p.s}px`, "--dx": `${p.dx}px`, "--dy": `${p.dy}px`, "--delay": `${p.delay}ms`, "--dur": `${p.dur}ms` })} />
+        <span key={i} className="wr-glint" style={v({ "--y0": "20px", "--s": `${p.s}px`, "--dx": `${p.dx}px`, "--dy": `${p.dy}px`, "--delay": `${p.delay}ms`, "--dur": `${p.dur}ms` })} />
       ))}
     </div>
   );
