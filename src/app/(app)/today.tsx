@@ -12,7 +12,7 @@ import { useDayTasks, useTaskOps } from "@/data/tasks";
 import { fromISO, isISODate, mondayOf, toISO } from "@/lib/dates";
 import { colors, fonts, space } from "@/theme/tokens";
 import { Columns, Column, PageTitle, Screen, useIsWide } from "@/components/screen";
-import { DayFocus, DayFocusLink } from "@/components/day-focus";
+import { DayFocus, DayFocusLink, dayFocusActions } from "@/components/day-focus";
 import type { TaskRow } from "@/lib/database.types";
 import { FromMyWeek } from "@/components/from-my-week";
 import { DateNav } from "@/components/date-nav";
@@ -29,7 +29,7 @@ import { Palette, Settings2 } from "lucide-react-native";
 import { dueOn, scheduleLabel } from "@/lib/habits";
 import { ChecklistField, type HabitLine } from "@/components/checklist-field";
 
-type TextKey = Exclude<keyof DailyDoc, "custom" | "focusDone">;
+type TextKey = Exclude<keyof DailyDoc, "custom" | "focusDone" | "focusTaskId">;
 
 export default function TodayScreen() {
   const router = useRouter();
@@ -131,15 +131,10 @@ export default function TodayScreen() {
     ...layout.custom.map((f) => ({ key: f.id, long: f.size === "long", node: customField(f) })),
   ];
 
-  // "Make this today's focus" from a task's Move menu: the task moves up into the focus; a focus
-  // already there goes back to the day (done → kept as a finished focus, open → as a task).
+  // "Make this today's focus" from a task's Move menu: linked, so it stays in the list with a ★.
   const dayFocusLink = {
-    makeFocus: (t: TaskRow) => {
-      const old = doc.focus.trim();
-      if (old) ops.add({ kind: "day", date: iso }, toISO(monday), old, tasks.length, doc.focusDone ? { done: true, wasFocus: true } : { focus: false });
-      patch({ focus: t.text.trim(), focusDone: false });
-      ops.remove(t.id);
-    },
+    makeFocus: (t: TaskRow) => dayFocusActions({ doc, patch, tasks, ops, iso, weekStart: toISO(monday) }).pick(t),
+    focusTaskId: doc.focusTaskId,
   };
 
   return (
@@ -210,7 +205,7 @@ export default function TodayScreen() {
               <View style={{ gap: 2 }}>
                 {show("calendar") && calendar.loading ? <EventsLoading /> : null}
                 {dayAgenda(show("calendar") ? dayEvents : [], [
-                  ...(show("tasks") ? tasks.filter((t) => !t.was_focus) : []), // earlier focuses sit in the focus box
+                  ...(show("tasks") ? tasks : []), // finished focuses stay in the list too (and show in the focus box)
                   ...(show("tasks") && settings.showFood ? (meals.byDay[iso] ?? []).map(asAgendaMeal) : []),
                 ]).map((it) =>
                   it.kind === "event" ? (

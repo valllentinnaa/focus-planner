@@ -219,6 +219,11 @@ export function useTaskOps() {
           void invalidate();
         })();
       },
+      /** A finished day focus that was one of the day's tasks: shown crossed out in the focus box too. */
+      markWasFocus(id: string) {
+        eachSlice((rows) => rows.map((r) => (r.id === id ? { ...r, was_focus: true } : r)));
+        persist.mutate({ id, was_focus: true }, { onSettled: invalidate });
+      },
       remove(id: string) {
         eachSlice((rows) => rows.filter((r) => r.id !== id && r.parent_id !== id));
         del.mutate(id);

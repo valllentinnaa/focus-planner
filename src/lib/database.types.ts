@@ -59,6 +59,8 @@ export type DailyEntryRow = {
   vitamins: string;
   screen_time: string;
   steps: string;
+  /** The day's focus when it is one of the day's tasks (linked, not moved). */
+  focus_task_id?: string | null;
   focus_done?: boolean;
   /** Answers to your own Daily journal fields: { [fieldId]: text }. */
   custom?: unknown;

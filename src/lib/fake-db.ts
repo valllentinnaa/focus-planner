@@ -15,6 +15,7 @@ const defaultsFor: Record<string, () => Row> = {
   profiles: () => ({ display_name: "", gender: null, onboarded_at: null, show_daily: true, show_food: true, show_presents: true, menu_pages: ["quarter", "clipboard"], show_clipboard: true, daily_layout: {}, birth_month: null, birth_day: null, birth_year: null, share_birth_year: false, dismissed_prompts: [], area_colors: {}, show_area_colors: false, weekly_planning: true, weekly_planning_through: null }),
   weeks: () => ({ focus: "", notes: "", prompt_dismissed: false, focus_task_id: null, focus_done: false }),
   daily_entries: () => ({
+    focus_task_id: null,
     gratitude: "",
     focus: "",
     notes: "",

@@ -18,6 +18,8 @@ export type DailyDoc = {
   screenTime: string;
   steps: string;
   focusDone: boolean;
+  /** The task the focus is (linked): it stays in the day's list with a ★. */
+  focusTaskId: string | null;
   /** Answers to your own fields (Settings → Daily journal). */
   custom: Record<string, string>;
 };
@@ -33,13 +35,14 @@ export const emptyDaily = (): DailyDoc => ({
   screenTime: "",
   steps: "",
   focusDone: false,
+  focusTaskId: null,
   custom: {},
 });
 
 /** Whether the journal text for a day has anything in it (tasks are counted separately). */
 export function dailyHasContent(d: DailyDoc) {
   return (
-    Object.values(d).some((v) => typeof v === "string" && v.trim().length > 0) ||
+    Object.entries(d).some(([k, v]) => k !== "focusTaskId" && typeof v === "string" && v.trim().length > 0) ||
     Object.values(d.custom).some((v) => v.trim().length > 0)
   );
 }
@@ -63,6 +66,7 @@ export function useDaily(date: string, enabled = true) {
             screenTime: r.screen_time,
             steps: r.steps,
             focusDone: r.focus_done ?? false,
+            focusTaskId: r.focus_task_id ?? null,
             custom: parseCustomValues(r.custom),
           }
         : emptyDaily(),
@@ -77,6 +81,7 @@ export function useDaily(date: string, enabled = true) {
       screen_time: d.screenTime,
       steps: d.steps,
       focus_done: d.focusDone,
+      focus_task_id: d.focusTaskId,
       custom: d.custom,
     }),
   });

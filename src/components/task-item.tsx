@@ -79,6 +79,7 @@ export function TaskItem({
       {draggable ? <DragHandle task={task} label={task.text} /> : null}
       <CheckBox size={compact ? 16 : 18} checked={task.done} onChange={(done) => ops.setDone(task.id, done)} />
       {isFocus ? <Text style={s.star} accessibilityLabel="Week's focus">★</Text> : null}
+      {dayFocus?.focusTaskId === task.id ? <Text style={s.star} accessibilityLabel="Today's focus">★</Text> : null}
       {task.task_time && !hideTime ? (
         <Pressable onPress={() => setTimeSheet(true)} hitSlop={6} accessibilityLabel={`At ${shortTime(task.task_time)}. Change time`}>
           <Text style={[s.time, compact && { fontSize: 11 }, task.done && s.done, tint ? { color: tint } : null, tint && task.done ? s.tintDone : null]}>{shortTime(task.task_time)}</Text>
@@ -154,7 +155,7 @@ export function TaskItem({
               </Pressable>
             </View>
 
-            {dayFocus && !task.done ? (
+            {dayFocus && !task.done && dayFocus.focusTaskId !== task.id ? (
               <Pressable style={s.makeFocus} onPress={() => { dayFocus.makeFocus(task); setMenu(false); }}>
                 <Text style={s.postponeText}>☀  Make this today’s focus</Text>
               </Pressable>
