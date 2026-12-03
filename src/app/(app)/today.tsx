@@ -244,7 +244,7 @@ export default function TodayScreen() {
                   ...(show("tasks") && settings.showFood ? (meals.byDay[iso] ?? []).map(asAgendaMeal) : []),
                 ]).map((it) =>
                   it.kind === "event" ? (
-                    <CalendarEventRow key={it.event.key} event={it.event} day={iso} onRemove={calendarOps.hide} />
+                    <CalendarEventRow key={it.event.key} event={it.event} day={iso} onRemove={calendarOps.hide} inList />
                   ) : isAgendaMeal(it.task) ? (
                     <MealRow
                       key={it.task.id}

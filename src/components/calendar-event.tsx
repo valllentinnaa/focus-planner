@@ -13,7 +13,7 @@ const dayLabel = (iso: string) => format(fromISO(iso), "EEE d").toUpperCase();
  * Shell for a read-only Google event line. ✕ (remove from the planner, not from Google) stays out
  * of the way: it shows on hover (desktop) or after a long-press (touch). Tapping opens the event.
  */
-function EventLine({ event, onRemove, children }: { event: DayEvent; onRemove: (key: string) => void; children: React.ReactNode }) {
+function EventLine({ event, onRemove, children, inList }: { event: DayEvent; onRemove: (key: string) => void; children: React.ReactNode; /** Today's list: line up with task rows. */ inList?: boolean }) {
   const [hover, setHover] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const showX = hover || revealed;
@@ -33,7 +33,17 @@ function EventLine({ event, onRemove, children }: { event: DayEvent; onRemove: (
       accessibilityActions={[{ name: "remove", label: "Remove from planner" }]}
       onAccessibilityAction={(e) => e.nativeEvent.actionName === "remove" && onRemove(event.key)}
     >
-      <View style={[s.dot, { backgroundColor: event.color || colors.gold }]} />
+      {inList ? (
+        // Same slots as a task row: an (invisible) drag grip, then the dot where the checkbox sits.
+        <>
+          <Text style={s.gripSpace} aria-hidden>⠿</Text>
+          <View style={s.boxSlot}>
+            <View style={[s.dot, { backgroundColor: event.color || colors.gold, marginLeft: 0 }]} />
+          </View>
+        </>
+      ) : (
+        <View style={[s.dot, { backgroundColor: event.color || colors.gold }]} />
+      )}
       <View style={s.body}>{children}</View>
       <View style={[s.xWrap, !showX && s.hidden]} pointerEvents={showX ? "auto" : "none"}>
         <RemoveButton accessibilityLabel={`Remove ${event.title} from the planner`} onPress={() => onRemove(event.key)} />
@@ -68,10 +78,34 @@ export function EventsLoading({ rows = 2 }: { rows?: number }) {
 }
 
 /** Week day box: time + title, up to two lines. */
-export function CalendarEventRow({ event, day, onRemove, hideTime }: { event: DayEvent; /** The day box it sits in. */ day?: string; onRemove: (key: string) => void; /** Phone Week boxes: order by time, but don't print it. */ hideTime?: boolean }) {
+export function CalendarEventRow({
+  event,
+  day,
+  onRemove,
+  hideTime,
+  inList,
+}: {
+  event: DayEvent;
+  /** The day box it sits in. */ day?: string;
+  onRemove: (key: string) => void;
+  /** Phone Week boxes: order by time, but don't print it. */ hideTime?: boolean;
+  /** Today's list: same size and columns as the task rows around it. */ inList?: boolean;
+}) {
+  const past = isPast(event, undefined, day);
+  if (inList)
+    return (
+      <EventLine event={event} onRemove={onRemove} inList>
+        <View style={s.listLine}>
+          {event.allDay || hideTime ? null : <Text style={[s.listTime, past && s.past]}>{event.label}</Text>}
+          <Text style={[s.listText, past && s.past]} numberOfLines={2}>
+            {event.title}
+          </Text>
+        </View>
+      </EventLine>
+    );
   return (
     <EventLine event={event} onRemove={onRemove}>
-      <Text style={[s.text, isPast(event, undefined, day) && s.past]} numberOfLines={2}>
+      <Text style={[s.text, past && s.past]} numberOfLines={2}>
         {event.allDay || hideTime ? null : <Text style={s.when}>{event.label}  </Text>}
         {event.title}
       </Text>
@@ -124,6 +158,23 @@ const s = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 22, minWidth: 0 },
   dot: { width: 6, height: 6, borderRadius: 3, marginLeft: 2 },
   body: { flex: 1, minWidth: 0 },
+  // Today list: match TaskItem (drag grip 14px + 2px padding, 18px checkbox, 12px time, 14px text on a dashed rule).
+  gripSpace: { fontFamily: fonts.sans, fontSize: 14, paddingHorizontal: 2, paddingVertical: 4, opacity: 0 },
+  boxSlot: { width: 18, height: 18, alignItems: "center", justifyContent: "center" },
+  listLine: { flexDirection: "row", alignItems: "center", gap: 6 },
+  listTime: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 0.5, color: colors.gold, fontVariant: ["tabular-nums"] },
+  listText: {
+    flex: 1,
+    fontFamily: fonts.sans,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.mutedForeground,
+    paddingVertical: 4,
+    paddingHorizontal: 2,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.rule,
+    borderStyle: "dashed",
+  },
   text: { fontFamily: fonts.sans, fontSize: 13, color: colors.mutedForeground },
   skeleton: { gap: 8, paddingVertical: 4, marginBottom: 4 },
   skeletonRow: { flexDirection: "row", alignItems: "center", gap: 8 },
