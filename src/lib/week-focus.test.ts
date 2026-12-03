@@ -42,6 +42,12 @@ describe("focusCandidates", () => {
     expect(focusCandidates([a, task({ text: "b" })], a.id).map((t) => t.text)).toEqual(["b"]);
     expect(focusCandidates(Array.from({ length: 12 }, (_, i) => task({ text: `t${i}` })), null).length).toBe(8);
   });
+
+  it("shows a multi-day task once (not its linked day copies)", () => {
+    const parent = task({ text: "Reflect demos" });
+    const kid = task({ text: "Reflect demos", area: null, task_date: "2026-11-25", parent_id: parent.id });
+    expect(focusCandidates([parent, kid], null).map((t) => t.id)).toEqual([parent.id]);
+  });
 });
 
 describe("typed focus (not a task)", () => {

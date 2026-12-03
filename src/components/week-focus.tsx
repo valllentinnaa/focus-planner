@@ -77,31 +77,38 @@ export function WeekFocus({
       {asking ? (
         <View style={s.ask}>
           <Text style={s.askTitle}>Done. Anything else that’s a must?</Text>
-          <Choices tasks={candidates} onPick={link} />
+          {picking ? <Choices tasks={candidates} onPick={link} /> : null}
           <View style={s.askActions}>
+            {candidates.length ? (
+              <GhostButton onPress={() => setPicking(!picking)}>{picking ? "Close ▴" : "Pick next ▾"}</GhostButton>
+            ) : null}
             <GhostButton
               onPress={() => {
                 patch({ focusTaskId: null, focus: "", focusDone: false });
                 setAsking(false);
+                setPicking(false);
                 setWriteNew(true);
               }}
             >
-              + Write a new one
+              + Write new
             </GhostButton>
-            <GhostButton onPress={() => setAsking(false)}>That’s it</GhostButton>
+            <GhostButton
+              onPress={() => {
+                setAsking(false);
+                setPicking(false);
+              }}
+            >
+              That’s it
+            </GhostButton>
           </View>
         </View>
       ) : canChangeFocus(focus) && candidates.length ? (
-        picking ? (
-          <View style={s.ask}>
-            <Choices tasks={candidates} onPick={link} />
-            <GhostButton style={{ alignSelf: "flex-start" }} onPress={() => setPicking(false)}>Cancel</GhostButton>
-          </View>
-        ) : (
-          <GhostButton style={{ alignSelf: "flex-start" }} onPress={() => setPicking(true)}>
-            {focus.done ? "Pick the next focus ▾" : "Pick from your list ▾"}
+        <View style={s.ask}>
+          {picking ? <Choices tasks={candidates} onPick={link} /> : null}
+          <GhostButton style={{ alignSelf: "flex-start" }} onPress={() => setPicking(!picking)}>
+            {picking ? "Close ▴" : focus.done ? "Pick the next focus ▾" : "Pick from your list ▾"}
           </GhostButton>
-        )
+        </View>
       ) : null}
     </FocusCard>
   );
@@ -126,10 +133,10 @@ const s = StyleSheet.create({
   focusText: { fontSize: 20, lineHeight: 26 },
   ask: { marginTop: space.sm, gap: 6 },
   askTitle: { fontFamily: fonts.displayItalic, fontSize: 16, color: colors.gold },
-  askActions: { flexDirection: "row", gap: space.md, alignItems: "center" },
-  choices: { maxHeight: 220, borderWidth: 1, borderColor: colors.rule, borderRadius: 6, backgroundColor: colors.paper },
-  choice: { flexDirection: "row", alignItems: "baseline", gap: space.md, paddingVertical: 8, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: colors.rule },
+  askActions: { flexDirection: "row", flexWrap: "wrap", gap: space.md, alignItems: "center" },
+  choices: { maxHeight: 180, borderWidth: 1, borderColor: colors.rule, borderRadius: 6, backgroundColor: colors.paper },
+  choice: { flexDirection: "row", alignItems: "baseline", gap: space.md, paddingVertical: 6, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: colors.rule },
   choiceWhere: { flexShrink: 0, fontFamily: fonts.sans, fontSize: 9, letterSpacing: 1.4, textTransform: "uppercase", color: colors.mutedForeground },
-  choiceText: { flex: 1, fontFamily: fonts.sans, fontSize: 14, color: colors.ink },
+  choiceText: { flex: 1, fontFamily: fonts.sans, fontSize: 13, color: colors.ink },
   empty: { fontFamily: fonts.sans, fontSize: 13, color: colors.mutedForeground },
 });

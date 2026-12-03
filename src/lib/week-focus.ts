@@ -24,7 +24,8 @@ const AREA_ORDER = ["work", "personal", "development"];
 
 /** Open tasks to pick the next focus from: life areas first, then days in order. */
 export function focusCandidates(tasks: TaskRow[], excludeId: string | null, limit = 8): TaskRow[] {
-  const open = tasks.filter((t) => !t.done && t.text.trim() && t.id !== excludeId);
+  // Multi-day tasks show once: their linked day copies (parent_id) are left out.
+  const open = tasks.filter((t) => !t.done && t.text.trim() && t.id !== excludeId && !t.parent_id);
   const rank = (t: TaskRow) =>
     t.area ? AREA_ORDER.indexOf(t.area) : t.task_date ? 10 : 20;
   return [...open]
