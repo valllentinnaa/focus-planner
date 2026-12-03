@@ -22,6 +22,13 @@ if (html.includes('rel="manifest"')) {
   process.exit(0);
 }
 
+// The exported page ignores +html.tsx, so set the viewport here: maximum-scale=1 stops iPhone
+// zooming in (and staying zoomed) when you tap a field with small text; pinch-zoom still works.
+html = html.replace(
+  /<meta name="viewport"[^>]*>/,
+  '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />',
+);
+
 // ---------- opening loader ----------
 const css = readFileSync("src/components/oyster-loader/oyster-loader.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ");
 const { ambient, burst } = JSON.parse(readFileSync("src/components/oyster-loader/sparks.json", "utf8"));

@@ -19,11 +19,13 @@ export function HabitScheduleSheet({
   onClose,
   allowTimes = true,
   onStop,
+  stopLabel = "Stop repeating",
 }: {
   /** Offer "A number of times" (12W habits). Vitamins: every day or certain days only. */
   allowTimes?: boolean;
-  /** Shows "Stop repeating". */
+  /** Shows "Stop repeating" (or stopLabel). */
   onStop?: () => void;
+  stopLabel?: string;
   name: string;
   value: HabitSchedule;
   onSave: (next: { habit_days: number | null; habit_per_week: number | null; habit_period: HabitPeriod | null }) => void;
@@ -129,7 +131,7 @@ export function HabitScheduleSheet({
                   onClose();
                 }}
               >
-                Stop repeating
+                {stopLabel}
               </GhostButton>
             ) : null}
             <GhostButton onPress={onClose}>Cancel</GhostButton>

@@ -10,7 +10,7 @@ import { MealRow } from "@/components/meal-row";
 import { BUILTIN_FIELDS, isShown, pairRows, type BuiltinKey, type CustomField } from "@/lib/daily-layout";
 import { useDayTasks, useTaskOps } from "@/data/tasks";
 import { fromISO, isISODate, mondayOf, toISO } from "@/lib/dates";
-import { colors, fonts, space } from "@/theme/tokens";
+import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { Columns, Column, PageTitle, Screen, useIsWide } from "@/components/screen";
 import { DayFocus, DayFocusLink, dayFocusActions } from "@/components/day-focus";
 import type { TaskRow } from "@/lib/database.types";
@@ -27,7 +27,8 @@ import { AreaColorsSheet, areaTint } from "@/components/area-colors";
 import { hasAreaColors } from "@/lib/area-colors";
 import { Palette, Settings2 } from "lucide-react-native";
 import { dueOn, scheduleLabel } from "@/lib/habits";
-import { ChecklistField, type HabitLine } from "@/components/checklist-field";
+import { ChecklistField, draggedLine, withLine, withoutLine, type HabitLine } from "@/components/checklist-field";
+import { DropZone } from "@/components/drag";
 
 type TextKey = Exclude<keyof DailyDoc, "custom" | "focusDone" | "focusTaskId">;
 
@@ -63,7 +64,17 @@ export default function TodayScreen() {
   const habitLines: HabitLine[] = habits.flatMap((h) => {
     const days = habitChecks.byGoal.get(h.id) ?? new Set<string>();
     if (!dueOn(h, iso)) return [];
-    return [{ id: h.id, text: h.text.trim(), done: days.has(iso), schedule: scheduleLabel(h), onConfigure: () => setConfiguring({ kind: "habit", id: h.id }) }];
+    return [
+      {
+        id: h.id,
+        text: h.text.trim(),
+        done: days.has(iso),
+        schedule: scheduleLabel(h),
+        onConfigure: () => setConfiguring({ kind: "habit", id: h.id }),
+        // Renaming here renames the 12W habit too.
+        onRename: (text: string) => goalOps.update(h.id, { text }),
+      },
+    ];
   });
   // Vitamins: repeating ones due today (set up and changed right here), then today's own lines.
   const vitamins = useRoutines("vitamin");
@@ -76,6 +87,9 @@ export default function TodayScreen() {
       done: vitaminChecks.isDone(r.id, iso),
       schedule: scheduleLabel(r),
       onConfigure: () => setConfiguring({ kind: "vitamin", id: r.id }),
+      onRename: (text: string) => vitamins.rename(r.id, text),
+      // ✕ on a repeating vitamin: stop repeating it (its past ticks are kept).
+      onRemove: () => vitamins.stop(r.id),
     }));
   const configHabit = configuring?.kind === "habit" ? habits.find((h) => h.id === configuring.id) : undefined;
   const configVitamin = configuring?.kind === "vitamin" ? vitamins.routines.find((r) => r.id === configuring.id) : undefined;
@@ -107,9 +121,10 @@ export default function TodayScreen() {
         // Practices and Vitamins are tick-off lists; the rest are plain lines.
         const node =
           k === "practices" || k === "vitamins" ? (
+            <DropZone key={k} id={`field-${k}`} onDrop={(t) => dropOnList(k, t)} style={{ flex: 1, minWidth: 0 }} highlightStyle={s.dropOn}>
             <ChecklistField
-              key={k}
               label={label}
+              dragKey={k}
               value={doc[k]}
               onChange={(v) => patch({ [k]: v } as Partial<DailyDoc>)}
               habits={k === "practices" ? habitLines : vitaminLines}
@@ -123,6 +138,7 @@ export default function TodayScreen() {
                     : undefined
               }
             />
+            </DropZone>
           ) : (
             field(k, label)
           );
@@ -130,6 +146,25 @@ export default function TodayScreen() {
       }),
     ...layout.custom.map((f) => ({ key: f.id, long: f.size === "long", node: customField(f) })),
   ];
+
+  // Drag between "Your day" and Practices / Vitamins (to fix something put in the wrong place).
+  const dropOnDay = (t: TaskRow) => {
+    const line = draggedLine(t);
+    if (!line) return; // already a task of the day
+    ops.add({ kind: "day", date: iso }, toISO(monday), line.text, tasks.length, { focus: false });
+    patch({ [line.field]: withoutLine(doc[line.field as "practices" | "vitamins"], line.text) } as Partial<DailyDoc>);
+  };
+  const dropOnList = (k: "practices" | "vitamins", t: TaskRow) => {
+    const line = draggedLine(t);
+    if (line) {
+      if (line.field === k) return;
+      const from = line.field as "practices" | "vitamins";
+      return patch({ [from]: withoutLine(doc[from], line.text), [k]: withLine(doc[k], line.text) } as Partial<DailyDoc>);
+    }
+    if (t.habit_id || !t.text.trim()) return; // a placed 12W habit stays a task
+    patch({ [k]: withLine(doc[k], t.text) } as Partial<DailyDoc>);
+    ops.remove(t.id);
+  };
 
   // "Make this today's focus" from a task's Move menu: linked, so it stays in the list with a ★.
   const dayFocusLink = {
@@ -199,7 +234,7 @@ export default function TodayScreen() {
         <Column>
           <View style={{ gap: space.xl }}>
             {show("tasks") || show("calendar") ? (
-            <View>
+            <DropZone id="today-day" onDrop={dropOnDay} highlightStyle={s.dropOn}>
               {/* One list for the day: calendar events and tasks together, in time order. */}
               <SectionLabel>{show("tasks") ? "Your day" : "Calendar"}</SectionLabel>
               <View style={{ gap: 2 }}>
@@ -218,7 +253,7 @@ export default function TodayScreen() {
                       onTime={(t) => meals.setTime(it.task.id, t)}
                     />
                   ) : (
-                    <TaskItem key={it.task.id} task={it.task} ops={ops} tint={coloursOn ? areaTint(settings.areaColors, it.task.area) : undefined} />
+                    <TaskItem key={it.task.id} task={it.task} ops={ops} draggable tint={coloursOn ? areaTint(settings.areaColors, it.task.area) : undefined} />
                   ),
                 )}
               </View>
@@ -231,7 +266,7 @@ export default function TodayScreen() {
                   </View>
                 </>
               ) : null}
-            </View>
+            </DropZone>
             ) : null}
           </View>
         </Column>
@@ -281,6 +316,7 @@ export default function TodayScreen() {
 }
 
 const s = StyleSheet.create({
+  dropOn: { backgroundColor: alpha("gold", "18"), borderRadius: 6 },
   addRow: { flexDirection: "row", flexWrap: "wrap", gap: space.lg, marginTop: 6 },
   tools: { flexDirection: "row", alignItems: "center", gap: space.md },
   tool: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },

@@ -10,6 +10,7 @@ export function useRoutines(kind: RoutineRow["kind"]) {
     routines,
     add: (text: string) => list.add({ kind, text: text.trim().slice(0, 200), position: routines.length }),
     setDays: (id: string, habit_days: number | null) => list.update(id, { habit_days }),
+    rename: (id: string, text: string) => list.update(id, { text: text.trim().slice(0, 200) }),
     /** Stop repeating: hidden from now on, its ticks kept. */
     stop: (id: string) => list.update(id, { archived_at: new Date().toISOString() }),
   };
