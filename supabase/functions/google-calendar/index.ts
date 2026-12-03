@@ -291,38 +291,52 @@ async function handle(req: Request, action: string) {
       const conns = await connections();
       const { data: cals } = await db.from("calendar_sources").select("connection_id, calendar_id, summary, color").eq("user_id", userId).eq("enabled", true);
       const events: unknown[] = [];
-      const errors: { account: string; error: string }[] = [];
+      const errors: { account: string; error: string; calendar?: string }[] = [];
       await Promise.all(
         conns.map(async (c) => {
           const mine = (cals ?? []).filter((k) => k.connection_id === c.id);
           if (!mine.length) return;
           try {
             const token = await accessTokenFor(c);
+            // Each calendar on its own: one that fails doesn't hide the others.
             await Promise.all(
               mine.map(async (cal) => {
-                const q = new URLSearchParams({
-                  timeMin: min.toISOString(),
-                  timeMax: max.toISOString(),
-                  singleEvents: "true",
-                  orderBy: "startTime",
-                  maxResults: "250",
-                  fields: "items(id,status,summary,htmlLink,start,end,transparency,attendees(self,responseStatus))",
-                });
-                const res = await gcal<{ items?: GEvent[] }>(token, `/calendars/${encodeURIComponent(cal.calendar_id)}/events?${q}`);
-                for (const ev of res.items ?? []) {
-                  if (ev.status === "cancelled") continue;
-                  if (ev.attendees?.some((a) => a.self && a.responseStatus === "declined")) continue;
-                  const allDay = !!ev.start?.date;
-                  events.push({
-                    key: `${cal.calendar_id}|${ev.id}`,
-                    title: (ev.summary ?? "(busy)").slice(0, 300),
-                    start: allDay ? ev.start!.date : ev.start?.dateTime,
-                    end: allDay ? ev.end?.date : ev.end?.dateTime,
-                    allDay,
-                    calendar: cal.summary,
-                    color: cal.color,
-                    link: ev.htmlLink ?? null,
+                try {
+                  const q = new URLSearchParams({
+                    timeMin: min.toISOString(),
+                    timeMax: max.toISOString(),
+                    singleEvents: "true",
+                    orderBy: "startTime",
+                    maxResults: "250",
+                    fields: "items(id,status,summary,htmlLink,start,end,transparency,attendees(self,responseStatus))",
                   });
+                  const res = await gcal<{ items?: GEvent[] }>(token, `/calendars/${encodeURIComponent(cal.calendar_id)}/events?${q}`);
+                  for (const ev of res.items ?? []) {
+                    if (ev.status === "cancelled") continue;
+                    if (ev.attendees?.some((a) => a.self && a.responseStatus === "declined")) continue;
+                    const allDay = !!ev.start?.date;
+                    events.push({
+                      key: `${cal.calendar_id}|${ev.id}`,
+                      title: (ev.summary ?? "(busy)").slice(0, 300),
+                      start: allDay ? ev.start!.date : ev.start?.dateTime,
+                      end: allDay ? ev.end?.date : ev.end?.dateTime,
+                      allDay,
+                      calendar: cal.summary,
+                      color: cal.color,
+                      link: ev.htmlLink ?? null,
+                    });
+                  }
+                } catch (e) {
+                  const msg = e instanceof HttpError ? e.message : String(e);
+                  if (e instanceof HttpError && e.status === 409) throw e; // the sign-in itself: whole account
+                  if (/google_calendar_(404|410)$/.test(msg)) {
+                    // Gone from Google (unsubscribed, deleted, the old Birthdays calendar): stop asking for it.
+                    await db.from("calendar_sources").update({ enabled: false }).eq("user_id", userId).eq("connection_id", c.id).eq("calendar_id", cal.calendar_id);
+                    errors.push({ account: c.email, error: "gone", calendar: cal.summary });
+                  } else {
+                    console.error("events", c.id, cal.calendar_id, msg);
+                    errors.push({ account: c.email, error: "failed", calendar: cal.summary });
+                  }
                 }
               }),
             );

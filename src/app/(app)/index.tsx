@@ -157,7 +157,7 @@ export default function WeekScreen() {
           <Text style={s.calendarWarning}>Google Calendar stopped syncing — tap to reconnect ↗</Text>
         </Pressable>
       ) : calendar.errors.length ? (
-        <Text style={s.calendarWarning}>{"Some calendar events couldn't load right now."}</Text>
+        <Text style={s.calendarWarning}>{calendarProblem(calendar.errors)}</Text>
       ) : null}
 
 
@@ -362,6 +362,15 @@ function DayBox({ label, iso, isToday, markRef, tasks, events, eventsLoading, on
       </View>
     </DropZone>
   );
+}
+
+/** One line saying which calendar had trouble (by name), instead of a vague warning. */
+function calendarProblem(errors: { error: string; calendar?: string; account: string }[]) {
+  const names = (kind: string) => [...new Set(errors.filter((e) => e.error === kind).map((e) => (e.calendar ? `“${e.calendar}”` : e.account)))];
+  const gone = names("gone");
+  const failed = names("failed");
+  if (gone.length) return `${gone.join(", ")} ${gone.length > 1 ? "aren't" : "isn't"} in Google Calendar anymore, so ${gone.length > 1 ? "they've" : "it's"} been switched off here.`;
+  return `${failed.join(", ")} couldn't load right now — it'll try again.`;
 }
 
 const s = StyleSheet.create({

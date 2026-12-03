@@ -24,7 +24,8 @@ export const calendarAvailable = !env.demo;
 
 export type CalendarSource = { id: string; connection_id: string; calendar_id: string; summary: string; color: string; enabled: boolean };
 export type CalendarAccount = { id: string; email: string; calendars: CalendarSource[] };
-type AccountError = { account: string; error: "reconnect" | "failed" };
+/** reconnect: the sign-in stopped working; gone: a calendar no longer exists (it's been switched off); failed: try again later. */
+type AccountError = { account: string; error: "reconnect" | "failed" | "gone"; calendar?: string };
 
 export async function call<T>(action: string, body: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await supabase.functions.invoke(`google-calendar/${action}`, { body });
