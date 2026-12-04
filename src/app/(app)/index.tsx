@@ -182,7 +182,8 @@ export default function WeekScreen() {
                       ))
                   : null}
                 {byArea[area]!.filter((t) => !t.done).map((t) => <TaskItem key={t.id} task={t} ops={ops} draggable showDay kids={kidsOf.get(t.id)} />)}
-                <BlankRows count={Math.max(1, 5 - byArea[area]!.filter((t) => !t.done).length)} onWrite={(text) => ops.add({ kind: "area", area }, key, text, byArea[area]!.length, { focus: false })} />
+                {/* Empty lines pad a fresh list to 5; once items are done (folded below), just one line to write on. */}
+                <BlankRows count={byArea[area]!.some((t) => t.done) ? 1 : Math.max(1, 5 - byArea[area]!.length)} onWrite={(text) => ops.add({ kind: "area", area }, key, text, byArea[area]!.length, { focus: false })} />
                 {(() => {
                   const doneTasks = byArea[area]!.filter((t) => t.done);
                   const doneHabits = area === "development" ? habitsToPlace.filter((h) => h.done) : [];
