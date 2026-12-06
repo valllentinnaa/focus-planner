@@ -2,7 +2,8 @@ import { addDays, format } from "date-fns";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import type { TaskRow } from "@/lib/database.types";
-import { fromISO, dayChipLabel } from "@/lib/dates";
+import { fromISO, dayChipLabel, toISO } from "@/lib/dates";
+import { multiDayState } from "@/lib/multi-day";
 import { AREAS, AREA_LABELS } from "@/lib/tasks";
 import type { TaskOps } from "@/data/tasks";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
@@ -64,7 +65,9 @@ export function TaskItem({
   const dayFocus = useDayFocusLink();
   // Multi-day: ×open days (or ×all once done), the days as tags, and multi-select in Move.
   const multi = !!kids?.length;
-  const openDays = kids?.filter((k) => !k.done).length ?? 0;
+  // Missed days don't count: once nothing is left to do, the list item shows ticked (never "×0").
+  const md = multi ? multiDayState(task, kids!, toISO(new Date())) : null;
+  const shownDone = md ? md.done : task.done;
   const pickedDays = multi ? kids!.map((k) => k.task_date!).filter(Boolean) : task.task_date ? [task.task_date] : [];
   // Several days only from the Week's life-area list (showDay). Anywhere else (Today, a day box)
   // picking a day moves the task there.
@@ -77,12 +80,12 @@ export function TaskItem({
   return (
     <View style={s.row}>
       {draggable ? <DragHandle task={task} label={task.text} /> : null}
-      <CheckBox size={compact ? 16 : 18} checked={task.done} onChange={(done) => ops.setDone(task.id, done)} />
+      <CheckBox size={compact ? 16 : 18} checked={shownDone} onChange={(done) => ops.setDone(task.id, done)} />
       {isFocus ? <Text style={s.star} accessibilityLabel="Week's focus">★</Text> : null}
       {dayFocus?.focusTaskId === task.id ? <Text style={s.star} accessibilityLabel="Today's focus">★</Text> : null}
       {task.task_time && !hideTime ? (
         <Pressable onPress={() => setTimeSheet(true)} hitSlop={6} accessibilityLabel={`At ${shortTime(task.task_time)}. Change time`}>
-          <Text style={[s.time, compact && { fontSize: 11 }, task.done && s.done, tint ? { color: tint } : null, tint && task.done ? s.tintDone : null]}>{shortTime(task.task_time)}</Text>
+          <Text style={[s.time, compact && { fontSize: 11 }, shownDone && s.done, tint ? { color: tint } : null, tint && shownDone ? s.tintDone : null]}>{shortTime(task.task_time)}</Text>
         </Pressable>
       ) : null}
       <RuleInput
@@ -103,9 +106,9 @@ export function TaskItem({
           }, 250);
         }}
         onSubmitEditing={moveTimeOut}
-        style={[{ flex: 1, fontSize: compact ? 13 : 14 }, task.done && s.done, tint ? { color: tint } : null, tint && task.done ? s.tintDone : null]}
+        style={[{ flex: 1, fontSize: compact ? 13 : 14 }, shownDone && s.done, tint ? { color: tint } : null, tint && shownDone ? s.tintDone : null]}
       />
-      {multi ? <Text style={[s.count, task.done && s.done]}>×{task.done || !openDays ? kids!.length : openDays}</Text> : null}
+      {md ? <Text style={[s.count, md.done && s.done]}>×{md.done ? md.total : md.open}</Text> : null}
       {showDay && pickedDays.length ? (
         <Pressable onPress={() => setMenu(true)} hitSlop={4} accessibilityLabel={`On ${pickedDays.map((d) => format(fromISO(d), "EEEE")).join(", ")}. Change days`}>
           <Text style={s.when}>{pickedDays.map((d) => format(fromISO(d), "EEE")).join(" · ")}</Text>

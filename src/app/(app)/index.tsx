@@ -14,6 +14,7 @@ import { ShoppingLine } from "@/components/shopping-line";
 import { blankRowsFor, foldLabel, pickEvents, pickTasks, taskRoomFor } from "@/lib/day-box";
 import { asAgendaMeal, dayAgenda, isAgendaMeal } from "@/lib/task-time";
 import type { FoodItemRow, TaskRow } from "@/lib/database.types";
+import { multiDayState } from "@/lib/multi-day";
 import { fromISO, mondayOf, quarterWeekNumber, toISO, weekKey } from "@/lib/dates";
 import { claimLaunchOpening, launchDestination } from "@/lib/planner-opening";
 import { AREAS, AREA_LABELS } from "@/lib/tasks";
@@ -185,11 +186,13 @@ export default function WeekScreen() {
                   const taskRow = (t: TaskRow) => <TaskItem key={t.id} task={t} ops={ops} draggable showDay kids={kidsOf.get(t.id)} />;
                   const habits = area === "development" ? habitsToPlace : [];
                   const list = byArea[area]!;
+                  // A multi-day item with nothing left (days ticked or passed) counts as done.
+                  const isDone = (t: TaskRow) => { const k = kidsOf.get(t.id); return k?.length ? multiDayState(t, k, todayISO).done : t.done; };
                   const rows = [
                     ...habits.filter((h) => !h.done).map(habitRow),
-                    ...list.filter((t) => !t.done).map(taskRow),
+                    ...list.filter((t) => !isDone(t)).map(taskRow),
                     ...habits.filter((h) => h.done).map(habitRow),
-                    ...list.filter((t) => t.done).map(taskRow),
+                    ...list.filter(isDone).map(taskRow),
                   ];
                   const open = showDone.has(area);
                   const hidden = Math.max(0, rows.length - AREA_VISIBLE);
