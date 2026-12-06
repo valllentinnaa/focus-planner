@@ -2,7 +2,8 @@ import { addDays, format } from "date-fns";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import type { TaskRow } from "@/lib/database.types";
-import { fromISO, dayChipLabel, maskDMY, parseDMY, toISO } from "@/lib/dates";
+import { fromISO, dayChipLabel, toISO } from "@/lib/dates";
+import { CustomDate } from "./custom-date";
 import { multiDayState } from "@/lib/multi-day";
 import { AREAS, AREA_LABELS } from "@/lib/tasks";
 import type { TaskOps } from "@/data/tasks";
@@ -81,8 +82,7 @@ export function TaskItem({
   const days = Array.from({ length: 7 }, (_, i) => addDays(shownMonday, i));
   // Several days at once only within the task's own week.
   const pickMany = multiSelect && weekOffset === 0;
-  const [dateText, setDateText] = useState("");
-  const typedDate = parseDMY(dateText);
+
 
   return (
     <View style={s.row}>
@@ -219,35 +219,16 @@ export function TaskItem({
                   </Pressable>
                 );
               })}
-            </View>
-            {/* Any date at all: type it and press Enter. */}
-            <View style={s.groupRow}>
-              <Text style={s.chipText}>Other date</Text>
-              <RuleInput
-                value={dateText}
-                onChangeText={(v) => setDateText(maskDMY(v, dateText))}
-                placeholder="dd/mm/yyyy"
-                keyboardType="numbers-and-punctuation"
-                maxLength={10}
-                style={{ width: 120, fontSize: 13 }}
-                onSubmitEditing={() => {
-                  if (!typedDate) return;
-                  ops.move(task, { kind: "day", date: typedDate });
-                  setDateText("");
+              {/* Any date at all, from the device's date picker. */}
+              <CustomDate
+                style={s.chip}
+                onPick={(iso) => {
+                  ops.move(task, { kind: "day", date: iso });
                   setMenu(false);
                 }}
-              />
-              {typedDate ? (
-                <GhostButton
-                  onPress={() => {
-                    ops.move(task, { kind: "day", date: typedDate });
-                    setDateText("");
-                    setMenu(false);
-                  }}
-                >
-                  Move
-                </GhostButton>
-              ) : null}
+              >
+                <Text style={s.chipText}>Custom</Text>
+              </CustomDate>
             </View>
 
             {pickedDays.length ? (

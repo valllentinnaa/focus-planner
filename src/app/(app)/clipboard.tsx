@@ -10,7 +10,8 @@ import type { ClipboardItemRow } from "@/lib/database.types";
 import { formatSeconds, type Recording } from "@/lib/voice";
 import { dateChoices } from "@/lib/clipboard";
 import { canPickFiles, MAX_FILE_BYTES, pickImages } from "@/lib/pick-file";
-import { fromISO, maskDMY, mondayOf, parseDMY, toISO } from "@/lib/dates";
+import { fromISO, mondayOf, toISO } from "@/lib/dates";
+import { CustomDate } from "@/components/custom-date";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { Hint, PageTitle, Screen } from "@/components/screen";
 import { CheckBox, Display, GhostButton, RemoveButton, RuleInput } from "@/components/ui";
@@ -227,7 +228,6 @@ export default function ClipboardScreen() {
 
 function DatePicker({ onPick, onClose }: { onPick: (iso: string, wholeWeek?: boolean) => void; onClose: () => void }) {
   const thisMonday = mondayOf(new Date());
-  const [typed, setTyped] = useState("");
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={s.backdrop} onPress={onClose}>
@@ -249,23 +249,12 @@ function DatePicker({ onPick, onClose }: { onPick: (iso: string, wholeWeek?: boo
                 <Text style={s.chipText}>{c.label}</Text>
               </Pressable>
             ))}
+            <CustomDate style={s.chip} onPick={(iso) => onPick(iso)}>
+              <Text style={s.chipText}>Custom</Text>
+            </CustomDate>
           </View>
-          <RuleInput
-            value={typed}
-            onChangeText={(v) => setTyped(maskDMY(v, typed))}
-            placeholder="Or type a date: dd/mm/yyyy"
-            keyboardType="numbers-and-punctuation"
-            autoCapitalize="none"
-            maxLength={10}
-            onSubmitEditing={() => {
-              const iso = parseDMY(typed);
-              if (iso) onPick(iso);
-            }}
-            style={{ marginTop: space.lg }}
-          />
           <View style={s.actions}>
             <GhostButton onPress={onClose}>Cancel</GhostButton>
-            {parseDMY(typed) ? <GhostButton onPress={() => onPick(parseDMY(typed)!)}>Move</GhostButton> : null}
           </View>
         </Pressable>
       </Pressable>
