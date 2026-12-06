@@ -1,12 +1,13 @@
 // Clipboard — a quick dump. Type a line and hit Enter, or record a voice note. Flag it burgundy if
 // it needs attention. Give it a date and it moves into your planner as a task on that day.
 import { addDays, format } from "date-fns";
-import { CalendarPlus, Flag, ImagePlus } from "lucide-react-native";
+import { CalendarPlus, Flag, ImagePlus, Lightbulb } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Image, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { importSharedInbox, isVoiceLimitError, useClipboard, useClipboardImageUrls, useClipboardVoiceUrls, usePlan, VOICE_LIMIT } from "@/data/clipboard";
 import { VoicePlayer, VoiceRecorder } from "@/components/checkin/voice-note";
-import type { ClipboardItemRow } from "@/lib/database.types";
+import type { ClipboardItemRow, IdeaArea, TaskArea } from "@/lib/database.types";
+import { AREAS, AREA_LABELS } from "@/lib/tasks";
 import { formatSeconds, type Recording } from "@/lib/voice";
 import { dateChoices } from "@/lib/clipboard";
 import { canPickFiles, MAX_FILE_BYTES, pickImages } from "@/lib/pick-file";
@@ -16,8 +17,15 @@ import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { Hint, PageTitle, Screen } from "@/components/screen";
 import { CheckBox, Display, GhostButton, RemoveButton, RuleInput } from "@/components/ui";
 
+const IDEA_BUCKETS: [IdeaArea, string][] = [
+  ["personal", "Personal life"],
+  ["work", "Work life"],
+  ["development", "Personal development"],
+  ["food", "Food"],
+];
+
 export default function ClipboardScreen() {
-  const { items, add, update, removeItem, moveToDay, addVoice, addShared, savingVoice, saveError } = useClipboard();
+  const { items, add, update, removeItem, moveToDay, moveToIdeas, addVoice, addShared, savingVoice, saveError } = useClipboard();
   const voiceUrls = useClipboardVoiceUrls(items.map((i) => i.audio_path));
   const imageUrls = useClipboardImageUrls(items.map((i) => i.image_path));
   const [viewing, setViewing] = useState<string | null>(null);
@@ -27,6 +35,7 @@ export default function ClipboardScreen() {
   const [showLimit, setShowLimit] = useState(false);
   const [draft, setDraft] = useState("");
   const [dating, setDating] = useState<ClipboardItemRow | null>(null);
+  const [filing, setFiling] = useState<ClipboardItemRow | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   // Anything shared to the app from another app (Android share menu) lands here.
@@ -177,6 +186,9 @@ export default function ClipboardScreen() {
                 <GhostButton accessibilityLabel="Give it a date" onPress={() => setDating(it)}>
                   <CalendarPlus size={15} color={colors.gold} strokeWidth={1.7} />
                 </GhostButton>
+                <GhostButton accessibilityLabel="Move to Ideas" onPress={() => setFiling(it)}>
+                  <Lightbulb size={15} color={colors.gold} strokeWidth={1.7} />
+                </GhostButton>
                 </>}
                 <RemoveButton
                   accessibilityLabel="Delete"
@@ -203,14 +215,45 @@ export default function ClipboardScreen() {
         </Modal>
       ) : null}
 
+      {filing ? (
+        <Modal visible transparent animationType="fade" onRequestClose={() => setFiling(null)}>
+          <Pressable style={s.backdrop} onPress={() => setFiling(null)}>
+            <Pressable style={s.sheet}>
+              <Display italic style={{ fontSize: 28, lineHeight: 32 }}>Into Ideas</Display>
+              <Text style={s.sheetHint}>Which bucket?</Text>
+              <View style={s.chips}>
+                {IDEA_BUCKETS.map(([area, label]) => (
+                  <Pressable
+                    key={area}
+                    style={s.chip}
+                    onPress={() => {
+                      const item = filing;
+                      setFiling(null);
+                      moveToIdeas(item, area)
+                        .then(() => setNotice(item.audio_path || item.image_path ? `Added to ${label} ideas. The original stays here on your Clipboard.` : `Moved to ${label} ideas.`))
+                        .catch(() => setNotice("Couldn't move it — please try again."));
+                    }}
+                  >
+                    <Text style={s.chipText}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <View style={s.actions}>
+                <GhostButton onPress={() => setFiling(null)}>Cancel</GhostButton>
+              </View>
+            </Pressable>
+          </Pressable>
+        </Modal>
+      ) : null}
+
       {dating ? (
         <DatePicker
           onClose={() => setDating(null)}
-          onPick={(iso, wholeWeek) => {
+          onPick={(iso, wholeWeek, area) => {
             const item = dating;
             setDating(null);
             const where = wholeWeek ? `the week of ${format(fromISO(iso), "d MMM")}` : format(fromISO(iso), "EEEE d MMM");
-            moveToDay(item, iso, wholeWeek)
+            moveToDay(item, iso, wholeWeek, area)
               .then(() =>
                 setNotice(
                   item.audio_path
@@ -226,8 +269,37 @@ export default function ClipboardScreen() {
   );
 }
 
-function DatePicker({ onPick, onClose }: { onPick: (iso: string, wholeWeek?: boolean) => void; onClose: () => void }) {
+function DatePicker({ onPick, onClose }: { onPick: (iso: string, wholeWeek: boolean, area: TaskArea | null) => void; onClose: () => void }) {
   const thisMonday = mondayOf(new Date());
+  // Step 2: after the day or week, which life area it goes under.
+  const [when, setWhen] = useState<{ iso: string; wholeWeek: boolean } | null>(null);
+  const pick = (iso: string, wholeWeek = false) => setWhen({ iso, wholeWeek });
+  if (when)
+    return (
+      <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+        <Pressable style={s.backdrop} onPress={onClose}>
+          <Pressable style={s.sheet}>
+            <Display italic style={{ fontSize: 28, lineHeight: 32 }}>Which area?</Display>
+            <Text style={s.sheetHint}>
+              {when.wholeWeek ? `The week of ${format(fromISO(when.iso), "d MMM")}` : format(fromISO(when.iso), "EEEE d MMM")} — file it under:
+            </Text>
+            <View style={s.chips}>
+              {AREAS.map((a) => (
+                <Pressable key={a} style={s.chip} onPress={() => onPick(when.iso, when.wholeWeek, a)}>
+                  <Text style={s.chipText}>{AREA_LABELS[a]}</Text>
+                </Pressable>
+              ))}
+              <Pressable style={s.chip} onPress={() => onPick(when.iso, when.wholeWeek, null)}>
+                <Text style={s.chipText}>No area</Text>
+              </Pressable>
+            </View>
+            <View style={s.actions}>
+              <GhostButton onPress={() => setWhen(null)}>Back</GhostButton>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    );
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={s.backdrop} onPress={onClose}>
@@ -236,20 +308,20 @@ function DatePicker({ onPick, onClose }: { onPick: (iso: string, wholeWeek?: boo
           <Text style={s.sheetHint}>It moves to that week, or that day, in your planner.</Text>
           {/* Just the week: it lands in the Week's list, no day yet. */}
           <View style={[s.chips, { marginBottom: space.md }]}>
-            <Pressable style={s.chip} onPress={() => onPick(toISO(thisMonday), true)}>
+            <Pressable style={s.chip} onPress={() => pick(toISO(thisMonday), true)}>
               <Text style={s.chipText}>This week</Text>
             </Pressable>
-            <Pressable style={s.chip} onPress={() => onPick(toISO(addDays(thisMonday, 7)), true)}>
+            <Pressable style={s.chip} onPress={() => pick(toISO(addDays(thisMonday, 7)), true)}>
               <Text style={s.chipText}>Next week</Text>
             </Pressable>
           </View>
           <View style={s.chips}>
             {dateChoices(new Date()).map((c) => (
-              <Pressable key={c.iso} style={s.chip} onPress={() => onPick(c.iso)}>
+              <Pressable key={c.iso} style={s.chip} onPress={() => pick(c.iso)}>
                 <Text style={s.chipText}>{c.label}</Text>
               </Pressable>
             ))}
-            <CustomDate style={s.chip} onPick={(iso) => onPick(iso)}>
+            <CustomDate style={s.chip} onPick={(iso) => pick(iso)}>
               <Text style={s.chipText}>Custom</Text>
             </CustomDate>
           </View>

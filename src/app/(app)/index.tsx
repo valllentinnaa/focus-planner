@@ -31,6 +31,7 @@ import { DropZone } from "@/components/drag";
 import { HabitPlanRow } from "@/components/habit-plan";
 import { useHabitsToPlace } from "@/data/habits";
 import { NewWeekDialog } from "@/components/new-week-dialog";
+import { ClipboardNudge } from "@/components/clipboard-nudge";
 import { CheckinNudge } from "@/components/checkin/nudge";
 
 const NO_TASKS: TaskRow[] = [];
@@ -151,6 +152,7 @@ export default function WeekScreen() {
 
       <RevealOnce target={todayBox} when={showToday} />
       <CheckinNudge />
+      <ClipboardNudge />
 
       {quarter?.theme?.trim() ? (
         <Link href="/quarter" asChild>

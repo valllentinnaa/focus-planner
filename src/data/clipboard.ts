@@ -4,7 +4,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { sharedLine, taskFromClipboard } from "@/lib/clipboard";
-import type { ClipboardItemRow } from "@/lib/database.types";
+import type { ClipboardItemRow, IdeaArea, TaskArea } from "@/lib/database.types";
 import { env } from "@/lib/env";
 import { rawDb, supabase } from "@/lib/supabase";
 import { shrinkImage } from "@/lib/resize-image";
@@ -64,14 +64,23 @@ export function useClipboard() {
    * Create the task first; only once it's saved, take the line off the clipboard. A voice note
    * stays on the clipboard (tasks can't hold a recording), so the recording is never lost.
    */
-  const moveToDay = async (item: ClipboardItemRow, iso: string, wholeWeek = false) => {
+  const moveToDay = async (item: ClipboardItemRow, iso: string, wholeWeek = false, area: TaskArea | null = null) => {
     const text = item.text.trim() || (item.audio_path ? "Voice note" : item.image_path ? "Image" : "");
     const { error } = await rawDb
       .from("tasks")
-      .insert({ id: newId(), ...taskFromClipboard(text, iso, wholeWeek) });
+      .insert({ id: newId(), ...taskFromClipboard(text, iso, wholeWeek, area) });
     if (error) throw error;
     if (!item.audio_path && !item.image_path) list.remove(item.id);
     await qc.invalidateQueries({ queryKey: ["tasks"] });
+  };
+
+  /** File the line in Ideas (a life area, or food). Like a date: the recording/image stays here. */
+  const moveToIdeas = async (item: ClipboardItemRow, area: IdeaArea) => {
+    const text = item.text.trim() || (item.audio_path ? "Voice note" : item.image_path ? "Image" : "");
+    const { error } = await rawDb.from("ideas").insert({ id: newId(), area, text: text.slice(0, 500), position: 999 });
+    if (error) throw error;
+    if (!item.audio_path && !item.image_path) list.remove(item.id);
+    await qc.invalidateQueries({ queryKey: ["ideas"] });
   };
 
   /** Upload first, then save the line; if saving fails, the upload is removed (no orphans). */
@@ -154,7 +163,7 @@ export function useClipboard() {
     return rows.length;
   };
 
-  return { ...list, moveToDay, addVoice, addShared, removeItem, savingVoice: saving > 0 };
+  return { ...list, moveToDay, moveToIdeas, addVoice, addShared, removeItem, savingVoice: saving > 0 };
 }
 
 let importing: Promise<number> | null = null;

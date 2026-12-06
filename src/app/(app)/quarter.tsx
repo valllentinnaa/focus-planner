@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useCurrentQuarter, useGoals, useOpenGoals } from "@/data/quarter";
 import { fromISO, mondayOf, toISO } from "@/lib/dates";
 import { AREAS, AREA_LABELS, isPostponed, type GoalWithSteps } from "@/lib/quarter-goals";
+import { useGoalDump } from "@/data/ideas";
 import { canCompleteCycle, leftoverGoals, openSteps } from "@/lib/quarter-cycle";
 import { scheduleLabel } from "@/lib/habits";
 import { HabitScheduleSheet } from "@/components/habit-schedule";
@@ -79,6 +80,8 @@ export default function QuarterScreen() {
       {quarter ? <QuarterTheme id={quarter.id} /> : null}
 
       {quarter ? <Leftovers quarterId={quarter.id} /> : null}
+
+      {quarter ? <GoalDump quarterId={quarter.id} goals={goals} /> : null}
 
       <View style={[s.cols, !wide && { flexDirection: "column" }]}>
         {AREAS.map((area) => {
@@ -226,6 +229,7 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
  */
 function Leftovers({ quarterId }: { quarterId: string }) {
   const open = useOpenGoals(true);
+  const dump = useGoalDump();
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -255,7 +259,7 @@ function Leftovers({ quarterId }: { quarterId: string }) {
       </SectionLabel>
       {hidden ? null : (
         <View style={{ gap: space.sm }}>
-          <Body muted style={{ fontSize: 13 }}>Still matters? Bring it into these 12 weeks. If not, let it go.</Body>
+          <Body muted style={{ fontSize: 13 }}>Still matters? Bring it into these 12 weeks. Not now? Put it in the 12W dump. Or let it go.</Body>
           {list.map((g) => {
             const steps = g.is_project ? openSteps(g.steps).length : 0;
             return (
@@ -276,6 +280,9 @@ function Leftovers({ quarterId }: { quarterId: string }) {
                   >
                     Bring in
                   </OutlineButton>
+                  <GhostButton disabled={!!busy} onPress={() => run(g.id, () => dump.dumpGoal(g.id))}>
+                    To dump
+                  </GhostButton>
                   <GhostButton disabled={!!busy} onPress={() => run(g.id, () => open.letGo(g))}>
                     Let go
                   </GhostButton>
@@ -286,6 +293,45 @@ function Leftovers({ quarterId }: { quarterId: string }) {
           {error ? <Text style={s.error}>{error}</Text> : null}
         </View>
       )}
+    </View>
+  );
+}
+
+/**
+ * The 12W dump: goals parked without a cycle (leftovers you don't want in the next 12W, ideas
+ * moved here). Folded by default; any line can come into these 12 weeks.
+ */
+function GoalDump({ quarterId, goals }: { quarterId: string; goals: GoalWithSteps[] }) {
+  const d = useGoalDump();
+  const [shown, setShown] = useState(false);
+  const [error, setError] = useState("");
+  if (!d.dump.length) return null;
+  return (
+    <View style={s.leftovers}>
+      <SectionLabel right={<GhostButton onPress={() => setShown(!shown)}>{shown ? "Hide" : `Show ${d.dump.length}`}</GhostButton>}>12W dump</SectionLabel>
+      {shown ? (
+        <View style={{ gap: space.sm }}>
+          {d.dump.map((row) => (
+            <View key={row.id} style={s.leftRow}>
+              <Text style={s.leftArea}>{AREA_LABELS[row.area]}</Text>
+              <Text style={s.leftText} numberOfLines={2}>{row.text.trim()}</Text>
+              <View style={s.leftActions}>
+                <OutlineButton
+                  gold
+                  onPress={() => {
+                    setError("");
+                    d.bringIn(row, quarterId, goals.filter((g) => g.area === row.area).length).catch(() => setError("Couldn't save that. Check your connection and try again."));
+                  }}
+                >
+                  Bring in
+                </OutlineButton>
+                <RemoveButton accessibilityLabel="Delete from the dump" onPress={() => d.remove(row.id)} />
+              </View>
+            </View>
+          ))}
+          {error ? <Text style={s.error}>{error}</Text> : null}
+        </View>
+      ) : null}
     </View>
   );
 }

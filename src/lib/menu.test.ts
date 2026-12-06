@@ -6,20 +6,20 @@ describe("splitMenu", () => {
   it("defaults: Week + 12W in the menu, the rest under More", () => {
     const { primary, more } = splitMenu({ menuPages: ["quarter"], showFood: true, showPresents: true }, false);
     expect(keys(primary)).toEqual(["week", "quarter"]);
-    expect(keys(more)).toEqual(["month", "food", "presents", "clipboard"]);
+    expect(keys(more)).toEqual(["month", "food", "presents", "clipboard", "ideas"]);
   });
 
   it("hides pages switched off in Settings", () => {
     const { primary, more } = splitMenu({ menuPages: ["quarter", "food"], showFood: false, showPresents: false }, false);
     expect(keys(primary)).toEqual(["week", "quarter"]);
-    expect(keys(more)).toEqual(["month", "clipboard"]);
+    expect(keys(more)).toEqual(["month", "clipboard", "ideas"]);
   });
 
   it("caps the phone bottom bar at Week + 3; extras fall into More", () => {
     const all = { menuPages: ["month", "quarter", "food", "presents"], showFood: true, showPresents: true };
     expect(keys(splitMenu(all, true).primary)).toEqual(["week", "month", "quarter", "food"]);
-    expect(keys(splitMenu(all, true).more)).toEqual(["presents", "clipboard"]);
-    expect(keys(splitMenu(all, false).more)).toEqual(["clipboard"]);
+    expect(keys(splitMenu(all, true).more)).toEqual(["presents", "clipboard", "ideas"]);
+    expect(keys(splitMenu(all, false).more)).toEqual(["clipboard", "ideas"]);
   });
 });
 
@@ -29,7 +29,7 @@ describe("splitMenu · clipboard", () => {
     const r = splitMenu({ ...base, menuPages: ["month", "quarter", "food", "clipboard"] }, true);
     expect(r.plusButton).toBe(true);
     expect(keys(r.primary)).toEqual(["week", "month", "quarter", "food"]);
-    expect(keys(r.more)).toEqual(["presents"]);
+    expect(keys(r.more)).toEqual(["presents", "ideas"]);
   });
   it("under More it's listed in More, with no + button", () => {
     const r = splitMenu({ ...base, menuPages: ["quarter"] }, false);

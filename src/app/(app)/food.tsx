@@ -9,6 +9,8 @@ import { ShoppingShareSheet } from "@/components/shopping-share";
 import { fromISO, mondayOf, toISO, weekKey, dayChipLabel } from "@/lib/dates";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { Columns, Column, PageTitle, Screen } from "@/components/screen";
+import { IdeaList } from "@/components/idea-list";
+import { useIdeas } from "@/data/ideas";
 import { DateNav } from "@/components/date-nav";
 import { Body, CheckBox, OutlineButton, RemoveButton, RuleInput, SectionLabel } from "@/components/ui";
 
@@ -18,6 +20,31 @@ const LISTS = [
 ] as const;
 const DAYS = ["M", "T", "W", "TH", "F", "SA", "SU"];
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/** Food ideas: folded behind a button; opens to the list (first few, then "+N more"). */
+function FoodIdeas() {
+  const ideas = useIdeas();
+  const [open, setOpen] = useState(false);
+  const n = ideas.ideas.filter((i) => i.area === "food").length;
+  return (
+    <View style={{ marginBottom: space.lg, maxWidth: 640 }}>
+      <OutlineButton style={{ alignSelf: "flex-start" }} onPress={() => setOpen(!open)}>
+        {open ? "Food ideas ▴" : `Food ideas${n ? ` (${n})` : ""} ▾`}
+      </OutlineButton>
+      {open ? (
+        <View style={{ marginTop: space.sm }}>
+          <IdeaList
+            area="food"
+            ideas={ideas.ideas}
+            onAdd={(text) => ideas.add({ area: "food", text, position: n })}
+            onEdit={(id, text) => ideas.update(id, { text })}
+            onRemove={(id) => ideas.remove(id)}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 export default function FoodScreen() {
   const [weekStart, setWeekStart] = useState(() => mondayOf(new Date()));
@@ -57,6 +84,8 @@ export default function FoodScreen() {
           />
         }
       />
+
+      <FoodIdeas />
 
       <Columns>
         {LISTS.map((list) => {

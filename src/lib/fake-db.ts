@@ -38,6 +38,8 @@ const defaultsFor: Record<string, () => Row> = {
   routine_checks: () => ({}),
   goal_steps: () => ({ text: "", done: false, position: 0 }),
   vision_items: () => ({ file_path: null, text: "", position: 0 }),
+  ideas: () => ({ text: "", position: 0 }),
+  goal_dump: () => ({ text: "", position: 0 }),
   clipboard_items: () => ({ text: "", attention: false, position: 0, audio_path: null, audio_seconds: null, image_path: null, done_at: null }),
   people: () => ({ birth_month: null, birth_day: null, birth_year: null, notes: "", source: "manual", external_id: null, linked_user_id: null }),
   wishlist_items: () => ({ link: null, note: "", position: 0 }),

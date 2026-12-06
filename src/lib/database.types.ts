@@ -35,6 +35,8 @@ export type ProfileRow = {
   weekly_planning_through?: string | null;
   /** Habits show in every week by themselves (off: picked per week). */
   habits_auto?: boolean;
+  /** Last answer to "book a time to go through your Clipboard?" (yyyy-mm-dd). */
+  clipboard_review_asked?: string | null;
 } & Timestamps;
 
 export type WeekRow = {
@@ -153,6 +155,25 @@ export type WishlistItemRow = {
 export type ShareTokenRow = { user_id: string; created_at: string; last_used_at: string | null };
 
 export type EntitlementRow = { user_id: string; plan: "free" | "pro"; comped: boolean; updated_at: string };
+
+/** An idea in the Ideas bucket, filed under a life area — or "food" (the Food page's ideas). */
+export type IdeaArea = "personal" | "work" | "development" | "food";
+export type IdeaRow = {
+  id: string;
+  user_id: string;
+  area: IdeaArea;
+  text: string;
+  position: number;
+} & Timestamps;
+
+/** A goal parked in the 12W dump (no cycle). */
+export type GoalDumpRow = {
+  id: string;
+  user_id: string;
+  area: "personal" | "work" | "development" | "habits";
+  text: string;
+  position: number;
+} & Timestamps;
 
 export type ClipboardItemRow = {
   id: string;
@@ -274,6 +295,8 @@ export type Database = {
       gift_ideas: Table<GiftIdeaRow, "person_id" | "text">;
       wishlist_items: Table<WishlistItemRow, "text">;
       clipboard_items: Table<ClipboardItemRow, never>;
+      ideas: Table<IdeaRow, "area">;
+      goal_dump: Table<GoalDumpRow, "area">;
       /** Read-only for users; written by the server. */
       share_tokens: Table<ShareTokenRow, "user_id">;
       entitlements: Table<EntitlementRow, "user_id" | "plan", "updated_at" | "comped">;
