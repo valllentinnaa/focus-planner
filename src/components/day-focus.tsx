@@ -142,7 +142,7 @@ export function DayFocus({
 
 const s = StyleSheet.create({
   earlier: { flexDirection: "row", alignItems: "center", gap: space.md, paddingLeft: 2 },
-  earlierText: { flexShrink: 1, fontFamily: fonts.displayItalic, fontSize: 18, lineHeight: 24, color: colors.ink },
+  earlierText: { flexShrink: 1, fontFamily: fonts.sansMedium, fontSize: 16, lineHeight: 23, color: colors.ink },
   struck: { textDecorationLine: "line-through", color: colors.mutedForeground },
   ask: { marginTop: space.md, gap: space.sm, borderTopWidth: 1, borderTopColor: colors.rule, paddingTop: space.md },
   askTitle: { fontFamily: fonts.displayItalic, fontSize: 19, color: colors.gold },

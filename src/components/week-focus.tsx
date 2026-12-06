@@ -130,7 +130,7 @@ function Choices({ tasks, onPick }: { tasks: TaskRow[]; onPick: (t: TaskRow) => 
 }
 
 const s = StyleSheet.create({
-  focusText: { fontSize: 20, lineHeight: 26 },
+  focusText: { fontSize: 16, lineHeight: 23 },
   ask: { marginTop: space.sm, gap: 6 },
   askTitle: { fontFamily: fonts.displayItalic, fontSize: 16, color: colors.gold },
   askActions: { flexDirection: "row", flexWrap: "wrap", gap: space.md, alignItems: "center" },

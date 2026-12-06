@@ -1,5 +1,5 @@
 // One look for every focus box (day, week, quarter): gold frame, small caps label, large dark
-// italic text that starts on one line and grows with what you write.
+// plain (readable) text that starts on one line and grows with what you write.
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View, type StyleProp, type TextInputProps, type TextStyle } from "react-native";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
@@ -67,11 +67,11 @@ const s = StyleSheet.create({
   head: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: space.md },
   label: { fontFamily: fonts.sans, fontSize: 10, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },
   right: focusCardStyles.right,
-  text: { flex: 1, fontFamily: fonts.displayItalic, fontSize: 24, lineHeight: 32, color: colors.ink, paddingVertical: 2 },
+  text: { flex: 1, fontFamily: fonts.sansMedium, fontSize: 19, lineHeight: 27, color: colors.ink, paddingVertical: 2 },
   row: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
   tick: { paddingTop: 8 },
   done: { textDecorationLine: "line-through", color: colors.mutedForeground },
   // Struck text, then "+ New focus" on the same line — or under it when the text is long.
   doneWrap: { flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space.md, rowGap: 2 },
-  doneText: { flexGrow: 0, flexShrink: 1, flexBasis: "auto", maxWidth: "100%", fontFamily: fonts.displayItalic, fontSize: 24, lineHeight: 32, paddingVertical: 2 },
+  doneText: { flexGrow: 0, flexShrink: 1, flexBasis: "auto", maxWidth: "100%", fontFamily: fonts.sansMedium, fontSize: 19, lineHeight: 27, paddingVertical: 2 },
 });
