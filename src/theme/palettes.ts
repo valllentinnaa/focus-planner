@@ -6,6 +6,8 @@ export const palettes = {
     ink: "#2b2926",
     gold: "#a69b85",
     rule: "#ddd8cc",
+    // Day box outlines: a touch firmer than rule lines.
+    ruleStrong: "#cec6b4",
     card: "#faf7f0",
     muted: "#f5f0e8",
     mutedForeground: "#8b857a",
@@ -26,6 +28,7 @@ export const palettes = {
     ink: "#eee8dc",
     gold: "#c8b995",
     rule: "#35312b",
+    ruleStrong: "#4a443b",
     card: "#1a1713",
     muted: "#221e19",
     mutedForeground: "#9d9587",

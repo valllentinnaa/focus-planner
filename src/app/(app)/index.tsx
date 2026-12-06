@@ -223,7 +223,6 @@ export default function WeekScreen() {
         </View>
 
         <View>
-          <SectionLabel>The week</SectionLabel>
           <View style={s.grid}>
             {DAY_LABELS.map((label, i) => {
               const date = addDays(weekStart, i);
@@ -382,7 +381,7 @@ const s = StyleSheet.create({
   themeReminderText: { fontFamily: fonts.displayItalic, fontSize: 18, color: colors.gold },
   calendarWarning: { fontFamily: fonts.sans, fontSize: 12, color: colors.destructive },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-  dayBox: { borderWidth: 1, borderColor: colors.rule, borderRadius: 4, padding: space.md, minHeight: 120, gap: 4 },
+  dayBox: { borderWidth: 1, borderColor: colors.ruleStrong, borderRadius: 4, padding: space.md, minHeight: 120, gap: 4 },
   dayBoxCol: { flexBasis: "48%", flexGrow: 1 },
   dayBoxColNarrow: { minHeight: 96, padding: space.sm },
   dayBoxToday: { borderColor: colors.gold, backgroundColor: alpha("card", "80") },
