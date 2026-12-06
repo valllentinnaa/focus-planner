@@ -33,6 +33,8 @@ import { useHabitsToPlace } from "@/data/habits";
 import { NewWeekDialog } from "@/components/new-week-dialog";
 import { CheckinNudge } from "@/components/checkin/nudge";
 
+const NO_TASKS: TaskRow[] = [];
+
 /** Rows a life-area list shows before folding the rest into "+N more". */
 const AREA_VISIBLE = 5;
 
@@ -51,7 +53,10 @@ export default function WeekScreen() {
   const key = weekKey(weekStart);
 
   const { doc, patch } = useWeek(key);
-  const { tasks, loading: tasksLoading } = useWeekTasks(key);
+  const { tasks: weekTasks, loading: tasksLoading } = useWeekTasks(key);
+  // While the new-week prompt is up, the page behind it is the new week as a blank page.
+  const [freshWeek, setFreshWeek] = useState(false);
+  const tasks = freshWeek ? NO_TASKS : weekTasks;
   // Times-based habits from the 12W plan, to place on days (Personal Development).
   const habitsToPlace = useHabitsToPlace(key);
   const ops = useTaskOps();
@@ -118,6 +123,7 @@ export default function WeekScreen() {
         manual={pickFrom12w}
         onCloseManual={() => setPickFrom12w(false)}
         onDismiss={() => patch({ promptDismissed: true })}
+        onOpenChange={setFreshWeek}
         onApply={(lines) => {
           if (!pickFrom12w) patch({ promptDismissed: true });
           (Object.keys(lines) as (keyof typeof lines)[]).forEach((area) => {
@@ -168,7 +174,7 @@ export default function WeekScreen() {
       <SwipePager labels={["Life areas", "The week"]} initialPage={1} ratios={[35, 65]}>
         <View style={{ gap: space.xl }}>
           {/* Focus of the week sits at the top of the left side; the right side is all day boxes. */}
-          <WeekFocus doc={doc} patch={patch} tasks={tasks} ops={ops} />
+          <WeekFocus doc={freshWeek ? { ...doc, focus: "", focusTaskId: null, focusDone: false } : doc} patch={patch} tasks={tasks} ops={ops} />
           <GhostButton onPress={() => setPickFrom12w(true)} style={{ alignSelf: "flex-start", marginBottom: -space.md }}>
             + From my 12W
           </GhostButton>
@@ -184,7 +190,7 @@ export default function WeekScreen() {
                     <HabitPlanRow key={habit.id} habit={habit} left={left} target={target} done={done} period={period} weekStart={key} ops={ops} />
                   );
                   const taskRow = (t: TaskRow) => <TaskItem key={t.id} task={t} ops={ops} draggable showDay kids={kidsOf.get(t.id)} />;
-                  const habits = area === "development" ? habitsToPlace : [];
+                  const habits = area === "development" && !freshWeek ? habitsToPlace : [];
                   const list = byArea[area]!;
                   // A multi-day item with nothing left (days ticked or passed) counts as done.
                   const isDone = (t: TaskRow) => { const k = kidsOf.get(t.id); return k?.length ? multiDayState(t, k, todayISO).done : t.done; };
@@ -237,10 +243,10 @@ export default function WeekScreen() {
                   isToday={iso === todayISO}
                   markRef={iso === todayISO ? todayBox : undefined}
                   tasks={byDay[iso] ?? []}
-                  events={calendar.byDay[iso] ?? []}
+                  events={freshWeek ? [] : (calendar.byDay[iso] ?? [])}
                   eventsLoading={calendar.loading}
                   onRemoveEvent={calendarOps.hide}
-                  meals={settings.showFood ? (meals.byDay[iso] ?? []) : []}
+                  meals={settings.showFood && !freshWeek ? (meals.byDay[iso] ?? []) : []}
                   onMealDone={meals.setDone}
                   onMealTime={meals.setTime}
                   journalReady={dailyWeek.loaded}

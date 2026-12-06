@@ -2,7 +2,7 @@
 // or next week when you plan ahead (e.g. on Sunday) — if the 12W has open goals.
 // Pick goals (or a project's next actions) to copy into the week's life areas.
 // Also opens any time from the Week's "+ From my 12W" button (manual).
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useIsFocused } from "expo-router";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useCurrentQuarter, useGoals } from "@/data/quarter";
@@ -18,6 +18,7 @@ export function NewWeekDialog({
   manual = false,
   onCloseManual,
   weekStart,
+  onOpenChange,
 }: {
   /** The week being planned (its number in the 12 weeks is shown). */
   weekStart?: Date;
@@ -27,6 +28,8 @@ export function NewWeekDialog({
   enabled: boolean;
   onDismiss: () => void;
   onApply: (lines: Record<WeekArea, string[]>) => void;
+  /** The new-week prompt (not the manual "From my 12W") opened or closed. */
+  onOpenChange?: (open: boolean) => void;
 }) {
   const { quarter } = useCurrentQuarter();
   // Only load the 12W goals when the prompt can actually show (not once it's been answered).
@@ -38,6 +41,8 @@ export function NewWeekDialog({
 
   const focused = useIsFocused();
   const open = manual ? focused && !loading && !!quarter : newWeekPromptOpen({ enabled, focused, loading, hasQuarter: !!quarter, goals, dismissed });
+  const promptOpen = open && !manual && !!quarter;
+  useEffect(() => onOpenChange?.(promptOpen), [promptOpen, onOpenChange]);
 
   if (!quarter) return null;
   const weekNo = quarterWeekNumber(quarter.start_date, weekStart ?? new Date());
@@ -65,8 +70,8 @@ export function NewWeekDialog({
           <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.lg }}>
             <View>
               <Eyebrow>{manual ? "From my 12W" : "New week"}{weekNo ? ` · ${weekNo} of 12` : ""}</Eyebrow>
-              <Display italic style={{ fontSize: 34, lineHeight: 38, marginTop: 4 }}>What moves forward?</Display>
-              <Body muted style={{ marginTop: 6 }}>Pick goals from your 12W. For projects, choose this week&apos;s next actions.</Body>
+              <Display italic style={{ fontSize: 34, lineHeight: 38, marginTop: 4 }}>Grab something from your 12W plan</Display>
+              <Body muted style={{ marginTop: 6 }}>For projects, choose this week&apos;s next actions.</Body>
             </View>
             {AREAS.map((area) => {
               const list = goals.filter((g) => g.area === area && g.text.trim() && !g.done);
