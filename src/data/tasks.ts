@@ -208,6 +208,12 @@ export function useTaskOps() {
             ...(rows.some((r) => r.id === task.id) ? fresh.map((f) => ({ ...f, user_id: task.user_id, created_at: "", updated_at: "" }) as TaskRow) : []),
           ]);
           if (!kids.length) steps.push(() => rawDb.from("tasks").update({ task_date: null, task_time: null, done: false } as never).eq("id", task.id));
+          // Dropping a day can leave only ticked days: then the item is done (no "×0").
+          const allDone = [...kids.filter((k) => !gone.includes(k.id)), ...fresh].every((k) => k.done);
+          if (kids.length && allDone !== task.done) {
+            eachSlice((rows) => rows.map((r) => (r.id === task.id ? { ...r, done: allDone } : r)));
+            steps.push(() => rawDb.from("tasks").update({ done: allDone } as never).eq("id", task.id));
+          }
           if (gone.length) steps.push(() => rawDb.from("tasks").delete().in("id", gone));
           if (fresh.length) steps.push(() => rawDb.from("tasks").insert(fresh as never));
         }

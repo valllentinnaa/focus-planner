@@ -105,7 +105,7 @@ export function TaskItem({
         onSubmitEditing={moveTimeOut}
         style={[{ flex: 1, fontSize: compact ? 13 : 14 }, task.done && s.done, tint ? { color: tint } : null, tint && task.done ? s.tintDone : null]}
       />
-      {multi ? <Text style={[s.count, task.done && s.done]}>×{task.done ? kids!.length : openDays}</Text> : null}
+      {multi ? <Text style={[s.count, task.done && s.done]}>×{task.done || !openDays ? kids!.length : openDays}</Text> : null}
       {showDay && pickedDays.length ? (
         <Pressable onPress={() => setMenu(true)} hitSlop={4} accessibilityLabel={`On ${pickedDays.map((d) => format(fromISO(d), "EEEE")).join(", ")}. Change days`}>
           <Text style={s.when}>{pickedDays.map((d) => format(fromISO(d), "EEE")).join(" · ")}</Text>

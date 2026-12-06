@@ -32,6 +32,9 @@ import { useHabitsToPlace } from "@/data/habits";
 import { NewWeekDialog } from "@/components/new-week-dialog";
 import { CheckinNudge } from "@/components/checkin/nudge";
 
+/** Rows a life-area list shows before folding the rest into "+N more". */
+const AREA_VISIBLE = 5;
+
 const DAY_LABELS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 export default function WeekScreen() {
@@ -173,41 +176,37 @@ export default function WeekScreen() {
               <SectionLabel>{AREA_LABELS[area]}</SectionLabel>
               <View style={{ gap: 4 }}>
                 {area === "personal" && settings.showFood ? <ShoppingLine weekStart={key} /> : null}
-                {/* Open first; everything done folds into one "✓ N done" line, so the list keeps its size. */}
-                {area === "development"
-                  ? habitsToPlace
-                      .filter((h) => !h.done)
-                      .map(({ habit, left, target, done, period }) => (
-                        <HabitPlanRow key={habit.id} habit={habit} left={left} target={target} done={done} period={period} weekStart={key} ops={ops} />
-                      ))
-                  : null}
-                {byArea[area]!.filter((t) => !t.done).map((t) => <TaskItem key={t.id} task={t} ops={ops} draggable showDay kids={kidsOf.get(t.id)} />)}
-                {/* Empty lines pad a fresh list to 5; once items are done (folded below), just one line to write on. */}
-                <BlankRows count={byArea[area]!.some((t) => t.done) ? 1 : Math.max(1, 5 - byArea[area]!.length)} onWrite={(text) => ops.add({ kind: "area", area }, key, text, byArea[area]!.length, { focus: false })} />
                 {(() => {
-                  const doneTasks = byArea[area]!.filter((t) => t.done);
-                  const doneHabits = area === "development" ? habitsToPlace.filter((h) => h.done) : [];
-                  const n = doneTasks.length + doneHabits.length;
-                  if (!n) return null;
+                  // Open first, then done; the first 5 show and the rest fold into "+N more".
+                  // A new item pushes the last shown one into the fold.
+                  const habitRow = ({ habit, left, target, done, period }: (typeof habitsToPlace)[number]) => (
+                    <HabitPlanRow key={habit.id} habit={habit} left={left} target={target} done={done} period={period} weekStart={key} ops={ops} />
+                  );
+                  const taskRow = (t: TaskRow) => <TaskItem key={t.id} task={t} ops={ops} draggable showDay kids={kidsOf.get(t.id)} />;
+                  const habits = area === "development" ? habitsToPlace : [];
+                  const list = byArea[area]!;
+                  const rows = [
+                    ...habits.filter((h) => !h.done).map(habitRow),
+                    ...list.filter((t) => !t.done).map(taskRow),
+                    ...habits.filter((h) => h.done).map(habitRow),
+                    ...list.filter((t) => t.done).map(taskRow),
+                  ];
                   const open = showDone.has(area);
+                  const hidden = Math.max(0, rows.length - AREA_VISIBLE);
                   return (
                     <>
-                      <Pressable
-                        onPress={() => setShowDone((cur) => { const next = new Set(cur); if (open) next.delete(area); else next.add(area); return next; })}
-                        accessibilityRole="button"
-                        accessibilityState={{ expanded: open }}
-                        style={({ pressed }) => [s.doneToggle, pressed && { opacity: 0.6 }]}
-                      >
-                        <Text style={s.moreText}>{open ? "Hide done ↑" : `+${n} done →`}</Text>
-                      </Pressable>
-                      {open
-                        ? [
-                            ...doneHabits.map(({ habit, left, target, done, period }) => (
-                              <HabitPlanRow key={habit.id} habit={habit} left={left} target={target} done={done} period={period} weekStart={key} ops={ops} />
-                            )),
-                            ...doneTasks.map((t) => <TaskItem key={t.id} task={t} ops={ops} draggable showDay kids={kidsOf.get(t.id)} />),
-                          ]
-                        : null}
+                      {open ? rows : rows.slice(0, AREA_VISIBLE)}
+                      <BlankRows count={Math.max(1, AREA_VISIBLE - rows.length)} onWrite={(text) => ops.add({ kind: "area", area }, key, text, list.length, { focus: false })} />
+                      {hidden ? (
+                        <Pressable
+                          onPress={() => setShowDone((cur) => { const next = new Set(cur); if (open) next.delete(area); else next.add(area); return next; })}
+                          accessibilityRole="button"
+                          accessibilityState={{ expanded: open }}
+                          style={({ pressed }) => [s.doneToggle, pressed && { opacity: 0.6 }]}
+                        >
+                          <Text style={s.moreText}>{open ? "Show less ↑" : `+${hidden} more →`}</Text>
+                        </Pressable>
+                      ) : null}
                     </>
                   );
                 })()}
