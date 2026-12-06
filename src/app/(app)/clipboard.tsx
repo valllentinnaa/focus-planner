@@ -1,7 +1,7 @@
 // Clipboard — a quick dump. Type a line and hit Enter, or record a voice note. Flag it burgundy if
 // it needs attention. Give it a date and it moves into your planner as a task on that day.
 import { addDays, format } from "date-fns";
-import { CalendarPlus, Flag, ImagePlus, Lightbulb } from "lucide-react-native";
+import { CalendarPlus, ChevronDown, Flag, ImagePlus, Lightbulb } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Image, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { importSharedInbox, isVoiceLimitError, useClipboard, useClipboardImageUrls, useClipboardVoiceUrls, usePlan, VOICE_LIMIT } from "@/data/clipboard";
@@ -25,12 +25,21 @@ const IDEA_BUCKETS: [IdeaArea, string][] = [
 ];
 
 export default function ClipboardScreen() {
-  const { items, add, update, removeItem, moveToDay, moveToIdeas, addVoice, addShared, savingVoice, saveError } = useClipboard();
-  const voiceUrls = useClipboardVoiceUrls(items.map((i) => i.audio_path));
-  const imageUrls = useClipboardImageUrls(items.map((i) => i.image_path));
+  const { items, attachments, attachmentsOf, attachVoice, attachImages, removeAttachment, add, update, removeItem, moveToDay, moveToIdeas, addVoice, addShared, savingVoice, saveError } = useClipboard();
+  const voiceUrls = useClipboardVoiceUrls([...items.map((i) => i.audio_path), ...attachments.filter((a) => a.kind === "voice").map((a) => a.path)]);
+  const imageUrls = useClipboardImageUrls([...items.map((i) => i.image_path), ...attachments.filter((a) => a.kind === "image").map((a) => a.path)]);
+  // Lines opened to show their full text, voice notes and images.
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleOpen = (id: string) =>
+    setOpen((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const [viewing, setViewing] = useState<string | null>(null);
   const plan = usePlan();
-  const voiceCount = items.filter((i) => i.audio_path).length;
+  const voiceCount = items.filter((i) => i.audio_path).length + attachments.filter((a) => a.kind === "voice").length;
   const voiceLimit = VOICE_LIMIT[plan];
   const [showLimit, setShowLimit] = useState(false);
   const [draft, setDraft] = useState("");
@@ -174,10 +183,24 @@ export default function ClipboardScreen() {
                 <RuleInput
                   value={it.text}
                   onChangeText={(text) => update(it.id, { text })}
-                  placeholder={it.audio_path ? "Voice note" : it.image_path ? "Image" : undefined}
+                  placeholder={it.audio_path ? "Voice note" : it.image_path ? "Image" : attachmentsOf(it.id).length ? "Notes" : undefined}
                   placeholderTextColor={it.attention ? colors.burgundy : colors.ink}
+                  // Opened: the whole text, on as many lines as it needs.
+                  autoGrow={open.has(it.id)}
                   style={[s.text, it.attention && s.attention, !!it.done_at && s.done]}
                 />
+                {(() => {
+                  const extra = attachmentsOf(it.id);
+                  const v = extra.filter((x) => x.kind === "voice").length;
+                  const im = extra.filter((x) => x.kind === "image").length;
+                  return v || im ? (
+                    <Text style={s.secs}>
+                      {v ? `▶ ${v}` : ""}
+                      {v && im ? "  " : ""}
+                      {im ? `▣ ${im}` : ""}
+                    </Text>
+                  ) : null;
+                })()}
                 {it.audio_path && it.audio_seconds != null ? <Text style={s.secs}>{formatSeconds(it.audio_seconds)}</Text> : null}
                 {it.done_at ? null : <>
                 <GhostButton accessibilityLabel={it.attention ? "Remove flag" : "Flag as needing attention"} onPress={() => update(it.id, { attention: !it.attention })}>
@@ -190,6 +213,9 @@ export default function ClipboardScreen() {
                   <Lightbulb size={15} color={colors.gold} strokeWidth={1.7} />
                 </GhostButton>
                 </>}
+                <GhostButton accessibilityLabel={open.has(it.id) ? "Close" : "Open — full text, voice notes and images"} onPress={() => toggleOpen(it.id)}>
+                  <ChevronDown size={15} color={colors.mutedForeground} strokeWidth={1.7} style={{ transform: [{ rotate: open.has(it.id) ? "180deg" : "0deg" }] }} />
+                </GhostButton>
                 <RemoveButton
                   accessibilityLabel="Delete"
                   onPress={() => {
@@ -197,6 +223,57 @@ export default function ClipboardScreen() {
                     void removeItem(it);
                   }} />
               </View>
+              {open.has(it.id) ? (
+                <View style={s.media}>
+                  {attachmentsOf(it.id).map((att) =>
+                    att.kind === "image" ? (
+                      <View key={att.id} style={s.mediaItem}>
+                        <Pressable onPress={() => imageUrls[att.path] && setViewing(imageUrls[att.path]!)} accessibilityRole="imagebutton" accessibilityLabel="Open image">
+                          {imageUrls[att.path] ? <Image source={{ uri: imageUrls[att.path] }} style={s.bigThumb} /> : <View style={s.bigThumb} />}
+                        </Pressable>
+                        <RemoveButton accessibilityLabel="Remove image" onPress={() => void removeAttachment(att)} />
+                      </View>
+                    ) : (
+                      <View key={att.id} style={s.mediaItem}>
+                        <VoicePlayer iconOnly url={voiceUrls[att.path]} label="Voice note" />
+                        <Text style={s.secs}>{formatSeconds(att.seconds ?? 0)}</Text>
+                        <RemoveButton accessibilityLabel="Remove voice note" onPress={() => void removeAttachment(att)} />
+                      </View>
+                    ),
+                  )}
+                  <View style={s.mediaItem}>
+                    {canPickFiles ? (
+                      <GhostButton
+                        accessibilityLabel="Add images to this line"
+                        onPress={() =>
+                          void pickImages().then(
+                            (r) => r && attachImages(it, r.files.map((f) => f.body)).catch(() => setNotice("Couldn't save that image.")),
+                          )
+                        }
+                      >
+                        <ImagePlus size={16} color={colors.mutedForeground} strokeWidth={1.6} />
+                      </GhostButton>
+                    ) : null}
+                    <VoiceRecorder
+                      compact
+                      label="Add a voice note to this line"
+                      disabled={savingVoice}
+                      onNote={setNotice}
+                      canStart={() => {
+                        const ok = voiceCount < voiceLimit;
+                        setShowLimit(!ok);
+                        return ok;
+                      }}
+                      onDone={(rec) =>
+                        void attachVoice(it, rec).catch((e) => {
+                          if (isVoiceLimitError(e)) setShowLimit(true);
+                          else setNotice("Couldn't save the voice note — please try again.");
+                        })
+                      }
+                    />
+                  </View>
+                </View>
+              ) : null}
             </View>
           ))}
           {doneCount ? (
@@ -341,6 +418,9 @@ const s = StyleSheet.create({
   list: { marginTop: space.lg, gap: 2 },
   row: { flexDirection: "row", alignItems: "center", gap: 6 },
   thumb: { width: 26, height: 26, borderRadius: 4, backgroundColor: colors.muted, marginRight: 2 },
+  media: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md, paddingLeft: 26, paddingTop: space.xs, paddingBottom: space.sm },
+  mediaItem: { flexDirection: "row", alignItems: "center", gap: 4 },
+  bigThumb: { width: 72, height: 72, borderRadius: 6, backgroundColor: colors.muted },
   big: { width: "100%", height: "85%", maxWidth: 900 },
   secs: { fontFamily: fonts.sans, fontSize: 12, color: colors.mutedForeground, fontVariant: ["tabular-nums"], marginRight: 4 },
   limit: { marginTop: space.sm, gap: 4 },

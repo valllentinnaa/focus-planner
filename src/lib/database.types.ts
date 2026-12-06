@@ -175,6 +175,18 @@ export type GoalDumpRow = {
   position: number;
 } & Timestamps;
 
+/** A voice note or image on a Clipboard line (a line can hold several). */
+export type ClipboardAttachmentRow = {
+  id: string;
+  user_id: string;
+  item_id: string;
+  kind: "voice" | "image";
+  /** "<user id>/<uuid>.<ext>" in clipboard-voice / clipboard-images. */
+  path: string;
+  seconds?: number | null;
+  position: number;
+} & Timestamps;
+
 export type ClipboardItemRow = {
   id: string;
   user_id: string;
@@ -295,6 +307,7 @@ export type Database = {
       gift_ideas: Table<GiftIdeaRow, "person_id" | "text">;
       wishlist_items: Table<WishlistItemRow, "text">;
       clipboard_items: Table<ClipboardItemRow, never>;
+      clipboard_attachments: Table<ClipboardAttachmentRow, "item_id" | "kind" | "path">;
       ideas: Table<IdeaRow, "area">;
       goal_dump: Table<GoalDumpRow, "area">;
       /** Read-only for users; written by the server. */

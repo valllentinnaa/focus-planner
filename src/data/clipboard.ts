@@ -4,7 +4,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { sharedLine, taskFromClipboard } from "@/lib/clipboard";
-import type { ClipboardItemRow, IdeaArea, TaskArea } from "@/lib/database.types";
+import type { ClipboardAttachmentRow, ClipboardItemRow, IdeaArea, TaskArea } from "@/lib/database.types";
 import { env } from "@/lib/env";
 import { rawDb, supabase } from "@/lib/supabase";
 import { shrinkImage } from "@/lib/resize-image";
@@ -57,8 +57,12 @@ export function useClipboard() {
     filters: {},
     orderBy: ["position", "created_at"],
   });
+  const atts = useItems({ table: "clipboard_attachments", filters: {}, orderBy: ["position", "created_at"] });
   const qc = useQueryClient();
   const [saving, setSaving] = useState(0);
+  const attachmentsOf = (itemId: string) => atts.items.filter((a) => a.item_id === itemId);
+  /** Has a recording or image: moving it elsewhere keeps the line here, so nothing is lost. */
+  const hasMedia = (item: ClipboardItemRow) => !!item.audio_path || !!item.image_path || attachmentsOf(item.id).length > 0;
 
   /**
    * Create the task first; only once it's saved, take the line off the clipboard. A voice note
@@ -70,7 +74,7 @@ export function useClipboard() {
       .from("tasks")
       .insert({ id: newId(), ...taskFromClipboard(text, iso, wholeWeek, area) });
     if (error) throw error;
-    if (!item.audio_path && !item.image_path) list.remove(item.id);
+    if (!hasMedia(item)) list.remove(item.id);
     await qc.invalidateQueries({ queryKey: ["tasks"] });
   };
 
@@ -79,7 +83,7 @@ export function useClipboard() {
     const text = item.text.trim() || (item.audio_path ? "Voice note" : item.image_path ? "Image" : "");
     const { error } = await rawDb.from("ideas").insert({ id: newId(), area, text: text.slice(0, 500), position: 999 });
     if (error) throw error;
-    if (!item.audio_path && !item.image_path) list.remove(item.id);
+    if (!hasMedia(item)) list.remove(item.id);
     await qc.invalidateQueries({ queryKey: ["ideas"] });
   };
 
@@ -116,9 +120,71 @@ export function useClipboard() {
     }
   };
 
-  /** Delete the line; its recording / image goes with it. */
+  /** Upload a file into the user's folder (demo: kept inline). Returns its path. */
+  const upload = async (bucket: string, blob: Blob, ext: string, type: string) => {
+    if (env.demo) return DEMO_PREFIX + (await toDataUrl(blob));
+    const path = `${userId}/${newId()}.${ext}`;
+    const up = await supabase.storage.from(bucket).upload(path, blob, { contentType: type, upsert: false });
+    if (up.error) throw up.error;
+    return path;
+  };
+
+  /** Add a voice note to an existing line. Upload first; if saving the row fails, the file goes. */
+  const attachVoice = async (item: ClipboardItemRow, rec: Recording) => {
+    setSaving((n) => n + 1);
+    let path: string | null = null;
+    try {
+      path = await upload(BUCKET, rec.blob, rec.ext, rec.type);
+      const { error } = await rawDb.from("clipboard_attachments").insert({
+        id: newId(),
+        item_id: item.id,
+        kind: "voice",
+        path,
+        seconds: Math.min(600, Math.max(0, rec.seconds)),
+        position: attachmentsOf(item.id).length,
+      });
+      if (error) throw error;
+      await qc.invalidateQueries({ queryKey: ["clipboard_attachments"] });
+    } catch (e) {
+      if (path && !path.startsWith(DEMO_PREFIX)) await supabase.storage.from(BUCKET).remove([path]);
+      throw e;
+    } finally {
+      setSaving((n) => n - 1);
+    }
+  };
+
+  /** Add images to an existing line (each shrunk, uploaded, then saved). */
+  const attachImages = async (item: ClipboardItemRow, blobs: Blob[]) => {
+    let position = attachmentsOf(item.id).length;
+    for (const blob of blobs.filter((b) => b.type in IMG_EXT)) {
+      let path: string | null = null;
+      try {
+        const small = await shrinkImage(blob);
+        path = await upload(IMG_BUCKET, small.body, IMG_EXT[small.type] ?? "jpg", small.type);
+        const { error } = await rawDb.from("clipboard_attachments").insert({ id: newId(), item_id: item.id, kind: "image", path, position: position++ });
+        if (error) throw error;
+      } catch (e) {
+        if (path && !path.startsWith(DEMO_PREFIX)) await supabase.storage.from(IMG_BUCKET).remove([path]);
+        throw e;
+      }
+    }
+    await qc.invalidateQueries({ queryKey: ["clipboard_attachments"] });
+  };
+
+  /** Remove one voice note / image from a line (row first, then its file). */
+  const removeAttachment = async (att: ClipboardAttachmentRow) => {
+    atts.remove(att.id);
+    if (!att.path.startsWith(DEMO_PREFIX)) await supabase.storage.from(att.kind === "voice" ? BUCKET : IMG_BUCKET).remove([att.path]);
+  };
+
+  /** Delete the line; its recordings / images go with it. */
   const removeItem = async (item: ClipboardItemRow) => {
+    const mine = attachmentsOf(item.id);
     list.remove(item.id);
+    const voice = mine.filter((a) => a.kind === "voice" && !a.path.startsWith(DEMO_PREFIX)).map((a) => a.path);
+    const images = mine.filter((a) => a.kind === "image" && !a.path.startsWith(DEMO_PREFIX)).map((a) => a.path);
+    if (voice.length) await supabase.storage.from(BUCKET).remove(voice);
+    if (images.length) await supabase.storage.from(IMG_BUCKET).remove(images);
     if (item.audio_path && !item.audio_path.startsWith(DEMO_PREFIX)) {
       await supabase.storage.from(BUCKET).remove([item.audio_path]);
     }
@@ -163,7 +229,7 @@ export function useClipboard() {
     return rows.length;
   };
 
-  return { ...list, moveToDay, moveToIdeas, addVoice, addShared, removeItem, savingVoice: saving > 0 };
+  return { ...list, attachments: atts.items, attachmentsOf, moveToDay, moveToIdeas, addVoice, addShared, attachVoice, attachImages, removeAttachment, removeItem, savingVoice: saving > 0 };
 }
 
 let importing: Promise<number> | null = null;
