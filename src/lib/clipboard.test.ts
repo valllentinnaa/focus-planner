@@ -47,3 +47,9 @@ describe("sharedLine", () => {
     expect(out.endsWith(url)).toBe(true);
   });
 });
+
+describe("taskFromClipboard, whole week", () => {
+  it("lands in the week's list with no day", () => {
+    expect(taskFromClipboard("x", "2026-12-07", true)).toMatchObject({ task_date: null, area: null, week_start: "2026-12-07" });
+  });
+});

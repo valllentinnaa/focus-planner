@@ -64,11 +64,11 @@ export function useClipboard() {
    * Create the task first; only once it's saved, take the line off the clipboard. A voice note
    * stays on the clipboard (tasks can't hold a recording), so the recording is never lost.
    */
-  const moveToDay = async (item: ClipboardItemRow, iso: string) => {
+  const moveToDay = async (item: ClipboardItemRow, iso: string, wholeWeek = false) => {
     const text = item.text.trim() || (item.audio_path ? "Voice note" : item.image_path ? "Image" : "");
     const { error } = await rawDb
       .from("tasks")
-      .insert({ id: newId(), ...taskFromClipboard(text, iso) });
+      .insert({ id: newId(), ...taskFromClipboard(text, iso, wholeWeek) });
     if (error) throw error;
     if (!item.audio_path && !item.image_path) list.remove(item.id);
     await qc.invalidateQueries({ queryKey: ["tasks"] });

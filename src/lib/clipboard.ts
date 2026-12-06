@@ -12,8 +12,9 @@ export function dateChoices(today: Date, days = 14) {
 }
 
 /** The task row a clipboard line becomes when given a date. */
-export function taskFromClipboard(text: string, iso: string) {
-  return { text: text.trim().slice(0, 500), done: false, position: 0, task_date: iso, area: null, week_start: toISO(mondayOf(fromISO(iso))) };
+export function taskFromClipboard(text: string, iso: string, wholeWeek = false) {
+  // wholeWeek: just the week (its "No area" list), no day.
+  return { text: text.trim().slice(0, 500), done: false, position: 0, task_date: wholeWeek ? null : iso, area: null, week_start: toISO(mondayOf(fromISO(iso))) };
 }
 
 // Shared with the share-in edge function (iPhone Shortcut), so both build lines the same way.

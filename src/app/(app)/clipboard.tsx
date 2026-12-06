@@ -1,6 +1,6 @@
 // Clipboard — a quick dump. Type a line and hit Enter, or record a voice note. Flag it burgundy if
 // it needs attention. Give it a date and it moves into your planner as a task on that day.
-import { format } from "date-fns";
+import { addDays, format } from "date-fns";
 import { CalendarPlus, Flag, ImagePlus } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Image, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -10,7 +10,7 @@ import type { ClipboardItemRow } from "@/lib/database.types";
 import { formatSeconds, type Recording } from "@/lib/voice";
 import { dateChoices } from "@/lib/clipboard";
 import { canPickFiles, MAX_FILE_BYTES, pickImages } from "@/lib/pick-file";
-import { fromISO, maskDMY, parseDMY } from "@/lib/dates";
+import { fromISO, maskDMY, mondayOf, parseDMY, toISO } from "@/lib/dates";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { Hint, PageTitle, Screen } from "@/components/screen";
 import { CheckBox, Display, GhostButton, RemoveButton, RuleInput } from "@/components/ui";
@@ -205,15 +205,16 @@ export default function ClipboardScreen() {
       {dating ? (
         <DatePicker
           onClose={() => setDating(null)}
-          onPick={(iso) => {
+          onPick={(iso, wholeWeek) => {
             const item = dating;
             setDating(null);
-            moveToDay(item, iso)
+            const where = wholeWeek ? `the week of ${format(fromISO(iso), "d MMM")}` : format(fromISO(iso), "EEEE d MMM");
+            moveToDay(item, iso, wholeWeek)
               .then(() =>
                 setNotice(
                   item.audio_path
-                    ? `Added to ${format(fromISO(iso), "EEEE d MMM")}. The recording stays here on your Clipboard.`
-                    : `Moved to ${format(fromISO(iso), "EEEE d MMM")}.`,
+                    ? `Added to ${where}. The recording stays here on your Clipboard.`
+                    : `Moved to ${where}.`,
                 ),
               )
               .catch(() => setNotice("Couldn't move it — please try again."));
@@ -224,14 +225,24 @@ export default function ClipboardScreen() {
   );
 }
 
-function DatePicker({ onPick, onClose }: { onPick: (iso: string) => void; onClose: () => void }) {
+function DatePicker({ onPick, onClose }: { onPick: (iso: string, wholeWeek?: boolean) => void; onClose: () => void }) {
+  const thisMonday = mondayOf(new Date());
   const [typed, setTyped] = useState("");
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={s.backdrop} onPress={onClose}>
         <Pressable style={s.sheet}>
           <Display italic style={{ fontSize: 28, lineHeight: 32 }}>When?</Display>
-          <Text style={s.sheetHint}>It moves to that day in your planner.</Text>
+          <Text style={s.sheetHint}>It moves to that week, or that day, in your planner.</Text>
+          {/* Just the week: it lands in the Week's list, no day yet. */}
+          <View style={[s.chips, { marginBottom: space.md }]}>
+            <Pressable style={s.chip} onPress={() => onPick(toISO(thisMonday), true)}>
+              <Text style={s.chipText}>This week</Text>
+            </Pressable>
+            <Pressable style={s.chip} onPress={() => onPick(toISO(addDays(thisMonday, 7)), true)}>
+              <Text style={s.chipText}>Next week</Text>
+            </Pressable>
+          </View>
           <View style={s.chips}>
             {dateChoices(new Date()).map((c) => (
               <Pressable key={c.iso} style={s.chip} onPress={() => onPick(c.iso)}>
