@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useCurrentQuarter, useGoals, useOpenGoals } from "@/data/quarter";
 import { fromISO, mondayOf, toISO } from "@/lib/dates";
-import { AREAS, AREA_LABELS, type GoalWithSteps } from "@/lib/quarter-goals";
+import { AREAS, AREA_LABELS, isPostponed, type GoalWithSteps } from "@/lib/quarter-goals";
 import { canCompleteCycle, leftoverGoals, openSteps } from "@/lib/quarter-cycle";
 import { scheduleLabel } from "@/lib/habits";
 import { HabitScheduleSheet } from "@/components/habit-schedule";
@@ -129,6 +129,7 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
   const written = g.steps.filter((st) => st.text.trim());
   const done = written.filter((st) => st.done).length;
   const showSteps = g.is_project && (open || g.steps.length === 0);
+  const postponed = isPostponed(g);
   const hover = g.is_project
     ? { onHoverIn: () => send("enter"), onHoverOut: () => send("leave") }
     : {};
@@ -141,8 +142,9 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
           onChangeText={(text) => goalOps.update(g.id, { text })}
           placeholder="Write a goal…"
           autoFocus={autoFocus}
-          style={[{ flex: 1 }, g.done && s.done]}
+          style={[{ flex: 1 }, g.done && s.done, postponed && s.postponed]}
         />
+        {postponed ? <Text style={s.nextTag}>Next 12W</Text> : null}
         {g.is_project && g.steps.length ? (
           <GhostButton accessibilityLabel={pinned ? "Hide actions" : "Keep actions open"} onPress={() => send("toggle")}>
             <View style={s.toggle}>
@@ -167,9 +169,14 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
             <Text style={s.schedule}>{scheduleLabel(g)}</Text>
           </GhostButton>
         ) : null}
-        {g.area === "habits" ? (
+        {/* → Habits: also take into the next 12W. Other goals: postpone to the next 12W. */}
+        {g.area === "habits" || !g.done ? (
           <GhostButton
-            accessibilityLabel={g.carry_next ? "Don't take into the next 12W" : "Also take into the next 12W"}
+            accessibilityLabel={
+              g.area === "habits"
+                ? g.carry_next ? "Don't take into the next 12W" : "Also take into the next 12W"
+                : g.carry_next ? "Keep in this 12W" : "Postpone to the next 12W"
+            }
             onPress={() => goalOps.update(g.id, { carry_next: !g.carry_next })}
           >
             <ArrowRight
@@ -360,6 +367,8 @@ const s = StyleSheet.create({
   goalRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   steps: { marginLeft: 26, gap: 6, marginBottom: 4 },
   done: { textDecorationLine: "line-through", color: colors.mutedForeground },
+  postponed: { color: colors.mutedForeground },
+  nextTag: { fontFamily: fonts.sans, fontSize: 9, letterSpacing: 1.4, textTransform: "uppercase", color: colors.gold, borderWidth: 1, borderColor: colors.gold, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 },
   icon: { fontFamily: fonts.sans, fontSize: 14, color: colors.mutedForeground, opacity: 0.5 },
   thread: { fontFamily: fonts.displayItalic, fontSize: 19, lineHeight: 25, color: colors.ink },
   threadMonth: { fontFamily: fonts.sans, fontSize: 10, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },

@@ -2,7 +2,7 @@ import { addDays, format } from "date-fns";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import type { TaskRow } from "@/lib/database.types";
-import { fromISO, dayChipLabel, toISO } from "@/lib/dates";
+import { fromISO, dayChipLabel, maskDMY, parseDMY, toISO } from "@/lib/dates";
 import { multiDayState } from "@/lib/multi-day";
 import { AREAS, AREA_LABELS } from "@/lib/tasks";
 import type { TaskOps } from "@/data/tasks";
@@ -75,7 +75,14 @@ export function TaskItem({
   const toggleDay = (iso: string) =>
     ops.setDays(task, pickedDays.includes(iso) ? pickedDays.filter((d) => d !== iso) : [...pickedDays, iso]);
   const isFocus = !!focus && focus.focusTaskId === task.id;
-  const days = Array.from({ length: 7 }, (_, i) => addDays(fromISO(task.week_start), i));
+  // The Move sheet's days: the task's week, or earlier/later weeks with ‹ ›.
+  const [weekOffset, setWeekOffset] = useState(0);
+  const shownMonday = addDays(fromISO(task.week_start), 7 * weekOffset);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(shownMonday, i));
+  // Several days at once only within the task's own week.
+  const pickMany = multiSelect && weekOffset === 0;
+  const [dateText, setDateText] = useState("");
+  const typedDate = parseDMY(dateText);
 
   return (
     <View style={s.row}>
@@ -110,7 +117,7 @@ export function TaskItem({
       />
       {md ? <Text style={[s.count, md.done && s.done]}>×{md.done ? md.total : md.open}</Text> : null}
       {showDay && pickedDays.length ? (
-        <Pressable onPress={() => setMenu(true)} hitSlop={4} accessibilityLabel={`On ${pickedDays.map((d) => format(fromISO(d), "EEEE")).join(", ")}. Change days`}>
+        <Pressable onPress={() => { setWeekOffset(0); setMenu(true); }} hitSlop={4} accessibilityLabel={`On ${pickedDays.map((d) => format(fromISO(d), "EEEE")).join(", ")}. Change days`}>
           <Text style={s.when}>{pickedDays.map((d) => format(fromISO(d), "EEE")).join(" · ")}</Text>
         </Pressable>
       ) : null}
@@ -121,10 +128,14 @@ export function TaskItem({
               <Clock size={14} color={colors.gold} strokeWidth={1.75} />
             </GhostButton>
           ) : null}
-          <GhostButton accessibilityLabel="Postpone to next week" onPress={() => ops.postpone(task)}>
+          {/* ↪ A day task moves to the next day; a list item (no day) to next week. */}
+          <GhostButton
+            accessibilityLabel={task.task_date ? "Postpone to the next day" : "Postpone to next week"}
+            onPress={() => (task.task_date ? ops.move(task, { kind: "day", date: ops.nextDay(task.task_date) }) : ops.postpone(task))}
+          >
             <Text style={s.act}>↪</Text>
           </GhostButton>
-          <GhostButton accessibilityLabel="Move" onPress={() => setMenu(true)}>
+          <GhostButton accessibilityLabel="Move" onPress={() => { setWeekOffset(0); setMenu(true); }}>
             <Text style={s.act}>⋯</Text>
           </GhostButton>
         </>
@@ -179,18 +190,27 @@ export function TaskItem({
               </Pressable>
             ) : null}
 
-            <Text style={s.group}>{multiSelect ? "Schedule to days — pick one or more" : "Schedule to a day"}</Text>
+            <View style={s.groupRow}>
+              <Text style={[s.group, { flex: 1 }]}>{pickMany ? "Days — one or more" : "Day"}</Text>
+              <GhostButton accessibilityLabel="Earlier week" onPress={() => setWeekOffset(weekOffset - 1)}>
+                <Text style={s.act}>‹</Text>
+              </GhostButton>
+              <Text style={s.weekLabel}>{format(shownMonday, "MMM d")} – {format(addDays(shownMonday, 6), "MMM d")}</Text>
+              <GhostButton accessibilityLabel="Later week" onPress={() => setWeekOffset(weekOffset + 1)}>
+                <Text style={s.act}>›</Text>
+              </GhostButton>
+            </View>
             <View style={s.dayGrid}>
               {days.map((d) => {
                 const iso = format(d, "yyyy-MM-dd");
-                const active = multiSelect ? pickedDays.includes(iso) : task.task_date === iso;
+                const active = pickMany ? pickedDays.includes(iso) : task.task_date === iso;
                 return (
                   <Pressable
                     key={iso}
                     style={[s.chip, active && s.chipActive]}
                     accessibilityState={{ selected: active }}
                     onPress={() => {
-                      if (multiSelect) return toggleDay(iso);
+                      if (pickMany) return toggleDay(iso);
                       ops.move(task, { kind: "day", date: iso });
                       setMenu(false);
                     }}
@@ -199,6 +219,35 @@ export function TaskItem({
                   </Pressable>
                 );
               })}
+            </View>
+            {/* Any date at all: type it and press Enter. */}
+            <View style={s.groupRow}>
+              <Text style={s.chipText}>Other date</Text>
+              <RuleInput
+                value={dateText}
+                onChangeText={(v) => setDateText(maskDMY(v, dateText))}
+                placeholder="dd/mm/yyyy"
+                keyboardType="numbers-and-punctuation"
+                maxLength={10}
+                style={{ width: 120, fontSize: 13 }}
+                onSubmitEditing={() => {
+                  if (!typedDate) return;
+                  ops.move(task, { kind: "day", date: typedDate });
+                  setDateText("");
+                  setMenu(false);
+                }}
+              />
+              {typedDate ? (
+                <GhostButton
+                  onPress={() => {
+                    ops.move(task, { kind: "day", date: typedDate });
+                    setDateText("");
+                    setMenu(false);
+                  }}
+                >
+                  Move
+                </GhostButton>
+              ) : null}
             </View>
 
             {pickedDays.length ? (
@@ -222,9 +271,14 @@ export function TaskItem({
               </Pressable>
             </View>
 
-            <Pressable style={s.postpone} onPress={() => { ops.postpone(task); setMenu(false); }}>
-              <Text style={s.postponeText}>↪  Postpone to next week</Text>
-            </Pressable>
+            <View style={[s.postpone, s.groupRow]}>
+              <Pressable style={{ flex: 1 }} onPress={() => { ops.postpone(task, -1); setMenu(false); }}>
+                <Text style={s.postponeText}>↩  Back a week</Text>
+              </Pressable>
+              <Pressable onPress={() => { ops.postpone(task); setMenu(false); }}>
+                <Text style={s.postponeText}>Postpone to next week  ↪</Text>
+              </Pressable>
+            </View>
           </Pressable>
         </Pressable>
       </Modal>
@@ -303,4 +357,6 @@ const s = StyleSheet.create({
   chipTextActive: { color: colors.gold },
   postpone: { marginTop: space.md, borderTopWidth: 1, borderTopColor: colors.rule, paddingTop: space.md },
   postponeText: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.ink },
+  groupRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  weekLabel: { fontFamily: fonts.sansMedium, fontSize: 12, color: colors.ink, fontVariant: ["tabular-nums"] },
 });

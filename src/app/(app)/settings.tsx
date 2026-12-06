@@ -85,6 +85,7 @@ export default function SettingsScreen() {
         <View>
           <SectionLabel>Week</SectionLabel>
           <Toggle label="Add “Weekly planning” every Sunday" value={settings.weeklyPlanning} onChange={(on) => update({ weeklyPlanning: on })} />
+          <Toggle label="Habits go into every week automatically" value={settings.habitsAuto} onChange={(on) => update({ habitsAuto: on })} />
         </View>
 
         <PagesSection />

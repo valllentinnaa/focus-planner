@@ -263,11 +263,11 @@ export function useTaskOps() {
         eachSlice((rows) => rows.map((r) => (r.id === task.id ? { ...r, ...cols } : r)));
         persist.mutate({ id: task.id, ...cols }, { onSettled: invalidate });
       },
-      /** Push to next week: a dated task +7 days; an area/loose task to the next week. */
-      postpone(task: TaskRow) {
+      /** Push to next week (or back, weeks = -1): a dated task ±7 days; an area/loose task to that week. */
+      postpone(task: TaskRow, weeks = 1) {
         // A multi-day list item moves to next week without its days (pick them again there).
         cachedRows().filter((r) => r.parent_id === task.id).forEach((k) => ops.remove(k.id));
-        const cols = postponeColumns(task);
+        const cols = postponeColumns(task, weeks);
         eachSlice((rows) => rows.map((r) => (r.id === task.id ? { ...r, ...cols } : r)));
         persist.mutate({ id: task.id, ...cols }, { onSettled: invalidate });
       },

@@ -109,8 +109,15 @@ describe("habitsForNext", () => {
   it("takes written habits marked → (done or not), in order", () => {
     const a = goal({ area: "habits", text: "Walk", carry_next: true, position: 2, done: true });
     const b = goal({ area: "habits", text: "Read", carry_next: true, position: 1 });
-    const out = habitsForNext([a, b, goal({ area: "habits", text: "x" }), goal({ area: "habits", text: " ", carry_next: true }), goal({ area: "work", carry_next: true })]);
+    const out = habitsForNext([a, b, goal({ area: "habits", text: "x" }), goal({ area: "habits", text: " ", carry_next: true })]);
     expect(out.map((g) => g.id)).toEqual([b.id, a.id]);
+  });
+
+  it("also takes goals postponed to the next 12W, while still open", () => {
+    const open = goal({ area: "work", text: "Launch", carry_next: true });
+    const done = goal({ area: "work", text: "Done one", carry_next: true, done: true });
+    expect(habitsForNext([open, done]).map((g) => g.id)).toEqual([open.id]);
+    expect(unfinishedToOffer([open]).length).toBe(0);
   });
 });
 

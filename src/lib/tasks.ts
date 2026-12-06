@@ -37,10 +37,11 @@ export function placementColumns(
 export const unscheduleColumns = (): Pick<TaskRow, "task_date" | "task_time"> => ({ task_date: null, task_time: null });
 
 /** Postpone by one week: a dated task moves +7 days; an area/loose task moves to the next week. */
-export function postponeColumns(t: Pick<TaskRow, "area" | "task_date" | "week_start">): Pick<TaskRow, "task_date" | "week_start"> {
+// A week later (or earlier) the old hour rarely still fits, so the time is cleared.
+export function postponeColumns(t: Pick<TaskRow, "area" | "task_date" | "week_start">, weeks = 1): Pick<TaskRow, "task_date" | "week_start" | "task_time"> {
   if (t.task_date) {
-    const next = toISO(addDays(fromISO(t.task_date), 7));
-    return { task_date: next, week_start: toISO(mondayOf(fromISO(next))) };
+    const next = toISO(addDays(fromISO(t.task_date), 7 * weeks));
+    return { task_date: next, week_start: toISO(mondayOf(fromISO(next))), task_time: null };
   }
-  return { task_date: t.task_date, week_start: toISO(addDays(fromISO(t.week_start), 7)) };
+  return { task_date: t.task_date, week_start: toISO(addDays(fromISO(t.week_start), 7 * weeks)), task_time: null };
 }

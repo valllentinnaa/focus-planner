@@ -1,4 +1,4 @@
-import { hasOpenGoals, linesFromPicks, newWeekPromptOpen, type GoalWithSteps } from "./quarter-goals";
+import { hasOpenGoals, isPostponed, linesFromPicks, newWeekPromptOpen, pickableGoals, type GoalWithSteps } from "./quarter-goals";
 
 const ts = { created_at: "", updated_at: "", user_id: "u", quarter_id: "q", position: 0 };
 const goal = (p: Partial<GoalWithSteps>): GoalWithSteps => ({
@@ -57,5 +57,16 @@ describe("newWeekPromptOpen", () => {
     expect(newWeekPromptOpen({ ...base, dismissed: true })).toBe(false);
     expect(newWeekPromptOpen({ ...base, loading: true })).toBe(false);
     expect(newWeekPromptOpen({ ...base, goals: [] })).toBe(false);
+  });
+});
+
+describe("postponed goals", () => {
+  const g = (o: Partial<GoalWithSteps>) => ({ id: Math.random().toString(), area: "work", text: "x", done: false, carry_next: false, is_project: false, steps: [], ...o }) as GoalWithSteps;
+  it("aren't offered for the week; habits marked → still are", () => {
+    const later = g({ carry_next: true });
+    const habit = g({ area: "habits", carry_next: true });
+    expect(isPostponed(later)).toBe(true);
+    expect(isPostponed(habit)).toBe(false);
+    expect(pickableGoals([later, habit, g({})]).length).toBe(2);
   });
 });

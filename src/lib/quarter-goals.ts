@@ -31,7 +31,7 @@ export function linesFromPicks(
   const out: Record<WeekArea, string[]> = { personal: [], work: [], development: [] };
   for (const g of goals) {
     if (!g.text.trim()) continue;
-    if (g.is_project) {
+    if (g.is_project && g.steps.some((s) => stepPicks.has(s.id))) {
       for (const s of g.steps) {
         if (stepPicks.has(s.id) && s.text.trim())
           out[AREA_FOR[g.area]].push(`${g.text.trim()} → ${s.text.trim()}`);
@@ -43,9 +43,15 @@ export function linesFromPicks(
   return out;
 }
 
+/** A goal set aside for the next 12W (→ on a life-area goal; habits marked → stay active). */
+export const isPostponed = (g: Pick<GoalRow, "area" | "carry_next" | "done">) => g.area !== "habits" && g.carry_next && !g.done;
+
+/** Goals to offer for this week: written, open, not postponed. */
+export const pickableGoals = (goals: GoalWithSteps[]) => goals.filter((g) => g.text.trim() && !g.done && !isPostponed(g));
+
 /** Does the quarter still have something open worth prompting about? */
 export function hasOpenGoals(goals: GoalWithSteps[]) {
-  return goals.some((g) => g.text.trim() && !g.done);
+  return pickableGoals(goals).length > 0;
 }
 
 /**

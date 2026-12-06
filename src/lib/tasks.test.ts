@@ -39,16 +39,21 @@ describe("placementColumns", () => {
 });
 
 describe("postponeColumns", () => {
+  it("moves back a week too", () => {
+    expect(postponeColumns({ area: "work", task_date: "2026-12-08", week_start: "2026-12-07" }, -1)).toEqual({ task_date: "2026-12-01", week_start: "2026-11-30", task_time: null });
+  });
   it("moves a dated task forward 7 days and recomputes its week", () => {
     expect(postponeColumns({ area: null, task_date: "2026-10-29", week_start: "2026-10-26" })).toEqual({
       task_date: "2026-11-05",
       week_start: "2026-11-02",
+      task_time: null,
     });
   });
   it("moves an area task to the next week", () => {
     expect(postponeColumns({ area: "work", task_date: null, week_start: "2026-10-26" })).toEqual({
       task_date: null,
       week_start: "2026-11-02",
+      task_time: null,
     });
   });
 });

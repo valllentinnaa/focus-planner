@@ -33,6 +33,8 @@ export type ProfileRow = {
   /** Add "Weekly planning" to every Sunday. */
   weekly_planning?: boolean;
   weekly_planning_through?: string | null;
+  /** Habits show in every week by themselves (off: picked per week). */
+  habits_auto?: boolean;
 } & Timestamps;
 
 export type WeekRow = {
@@ -44,6 +46,8 @@ export type WeekRow = {
   prompt_dismissed: boolean;
   focus_task_id?: string | null;
   focus_done?: boolean;
+  /** Habits picked for this week (when profiles.habits_auto is off). */
+  habits_picked?: string[];
 } & Timestamps;
 
 export type DailyEntryRow = {

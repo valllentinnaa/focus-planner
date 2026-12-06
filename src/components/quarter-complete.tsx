@@ -158,7 +158,7 @@ export function QuarterComplete({
               />
               {carried ? (
                 <Body muted style={s.hint}>
-                  {carried} habit{carried === 1 ? "" : "s"} marked → come{carried === 1 ? "s" : ""} with you.
+                  {carried} marked → come{carried === 1 ? "s" : ""} with you.
                 </Body>
               ) : null}
               {offer.length > picked.size ? (

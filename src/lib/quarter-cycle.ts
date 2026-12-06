@@ -85,18 +85,18 @@ export function leftoverGoals(goals: Archivable[], currentQuarterId: string | nu
 
 /**
  * The completion screen's "take into the next 12W?" list: this cycle's unfinished, written goals.
- * Habits marked → aren't listed — they come along anyway.
+ * Ones marked → (habits, postponed goals) aren't listed — they come along anyway.
  */
 export const unfinishedToOffer = (goals: GoalWithSteps[]) =>
   goals
-    .filter((g) => g.text.trim() && !g.done && !(g.area === "habits" && g.carry_next))
+    .filter((g) => g.text.trim() && !g.done && !g.carry_next)
     .sort((a, b) => AREAS.indexOf(a.area) - AREAS.indexOf(b.area) || a.position - b.position);
 
-/** Habits marked → that go into the next cycle by themselves (written ones only, in their order). */
+/** What's marked → and goes into the next cycle by itself: habits, and postponed goals still open. */
 export const habitsForNext = (goals: GoalWithSteps[]) =>
   goals
-    .filter((g) => g.area === "habits" && g.carry_next && g.text.trim())
-    .sort((a, b) => a.position - b.position);
+    .filter((g) => g.carry_next && g.text.trim() && (g.area === "habits" || !g.done))
+    .sort((a, b) => AREAS.indexOf(a.area) - AREAS.indexOf(b.area) || a.position - b.position);
 
 /** The project actions worth carrying with a goal: written and not done. */
 export const openSteps = (steps: GoalStepRow[]) => steps.filter((s) => s.text.trim() && !s.done);
@@ -109,7 +109,8 @@ export type LifeArea = (typeof LIFE_AREAS)[number];
  * so they don't count toward done/total), what's done, per area, and the share done.
  */
 export function twelveWeekProgress(goals: GoalWithSteps[]) {
-  const items = goals.filter((g) => g.text.trim() && (LIFE_AREAS as readonly string[]).includes(g.area));
+  // Postponed goals belong to the next 12W: they don't count here.
+  const items = goals.filter((g) => g.text.trim() && (LIFE_AREAS as readonly string[]).includes(g.area) && !(g.carry_next && !g.done));
   const done = items.filter((g) => g.done);
   const areas = LIFE_AREAS.map((area) => {
     const mine = items.filter((g) => g.area === area);

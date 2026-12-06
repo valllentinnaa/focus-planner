@@ -2,10 +2,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { leftToPlace, periodOf, periodRange } from "@/lib/habits";
+import { addDays } from "date-fns";
+import { fromISO, toISO } from "@/lib/dates";
 import { rawDb } from "@/lib/supabase";
 import { useUserId } from "./auth";
 import { useCurrentQuarter, useGoals } from "./quarter";
 import { useItems } from "./items";
+import { useSettings } from "./profile";
+import { useWeek } from "./week";
 
 /** This cycle's habits (written ones), in 12W order. */
 export function useHabits() {
@@ -63,12 +67,17 @@ export function useHabitsToPlace(weekStart: string) {
     },
   });
   const placed = q.data ?? [];
-  return timed.map((h) => {
+  // Habits not automatic: only the ones picked for this week (or already put on its days).
+  const { settings } = useSettings();
+  const { doc: week } = useWeek(weekStart);
+  const picked = new Set(week.habitsPicked);
+  return timed.flatMap((h) => {
     const r = ranges.get(h.id);
     const left = leftToPlace(h, placed, r);
     const mine = placed.filter((t) => t.habit_id === h.id && (!r || (t.task_date >= r.from && t.task_date <= r.to)));
     // All times placed and every one ticked: shown as "dance ×2", ticked.
     const done = left === 0 && mine.length > 0 && mine.every((t) => t.done);
-    return { habit: h, period: periodOf(h), left, target: h.habit_per_week ?? 0, done };
+    if (!settings.habitsAuto && !picked.has(h.id) && !mine.some((t) => t.task_date >= weekStart && t.task_date <= toISO(addDays(fromISO(weekStart), 6)))) return [];
+    return [{ habit: h, period: periodOf(h), left, target: h.habit_per_week ?? 0, done }];
   });
 }

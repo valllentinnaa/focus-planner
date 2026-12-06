@@ -8,7 +8,7 @@ import { rawDb } from "@/lib/supabase";
 import { useUserId } from "./auth";
 import { saveRow, useDocument } from "./document";
 
-export type Settings = { ownerName: string; showDaily: boolean; showFood: boolean; showPresents: boolean; menuPages: MenuPage[]; gender: string | null; onboarded: boolean; showClipboard: boolean; dailyLayout: DailyLayout; areaColors: AreaColors; showAreaColors: boolean; weeklyPlanning: boolean };
+export type Settings = { ownerName: string; showDaily: boolean; showFood: boolean; showPresents: boolean; menuPages: MenuPage[]; gender: string | null; onboarded: boolean; showClipboard: boolean; dailyLayout: DailyLayout; areaColors: AreaColors; showAreaColors: boolean; weeklyPlanning: boolean; habitsAuto: boolean };
 
 export function useSettings() {
   const userId = useUserId() ?? "";
@@ -30,10 +30,11 @@ export function useSettings() {
       areaColors: parseAreaColors(r?.area_colors),
       showAreaColors: r?.show_area_colors ?? false,
       weeklyPlanning: r?.weekly_planning ?? true,
+      habitsAuto: r?.habits_auto ?? true,
       // No row yet (still loading) counts as onboarded, so nobody is bounced to setup by mistake.
       onboarded: r ? r.onboarded_at != null : true,
     }),
-    toRow: (s) => ({ display_name: s.ownerName, show_daily: s.showDaily, show_food: s.showFood, show_presents: s.showPresents, show_clipboard: s.showClipboard, menu_pages: s.menuPages, gender: s.gender, daily_layout: s.dailyLayout, area_colors: s.areaColors, show_area_colors: s.showAreaColors, weekly_planning: s.weeklyPlanning }),
+    toRow: (s) => ({ display_name: s.ownerName, show_daily: s.showDaily, show_food: s.showFood, show_presents: s.showPresents, show_clipboard: s.showClipboard, menu_pages: s.menuPages, gender: s.gender, daily_layout: s.dailyLayout, area_colors: s.areaColors, show_area_colors: s.showAreaColors, weekly_planning: s.weeklyPlanning, habits_auto: s.habitsAuto }),
   });
   return { settings: d.doc, update: d.patch, loading: d.loading, saveError: d.error };
 }
