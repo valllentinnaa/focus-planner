@@ -3,14 +3,17 @@
 --   life-area goals: set aside this cycle, then copied into the next one as a normal open goal.
 -- Idempotent: only CREATE OR REPLACE.
 
+-- Habits with "No reminders": not on Today, not on the Week; offered in the weekly 12W prompt.
+alter table public.goals add column if not exists habit_quiet boolean not null default false;
+
 -- The copy keeps → only for habits; a postponed goal arrives as a regular goal.
 create or replace function public._copy_goal(p_goal public.goals, p_quarter uuid, p_position integer)
 returns uuid language plpgsql security invoker set search_path = public as $$
 declare v_id uuid;
 begin
-  insert into goals (quarter_id, area, text, is_project, carry_next, position, carried_from, habit_days, habit_per_week, habit_period)
+  insert into goals (quarter_id, area, text, is_project, carry_next, position, carried_from, habit_days, habit_per_week, habit_period, habit_quiet)
   values (p_quarter, p_goal.area, btrim(p_goal.text), p_goal.is_project, p_goal.carry_next and p_goal.area = 'habits', p_position, p_goal.id,
-          p_goal.habit_days, p_goal.habit_per_week, p_goal.habit_period)
+          p_goal.habit_days, p_goal.habit_per_week, p_goal.habit_period, p_goal.habit_quiet)
   returning id into v_id;
   if p_goal.is_project then
     insert into goal_steps (goal_id, text, position)

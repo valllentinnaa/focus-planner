@@ -89,7 +89,15 @@ export function NewWeekDialog({
             {AREAS.map((area) => {
               if (area === "habits") {
                 const habits = goals.filter((g) => g.area === "habits" && g.text.trim());
-                const timed = habits.filter((g) => !!g.habit_per_week);
+                const timed = habits.filter((g) => !!g.habit_per_week && !g.habit_quiet);
+                // "No reminders" habits: always offered here, whether habits are automatic or not.
+                const quiet = habits.filter((g) => g.habit_quiet && !g.done);
+                const quietRows = quiet.map((g) => (
+                  <Pressable key={g.id} style={s.row} onPress={() => toggle(goalPicks, setGoalPicks, g.id)} accessibilityRole="checkbox" accessibilityState={{ checked: goalPicks.has(g.id) }}>
+                    <CheckBox size={16} checked={goalPicks.has(g.id)} onChange={() => toggle(goalPicks, setGoalPicks, g.id)} />
+                    <Body style={{ flex: 1 }}>{g.text}</Body>
+                  </Pressable>
+                ));
                 if (!habits.length) return null;
                 const more = expanded.has("habits");
                 return (
@@ -108,7 +116,8 @@ export function NewWeekDialog({
                     {settings.habitsAuto ? (
                       <>
                         <Body muted>Habits are automatically in your week.</Body>
-                        {more ? habits.map((g) => <Body key={g.id} muted style={{ fontSize: 13 }}>· {g.text}</Body>) : null}
+                        {more ? habits.filter((g) => !g.habit_quiet).map((g) => <Body key={g.id} muted style={{ fontSize: 13 }}>· {g.text}</Body>) : null}
+                        {quietRows}
                       </>
                     ) : (
                       <>
@@ -119,6 +128,7 @@ export function NewWeekDialog({
                             <Body style={{ flex: 1 }}>{g.text}</Body>
                           </Pressable>
                         ))}
+                        {quietRows}
                       </>
                     )}
                   </View>

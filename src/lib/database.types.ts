@@ -211,6 +211,8 @@ export type GoalRow = {
   habit_per_week?: number | null;
   /** Habits: what N counts over — "week" (default), "month" or "cycle" (the 12 weeks). */
   habit_period?: "week" | "month" | "cycle" | null;
+  /** Habits: "No reminders" — not on Today or the Week; picked from the weekly 12W prompt. */
+  habit_quiet?: boolean;
 } & Timestamps;
 
 /** A repeating daily item that isn't a 12W goal (Vitamins). habit_days null = every day. */

@@ -78,3 +78,13 @@ describe("progress", () => {
     expect(cycleProgress({}, ["2026-11-02"], "2026-11-02", "2026-11-03")).toEqual({ done: 1, due: 2, percent: 50 });
   });
 });
+
+describe("no reminders", () => {
+  const quiet = { habit_quiet: true, habit_days: null, habit_per_week: null };
+  it("is never due and has no target", () => {
+    expect(scheduleKind(quiet)).toBe("none");
+    expect(dueOn(quiet, "2026-12-07")).toBe(false);
+    expect(weeklyTarget(quiet)).toBe(0);
+    expect(scheduleLabel(quiet)).toBe("No reminders");
+  });
+});

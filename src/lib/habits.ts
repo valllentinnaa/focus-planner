@@ -3,11 +3,12 @@
 //   every day          — habit_days and habit_per_week both null
 //   chosen weekdays    — habit_days, a bitmask: Mon = 1, Tue = 2, Wed = 4 … Sun = 64
 //   N times a week     — habit_per_week (any days)
+//   no reminders       — habit_quiet (12W habits only): never due; picked in the weekly prompt
 import { addDays, differenceInCalendarDays, endOfMonth, startOfMonth } from "date-fns";
 import { fromISO, mondayOf, toISO } from "./dates";
 
 export type HabitPeriod = "week" | "month" | "cycle";
-export type HabitSchedule = { habit_days?: number | null; habit_per_week?: number | null; habit_period?: HabitPeriod | null };
+export type HabitSchedule = { habit_days?: number | null; habit_per_week?: number | null; habit_period?: HabitPeriod | null; habit_quiet?: boolean | null };
 
 export const PERIOD_LABEL: Record<HabitPeriod, string> = { week: "week", month: "month", cycle: "12 weeks" };
 export const periodOf = (h: HabitSchedule): HabitPeriod => h.habit_period ?? "week";
@@ -24,7 +25,7 @@ export function periodRange(period: HabitPeriod, weekStart: string, cycleStart: 
   if (period === "cycle") return { from: cycleStart, to: toISO(addDays(fromISO(cycleStart), 83)) };
   return { from: weekStart, to: toISO(addDays(fromISO(weekStart), 6)) };
 }
-export type ScheduleKind = "daily" | "days" | "perWeek";
+export type ScheduleKind = "daily" | "days" | "perWeek" | "none";
 
 export const WEEKDAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 export const WEEKDAY_LETTER = ["M", "T", "W", "T", "F", "S", "S"] as const;
@@ -34,6 +35,7 @@ export const weekdayIndex = (d: Date) => (d.getDay() + 6) % 7;
 export const bit = (i: number) => 1 << i;
 
 export function scheduleKind(h: HabitSchedule): ScheduleKind {
+  if (h.habit_quiet) return "none";
   if (h.habit_per_week) return "perWeek";
   if (h.habit_days) return "days";
   return "daily";
@@ -41,6 +43,7 @@ export function scheduleKind(h: HabitSchedule): ScheduleKind {
 
 /** How many times a week the habit is meant to happen. */
 export function weeklyTarget(h: HabitSchedule) {
+  if (h.habit_quiet) return 0;
   if (h.habit_per_week) return h.habit_per_week;
   if (h.habit_days) return popcount(h.habit_days);
   return 7;
@@ -60,6 +63,7 @@ export function toggleDay(mask: number | null | undefined, i: number) {
 
 /** Short label: "Every day", "Mon · Wed · Fri", "Weekdays", "3× a week", "2× a month", "5× in 12 weeks". */
 export function scheduleLabel(h: HabitSchedule) {
+  if (h.habit_quiet) return "No reminders";
   if (h.habit_per_week) {
     const p = periodOf(h);
     if (p === "week") return h.habit_per_week === 7 ? "Every day" : `${h.habit_per_week}× a week`;
@@ -122,6 +126,7 @@ export function cycleProgress(h: HabitSchedule & { created_at?: string }, checke
   const from = created > cycleStart ? created : cycleStart;
   if (today < from) return { done: 0, due: 0, percent: 0 };
   const kind = scheduleKind(h);
+  if (kind === "none") return { done: countIn(checkedDays, from, today), due: 0, percent: 0 };
   let due = 0;
   if (kind === "perWeek") {
     let mon = mondayOf(fromISO(from));

@@ -10,6 +10,7 @@ const KINDS: { kind: ScheduleKind; label: string }[] = [
   { kind: "daily", label: "Every day" },
   { kind: "days", label: "On certain days" },
   { kind: "perWeek", label: "A number of times" },
+  { kind: "none", label: "No reminders" },
 ];
 
 export function HabitScheduleSheet({
@@ -28,7 +29,7 @@ export function HabitScheduleSheet({
   stopLabel?: string;
   name: string;
   value: HabitSchedule;
-  onSave: (next: { habit_days: number | null; habit_per_week: number | null; habit_period: HabitPeriod | null }) => void;
+  onSave: (next: { habit_days: number | null; habit_per_week: number | null; habit_period: HabitPeriod | null; habit_quiet?: boolean }) => void;
   onClose: () => void;
 }) {
   const [kind, setKind] = useState<ScheduleKind>(scheduleKind(value));
@@ -38,13 +39,14 @@ export function HabitScheduleSheet({
   const [openList, setOpenList] = useState<"times" | "period" | null>(null);
 
   const save = () => {
-    onSave(
+    const base =
       kind === "days" && days !== 127
         ? { habit_days: days, habit_per_week: null, habit_period: null }
         : kind === "perWeek"
           ? { habit_days: null, habit_per_week: perWeek, habit_period: period === "week" ? null : period }
-          : { habit_days: null, habit_per_week: null, habit_period: null },
-    );
+          : { habit_days: null, habit_per_week: null, habit_period: null };
+    // "No reminders" is 12W habits only (allowTimes); Vitamins never send habit_quiet.
+    onSave(allowTimes ? { ...base, habit_quiet: kind === "none" } : base);
     onClose();
   };
 
@@ -54,11 +56,11 @@ export function HabitScheduleSheet({
         <Pressable style={s.sheet}>
           <Display italic style={{ fontSize: 26, lineHeight: 30 }}>How often?</Display>
           <Text style={s.hint} numberOfLines={2}>
-            {name.trim() || "This habit"} — every day or certain days show in Today; a number of times shows on your Week to place.
+            {name.trim() || "This habit"} — every day or certain days show in Today; a number of times shows on your Week to place{allowTimes ? "; no reminders: you pick it in your weekly 12W" : ""}.
           </Text>
 
           <View style={s.kinds}>
-            {KINDS.filter((k) => allowTimes || k.kind !== "perWeek").map((k) => (
+            {KINDS.filter((k) => allowTimes || (k.kind !== "perWeek" && k.kind !== "none")).map((k) => (
               <Pressable
                 key={k.kind}
                 onPress={() => setKind(k.kind)}

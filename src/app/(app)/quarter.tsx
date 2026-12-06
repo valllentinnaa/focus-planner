@@ -144,7 +144,7 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
           autoFocus={autoFocus}
           style={[{ flex: 1 }, g.done && s.done, postponed && s.postponed]}
         />
-        {postponed ? <Text style={s.nextTag}>Next 12W</Text> : null}
+
         {g.is_project && g.steps.length ? (
           <GhostButton accessibilityLabel={pinned ? "Hide actions" : "Keep actions open"} onPress={() => send("toggle")}>
             <View style={s.toggle}>
@@ -179,12 +179,12 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
             }
             onPress={() => goalOps.update(g.id, { carry_next: !g.carry_next })}
           >
-            <ArrowRight
-              size={14}
-              strokeWidth={g.carry_next ? 2.25 : 1.75}
-              color={g.carry_next ? colors.gold : colors.mutedForeground}
-              style={{ opacity: g.carry_next ? 1 : 0.5 }}
-            />
+            {/* Off: a faint →. On: says what it does, so a click visibly changes something. */}
+            {g.carry_next ? (
+              <Text style={s.nextTag}>{g.area === "habits" ? "→ Also next 12W" : "→ Next 12W"}</Text>
+            ) : (
+              <ArrowRight size={14} strokeWidth={1.75} color={colors.mutedForeground} style={{ opacity: 0.5 }} />
+            )}
           </GhostButton>
         ) : null}
         <RemoveButton accessibilityLabel="Remove" onPress={() => goalOps.remove(g.id)} />
