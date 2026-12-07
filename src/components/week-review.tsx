@@ -13,8 +13,9 @@ const web = Platform.OS === "web";
 const MOMENT_MS = 6000;
 // The scene keeps its own warm colours in light and dark mode.
 const INK = "#2f2622";
-const SOFT = "#8a7068";
 const BURGUNDY = "#7d2a3a";
+/** A classic bookish serif with a real bold, for the big number and lines. */
+const EDITORIAL = web ? 'Georgia, "Times New Roman", serif' : "Georgia";
 
 function useAppear(delay: number, ms = 700) {
   const [v] = useState(() => new Animated.Value(0));
@@ -75,7 +76,7 @@ export function WeekReview({
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(setReduce).catch(() => undefined);
   }, []);
-  const flower = Math.min(width * 0.7, height * 0.62, 540);
+  const flower = Math.min(width * 0.8, height * 0.6, 560);
   const count = useCountUp(summary.done, reduce ? 0 : 900);
   const line = useAppear(0, reduce ? 1 : MOMENT_MS);
   const next = nextWeekEmpty ? onPlanNext : onClose;
@@ -137,11 +138,12 @@ const s = StyleSheet.create({
   eyebrow: { position: "absolute", top: "14%", zIndex: 2, fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 3.2, textTransform: "uppercase", color: INK },
   bottom: { width: "100%", maxWidth: 1100, alignSelf: "center" },
   countRow: { flexDirection: "row", alignItems: "flex-end", gap: 10 },
-  count: { fontFamily: fonts.display, fontSize: 64, lineHeight: 62, color: INK, fontVariant: ["tabular-nums"] },
-  countLabel: { fontFamily: fonts.displayItalic, fontSize: 22, lineHeight: 24, color: INK, marginBottom: 4 },
+  // Big, heavy editorial serif for the number.
+  count: { fontFamily: EDITORIAL, fontWeight: "700", fontSize: 104, lineHeight: 100, letterSpacing: -4, color: INK, fontVariant: ["tabular-nums"] },
+  countLabel: { fontFamily: EDITORIAL, fontStyle: "italic", fontSize: 30, lineHeight: 32, color: INK, marginBottom: 12 },
   rule: { height: 1, backgroundColor: "rgba(47,38,34,0.18)", marginVertical: space.md },
   footer: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md },
-  line: { flex: 1, fontFamily: fonts.displayItalic, fontSize: 22, lineHeight: 28, color: SOFT },
+  line: { flex: 1, fontFamily: EDITORIAL, fontStyle: "italic", fontSize: 28, lineHeight: 34, color: INK },
   arrow: {
     width: 46,
     height: 46,

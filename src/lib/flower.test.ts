@@ -1,21 +1,20 @@
-import { flowerTriangles, PETALS } from "./flower";
+import { flowerPetals } from "./flower";
 
-describe("flowerTriangles", () => {
-  it("builds every petal, sorted far to near", () => {
-    const tris = flowerTriangles(1, 0);
-    expect(tris.length).toBe(PETALS * 10 * 5 * 2);
-    const depth = (t: (typeof tris)[number]) => (t.a[2] + t.b[2] + t.c[2]) / 3;
-    for (let i = 1; i < tris.length; i++) expect(depth(tris[i]!)).toBeGreaterThanOrEqual(depth(tris[i - 1]!));
+describe("flowerPetals", () => {
+  const petals = flowerPetals();
+  it("layers inside out: outer petals are longer, lean further and open first", () => {
+    const inner = petals.filter((p) => p.layer === 0);
+    const outer = petals.filter((p) => p.layer === 1);
+    expect(inner.length).toBeLessThan(outer.length);
+    expect(outer[0]!.len).toBeGreaterThan(inner[0]!.len);
+    expect(outer[0]!.tilt).toBeGreaterThan(inner[0]!.tilt);
+    expect(outer[0]!.delay).toBeLessThan(inner[0]!.delay);
   });
-  it("grows as it blooms", () => {
-    const span = (p: number) => Math.max(...flowerTriangles(p, 0).flatMap((t) => [t.a, t.b, t.c].map((v) => Math.hypot(v[0], v[1]))));
-    expect(span(1)).toBeGreaterThan(span(0.1));
-  });
-  it("uses no orange", () => {
-    for (const t of flowerTriangles(1, 0)) {
-      const [r, g, b] = t.color;
-      // orange = lots of red, mid green, little blue
-      expect(r > 200 && g > 90 && g < 170 && b < 80).toBe(false);
-    }
+  it("uses no orange or coral", () => {
+    for (const p of petals)
+      for (const [r, g, b] of [p.base, p.tip]) {
+        // orange/coral: strong red, green well above blue, little blue
+        expect(r > 0.85 && g > 0.35 && g - b > 0.25).toBe(false);
+      }
   });
 });
