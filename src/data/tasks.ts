@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef, useState } from "react";
 import * as Crypto from "expo-crypto";
 import { rawDb } from "@/lib/supabase";
-import type { TaskRow } from "@/lib/database.types";
+import type { TaskArea, TaskRow } from "@/lib/database.types";
 import { addDays } from "date-fns";
 import { fromISO, mondayOf, toISO } from "@/lib/dates";
 import { placementColumns, postponeColumns, unscheduleColumns, type Placement } from "@/lib/tasks";
@@ -250,9 +250,10 @@ export function useTaskOps() {
        * the habit (ticking it counts for the habit — see the habit_tasks migration).
        */
       /** Put a habit on a day (done = already did it that day). */
-      planHabit(habit: { id: string; text: string }, date: string, done = false) {
+      planHabit(habit: { id: string; text: string; habit_area?: TaskArea | null }, date: string, done = false) {
         const id = Crypto.randomUUID();
-        const cols = placementColumns({ kind: "day", date }, date, { area: "development", task_date: null });
+        // Lands in the habit's life area (Personal development unless it has its own).
+        const cols = placementColumns({ kind: "day", date }, date, { area: habit.habit_area ?? "development", task_date: null });
         add.mutate({ id, text: habit.text.trim(), done, position: 0, habit_id: habit.id, ...cols });
         return id;
       },

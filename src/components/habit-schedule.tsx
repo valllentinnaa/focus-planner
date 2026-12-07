@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { bit, PERIOD_LABEL, periodOf, scheduleKind, toggleDay, WEEKDAY_LETTER, WEEKDAY_SHORT, type HabitPeriod, type HabitSchedule, type ScheduleKind } from "@/lib/habits";
+import type { TaskArea } from "@/lib/database.types";
+import { AREAS, AREA_LABELS } from "@/lib/tasks";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { Display, GhostButton } from "./ui";
 
@@ -28,8 +30,14 @@ export function HabitScheduleSheet({
   onStop?: () => void;
   stopLabel?: string;
   name: string;
-  value: HabitSchedule;
-  onSave: (next: { habit_days: number | null; habit_per_week: number | null; habit_period: HabitPeriod | null; habit_quiet?: boolean }) => void;
+  value: HabitSchedule & { habit_area?: TaskArea | null };
+  onSave: (next: {
+    habit_days: number | null;
+    habit_per_week: number | null;
+    habit_period: HabitPeriod | null;
+    habit_quiet?: boolean;
+    habit_area?: TaskArea | null;
+  }) => void;
   onClose: () => void;
 }) {
   const [kind, setKind] = useState<ScheduleKind>(scheduleKind(value));
@@ -37,6 +45,7 @@ export function HabitScheduleSheet({
   const [perWeek, setPerWeek] = useState<number>(value.habit_per_week ?? 3);
   const [period, setPeriod] = useState<HabitPeriod>(periodOf(value));
   const [openList, setOpenList] = useState<"times" | "period" | null>(null);
+  const [area, setArea] = useState<TaskArea | null>(value.habit_area ?? null);
 
   const save = () => {
     const base =
@@ -46,7 +55,8 @@ export function HabitScheduleSheet({
           ? { habit_days: null, habit_per_week: perWeek, habit_period: period === "week" ? null : period }
           : { habit_days: null, habit_per_week: null, habit_period: null };
     // "No reminders" is 12W habits only (allowTimes); Vitamins never send habit_quiet.
-    onSave(allowTimes ? { ...base, habit_quiet: kind === "none" } : base);
+    // 12W habits also carry their life area; Vitamins have none.
+    onSave(allowTimes ? { ...base, habit_quiet: kind === "none", habit_area: area } : base);
     onClose();
   };
 
@@ -55,7 +65,7 @@ export function HabitScheduleSheet({
       <Pressable style={s.backdrop} onPress={onClose}>
         <Pressable style={s.sheet}>
           <Display italic style={{ fontSize: 26, lineHeight: 30 }}>How often?</Display>
-          <Text style={s.hint} numberOfLines={2}>
+          <Text style={s.hint} numberOfLines={3}>
             {name.trim() || "This habit"} — every day or certain days show in Today; a number of times shows on your Week to place{allowTimes ? "; no reminders: you pick it in your weekly 12W" : ""}.
           </Text>
 
@@ -73,6 +83,19 @@ export function HabitScheduleSheet({
             ))}
           </View>
 
+          {kind === "days" ? (
+            <View style={s.row}>
+              {/* Quick picks. */}
+              {[
+                ["Weekdays", 31],
+                ["Weekends", 96],
+              ].map(([label, mask]) => (
+                <Pressable key={label} onPress={() => setDays(mask as number)} style={[s.preset, days === mask && s.presetOn]} accessibilityRole="button">
+                  <Text style={[s.presetText, days === mask && s.dayTextOn]}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           {kind === "days" ? (
             <View style={s.row}>
               {WEEKDAY_LETTER.map((l, i) => {
@@ -102,7 +125,7 @@ export function HabitScheduleSheet({
               </View>
               {openList === "times" ? (
                 <Options
-                  options={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ key: String(n), label: String(n) }))}
+                  options={[1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20].map((n) => ({ key: String(n), label: String(n) }))}
                   selected={String(perWeek)}
                   onPick={(k) => {
                     setPerWeek(Number(k));
@@ -121,6 +144,25 @@ export function HabitScheduleSheet({
                 />
               ) : null}
               <Text style={s.small}>Any days. It shows on your Week as a reminder — drag it onto the days you do it.</Text>
+            </View>
+          ) : null}
+
+          {allowTimes ? (
+            <View style={{ gap: 6 }}>
+              <Text style={s.label}>File under</Text>
+              <View style={s.row}>
+                {AREAS.map((a) => (
+                  <Pressable
+                    key={a}
+                    onPress={() => setArea(area === a ? null : a)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: area === a }}
+                    style={[s.preset, area === a && s.presetOn]}
+                  >
+                    <Text style={[s.presetText, area === a && s.dayTextOn]}>{AREA_LABELS[a]}</Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
           ) : null}
 
@@ -191,6 +233,10 @@ const s = StyleSheet.create({
   dayOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   dayText: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.ink },
   dayTextOn: { color: colors.paper },
+  preset: { borderWidth: 1, borderColor: colors.rule, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
+  presetOn: { backgroundColor: colors.gold, borderColor: colors.gold },
+  presetText: { fontFamily: fonts.sansMedium, fontSize: 12, color: colors.ink },
+  label: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },
   small: { fontFamily: fonts.sans, fontSize: 12, color: colors.mutedForeground },
   actions: { flexDirection: "row", justifyContent: "flex-end", gap: space.md, marginTop: space.sm },
 });

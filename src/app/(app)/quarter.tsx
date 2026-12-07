@@ -1,5 +1,5 @@
 import { addDays, format } from "date-fns";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useCurrentQuarter, useGoals, useOpenGoals } from "@/data/quarter";
 import { fromISO, mondayOf, toISO } from "@/lib/dates";
@@ -183,11 +183,29 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
   const done = written.filter((st) => st.done).length;
   const showSteps = g.is_project && (open || g.steps.length === 0);
   const postponed = isPostponed(g);
-  const hover = g.is_project
-    ? { onHoverIn: () => send("enter"), onHoverOut: () => send("leave") }
-    : {};
+  // ▣ → ✕ and "how often" show only while you're on the goal (hover, or typing in it), so long
+  // goals get the full width. Hiding waits a moment so a click on a button still lands.
+  const [hovered, setHovered] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+  }, []);
+  const active = hovered || editing || scheduling || !g.text.trim();
   return (
-    <Pressable accessible={false} focusable={false} style={{ gap: space.sm }} {...hover}>
+    <Pressable
+      accessible={false}
+      focusable={false}
+      style={{ gap: space.sm }}
+      onHoverIn={() => {
+        setHovered(true);
+        if (g.is_project) send("enter");
+      }}
+      onHoverOut={() => {
+        setHovered(false);
+        if (g.is_project) send("leave");
+      }}
+    >
       <View style={s.goalRow}>
         <CheckBox size={18} checked={g.done} onChange={(v) => goalOps.update(g.id, { done: v })} />
         <RuleInput
@@ -195,6 +213,17 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
           onChangeText={(text) => goalOps.update(g.id, { text })}
           placeholder="Write a goal…"
           autoFocus={autoFocus}
+          // Long goals wrap onto more lines; Enter finishes instead of adding a line break.
+          autoGrow
+          blurOnSubmit
+          onSubmitEditing={() => undefined}
+          onFocus={() => {
+            if (hideTimer.current) clearTimeout(hideTimer.current);
+            setEditing(true);
+          }}
+          onBlur={() => {
+            hideTimer.current = setTimeout(() => setEditing(false), 250);
+          }}
           style={[{ flex: 1 }, g.done && s.done, postponed && s.postponed]}
         />
 
@@ -211,36 +240,42 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
             </View>
           </GhostButton>
         ) : null}
+        {active ? (
+          <>
         <GhostButton
-          accessibilityLabel={g.is_project ? "Make simple goal" : "Make it a project"}
-          onPress={() => goalOps.update(g.id, { is_project: !g.is_project })}
-        >
-          <Text style={[s.icon, g.is_project && { color: colors.gold, opacity: 1 }]}>▣</Text>
-        </GhostButton>
-        {g.area === "habits" ? (
-          <GhostButton accessibilityLabel={`How often: ${scheduleLabel(g)}. Change`} onPress={() => setScheduling(true)}>
-            <Text style={s.schedule}>{scheduleLabel(g)}</Text>
-          </GhostButton>
-        ) : null}
-        {/* → Habits: also take into the next 12W. Other goals: postpone to the next 12W. */}
-        {g.area === "habits" || !g.done ? (
-          <GhostButton
-            accessibilityLabel={
-              g.area === "habits"
-                ? g.carry_next ? "Don't take into the next 12W" : "Also take into the next 12W"
-                : g.carry_next ? "Keep in this 12W" : "Postpone to the next 12W"
-            }
-            onPress={() => goalOps.update(g.id, { carry_next: !g.carry_next })}
+            accessibilityLabel={g.is_project ? "Make simple goal" : "Make it a project"}
+            onPress={() => goalOps.update(g.id, { is_project: !g.is_project })}
           >
-            {/* Off: a faint →. On: says what it does, so a click visibly changes something. */}
-            {g.carry_next ? (
-              <Text style={s.nextTag}>{g.area === "habits" ? "→ Also next 12W" : "→ Next 12W"}</Text>
-            ) : (
-              <ArrowRight size={14} strokeWidth={1.75} color={colors.mutedForeground} style={{ opacity: 0.5 }} />
-            )}
+            <Text style={[s.icon, g.is_project && { color: colors.gold, opacity: 1 }]}>▣</Text>
           </GhostButton>
+          {g.area === "habits" ? (
+            <GhostButton accessibilityLabel={`How often: ${scheduleLabel(g)}. Change`} onPress={() => setScheduling(true)}>
+              <Text style={s.schedule}>{scheduleLabel(g)}</Text>
+            </GhostButton>
+          ) : null}
+          {/* → Habits: also take into the next 12W. Other goals: postpone to the next 12W. */}
+          {g.area === "habits" || !g.done ? (
+            <GhostButton
+              accessibilityLabel={
+                g.area === "habits"
+                  ? g.carry_next ? "Don't take into the next 12W" : "Also take into the next 12W"
+                  : g.carry_next ? "Keep in this 12W" : "Postpone to the next 12W"
+              }
+              onPress={() => goalOps.update(g.id, { carry_next: !g.carry_next })}
+            >
+              {/* Off: a faint →. On: says what it does, so a click visibly changes something. */}
+              {g.carry_next ? (
+                <Text style={s.nextTag}>{g.area === "habits" ? "→ Also next 12W" : "→ Next 12W"}</Text>
+              ) : (
+                <ArrowRight size={14} strokeWidth={1.75} color={colors.mutedForeground} style={{ opacity: 0.5 }} />
+              )}
+            </GhostButton>
+          ) : null}
+    <RemoveButton accessibilityLabel="Remove" onPress={() => goalOps.remove(g.id)} />
+          </>
+        ) : g.carry_next ? (
+          <Text style={s.nextTag}>{g.area === "habits" ? "→ Also next 12W" : "→ Next 12W"}</Text>
         ) : null}
-        <RemoveButton accessibilityLabel="Remove" onPress={() => goalOps.remove(g.id)} />
       </View>
       {scheduling ? (
         <HabitScheduleSheet
@@ -261,6 +296,9 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
                 onFocus={() => send("focus")}
                 onBlur={() => send("blur")}
                 placeholder="action…"
+                autoGrow
+                blurOnSubmit
+                onSubmitEditing={() => undefined}
                 style={[{ flex: 1, fontSize: 13 }, st.done && s.done]}
               />
               <RemoveButton accessibilityLabel="Remove action" onPress={() => stepOps.remove(st.id)} />
@@ -394,6 +432,8 @@ function QuarterTheme({ id }: { id: string }) {
     keyColumn: "id",
     keyValue: id,
     conflictColumns: "id",
+    // The cycle row always exists: save with UPDATE. (An upsert has no start date and is refused.)
+    updateOnly: true,
     fromRow: (r) => ({ theme: r?.theme ?? "" }),
     toRow: (t) => ({ theme: t.theme }),
   });
@@ -435,6 +475,8 @@ function QuarterNotes({ id }: { id: string }) {
     keyColumn: "id",
     keyValue: id,
     conflictColumns: "id",
+    // The cycle row always exists: save with UPDATE. (An upsert has no start date and is refused.)
+    updateOnly: true,
     fromRow: (r) => ({ notes: r?.notes ?? "" }),
     toRow: (n) => ({ notes: n.notes }),
   });

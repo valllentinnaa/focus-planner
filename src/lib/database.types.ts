@@ -248,6 +248,8 @@ export type GoalRow = {
   habit_period?: "week" | "month" | "cycle" | null;
   /** Habits: "No reminders" — not on Today or the Week; picked from the weekly 12W prompt. */
   habit_quiet?: boolean;
+  /** Habits: the life area it's filed under (null = default). */
+  habit_area?: "personal" | "work" | "development" | null;
 } & Timestamps;
 
 /** A repeating daily item that isn't a 12W goal (Vitamins). habit_days null = every day. */

@@ -37,7 +37,8 @@ export function linesFromPicks(
           out[AREA_FOR[g.area]].push(`${g.text.trim()} → ${s.text.trim()}`);
       }
     } else if (goalPicks.has(g.id)) {
-      out[AREA_FOR[g.area]].push(g.text.trim());
+      // A habit goes to its own life area when it has one.
+      out[g.area === "habits" && g.habit_area ? g.habit_area : AREA_FOR[g.area]].push(g.text.trim());
     }
   }
   return out;

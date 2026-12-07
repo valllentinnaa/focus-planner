@@ -123,7 +123,9 @@ export function TaskItem({
           // Enter: start the next item right below (same place), unless this one is still empty.
           if (task.text.trim() && !task.habit_id) ops.add(task.task_date ? { kind: "day", date: task.task_date } : task.area ? { kind: "area", area: task.area } : { kind: "loose" }, task.week_start, "", task.position + 1);
         }}
-        submitBehavior="submit"
+        // Long items wrap onto more lines; Enter still finishes (and starts the next item).
+        autoGrow
+        blurOnSubmit
         style={[{ flex: 1, fontSize: compact ? 13 : 14 }, shownDone && s.done, tint ? { color: tint } : null, tint && shownDone ? s.tintDone : null]}
       />
       {md ? <Text style={[s.count, md.done && s.done]}>×{md.done ? md.total : md.open}</Text> : null}
