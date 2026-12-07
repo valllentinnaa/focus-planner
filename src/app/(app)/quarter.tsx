@@ -33,6 +33,7 @@ export default function QuarterScreen() {
   const limit = wide ? 15 : 5;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [openError, setOpenError] = useState("");
+  const { dumpGoal } = useGoalDump();
   const [focusGoal, setFocusGoal] = useState<string | null>(null);
 
   const addGoal = (area: (typeof AREAS)[number], position: number) => {
@@ -103,6 +104,7 @@ export default function QuarterScreen() {
           goals={goals}
           onClose={() => setCompleting(false)}
           onStartNext={startNext}
+          onDump={dumpGoal}
         />
       ) : null}
 
@@ -394,12 +396,20 @@ function GoalDump({ quarterId, goals }: { quarterId: string; goals: GoalWithStep
   const d = useGoalDump();
   const [shown, setShown] = useState(false);
   const [error, setError] = useState("");
-  if (!d.dump.length) return null;
+  const [draft, setDraft] = useState("");
+  const [area, setArea] = useState<(typeof AREAS)[number]>("personal");
+  const add = () => {
+    const text = draft.trim();
+    if (!text) return;
+    d.add({ area, text, position: d.dump.length });
+    setDraft("");
+  };
   return (
     <View style={s.leftovers}>
-      <SectionLabel right={<GhostButton onPress={() => setShown(!shown)}>{shown ? "Hide" : `Show ${d.dump.length}`}</GhostButton>}>12W dump</SectionLabel>
+      <SectionLabel right={<GhostButton onPress={() => setShown(!shown)}>{shown ? "Hide" : d.dump.length ? `Show ${d.dump.length}` : "Open"}</GhostButton>}>12W dump</SectionLabel>
       {shown ? (
         <View style={{ gap: space.sm }}>
+          <Body muted>Goals for some day — not this 12W, not the next. Bring one in when it&apos;s time.</Body>
           {d.dump.map((row) => (
             <View key={row.id} style={s.leftRow}>
               <Text style={s.leftArea}>{AREA_LABELS[row.area]}</Text>
@@ -418,6 +428,15 @@ function GoalDump({ quarterId, goals }: { quarterId: string; goals: GoalWithStep
               </View>
             </View>
           ))}
+          {/* Add straight to the dump: pick the area, write, Enter. */}
+          <View style={s.dumpAdd}>
+            {AREAS.map((a) => (
+              <Pressable key={a} onPress={() => setArea(a)} accessibilityRole="radio" accessibilityState={{ selected: area === a }} style={[s.dumpChip, area === a && s.dumpChipOn]}>
+                <Text style={[s.dumpChipText, area === a && s.dumpChipTextOn]}>{AREA_LABELS[a]}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <RuleInput value={draft} onChangeText={setDraft} onSubmitEditing={add} placeholder="Add to the dump… (Enter)" accessibilityLabel="Add to the 12W dump" />
           {error ? <Text style={s.error}>{error}</Text> : null}
         </View>
       ) : null}
@@ -489,6 +508,11 @@ function QuarterNotes({ id }: { id: string }) {
 }
 
 const s = StyleSheet.create({
+  dumpAdd: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: space.sm },
+  dumpChip: { borderWidth: 1, borderColor: colors.rule, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 },
+  dumpChipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
+  dumpChipText: { fontFamily: fonts.sansMedium, fontSize: 12, color: colors.ink },
+  dumpChipTextOn: { color: colors.paper },
   planningNote: { fontFamily: fonts.sansMedium, fontSize: 12, color: colors.gold, marginBottom: space.md },
   moreBtn: { alignSelf: "flex-end", paddingVertical: 4 },
   moreText: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 0.6, color: colors.gold },

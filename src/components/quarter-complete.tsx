@@ -26,6 +26,7 @@ export function QuarterComplete({
   goals,
   onClose,
   onStartNext,
+  onDump,
 }: {
   visible: boolean;
   quarter: QuarterRow;
@@ -33,10 +34,30 @@ export function QuarterComplete({
   onClose: () => void;
   /** Start the next cycle; `carry` = ids of this cycle's unfinished goals to take along. */
   onStartNext: (startISO: string, carry: string[]) => Promise<unknown>;
+  /** Park an unfinished goal in the 12W dump instead. */
+  onDump?: (goalId: string) => Promise<unknown>;
 }) {
   const st = cycleStats(goals);
   const carried = habitsForNext(goals).length;
-  const offer = unfinishedToOffer(goals);
+  const [dumped, setDumped] = useState<ReadonlySet<string>>(() => new Set());
+  const offer = unfinishedToOffer(goals).filter((g) => !dumped.has(g.id));
+  const dump = (id: string) => {
+    if (!onDump) return;
+    setDumped((d) => new Set(d).add(id));
+    setPicked((p) => {
+      const n = new Set(p);
+      n.delete(id);
+      return n;
+    });
+    onDump(id).catch(() => {
+      setDumped((d) => {
+        const n = new Set(d);
+        n.delete(id);
+        return n;
+      });
+      setError("Couldn't move that to the dump. Try again.");
+    });
+  };
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const flip = (id: string) => {
     const n = new Set(picked);
@@ -124,7 +145,7 @@ export function QuarterComplete({
 
             {offer.length ? (
               <View style={s.next}>
-                <Eyebrow>Not finished · take into the next 12 weeks?</Eyebrow>
+                <Eyebrow>Not finished · take into the next 12 weeks, or put in the dump?</Eyebrow>
                 <View style={{ gap: 6 }}>
                   {offer.map((g) => {
                     const actions = g.is_project ? g.steps.filter((x) => x.text.trim() && !x.done).length : 0;
@@ -136,6 +157,11 @@ export function QuarterComplete({
                           {g.text.trim()}
                           {actions ? <Text style={s.pickMeta}>  · {actions} open action{actions === 1 ? "" : "s"}</Text> : null}
                         </Text>
+                        {onDump ? (
+                          <GhostButton accessibilityLabel={`Put “${g.text.trim()}” in the 12W dump`} onPress={() => dump(g.id)}>
+                            To dump
+                          </GhostButton>
+                        ) : null}
                       </Pressable>
                     );
                   })}
