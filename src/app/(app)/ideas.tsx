@@ -19,7 +19,7 @@ export default function IdeasScreen() {
   return (
     <Screen>
       <PageTitle eyebrow="Bucket" title="Ideas" />
-      <Hint>Park ideas by life area. Add one to this week when it&apos;s time, or move it to your 12W dump.</Hint>
+      <Hint>Park ideas by life area. → moves one into this or next week, or your 12W dump.</Hint>
       {notice ? <Text style={s.notice}>{notice}</Text> : null}
       <View style={[s.cols, !wide && { flexDirection: "column" }]}>
         {AREAS.map((area) => (
@@ -31,8 +31,14 @@ export default function IdeasScreen() {
               onAdd={(text) => ideas.add({ area, text, position: ideas.nextPos(area) })}
               onEdit={(id, text) => ideas.update(id, { text })}
               onRemove={(id) => ideas.remove(id)}
-              onToWeek={(idea) => run(ideas.toWeek(idea), "Added to this week.")}
-              onToDump={(idea) => run(ideas.toDump(idea), "Moved to your 12W dump.")}
+              onError={setNotice}
+              moveTo={(idea) => [
+                { title: "Your week", options: [
+                  { label: "This week", go: () => run(ideas.toWeek(idea, 0), "Added to this week.") },
+                  { label: "Next week", go: () => run(ideas.toWeek(idea, 1), "Added to next week.") },
+                ] },
+                { title: "12 weeks", options: [{ label: "12W dump", go: () => run(ideas.toDump(idea), "Moved to your 12W dump.") }] },
+              ]}
             />
           </View>
         ))}

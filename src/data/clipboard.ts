@@ -4,7 +4,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { sharedLine, taskFromClipboard } from "@/lib/clipboard";
-import type { ClipboardAttachmentRow, ClipboardItemRow, IdeaArea, TaskArea } from "@/lib/database.types";
+import type { ClipboardAttachmentRow, ClipboardItemRow, GoalDumpRow, IdeaArea, TaskArea } from "@/lib/database.types";
 import { env } from "@/lib/env";
 import { rawDb, supabase } from "@/lib/supabase";
 import { shrinkImage } from "@/lib/resize-image";
@@ -85,6 +85,15 @@ export function useClipboard() {
     if (error) throw error;
     if (!hasMedia(item)) list.remove(item.id);
     await qc.invalidateQueries({ queryKey: ["ideas"] });
+  };
+
+  /** Park the line in the 12W dump (an area, or habits). Media lines stay here too. */
+  const moveToDump = async (item: ClipboardItemRow, area: GoalDumpRow["area"]) => {
+    const text = item.text.trim() || (item.audio_path ? "Voice note" : item.image_path ? "Image" : "");
+    const { error } = await rawDb.from("goal_dump").insert({ id: newId(), area, text: text.slice(0, 500), position: 999 });
+    if (error) throw error;
+    if (!hasMedia(item)) list.remove(item.id);
+    await qc.invalidateQueries({ queryKey: ["goal_dump"] });
   };
 
   /** Upload first, then save the line; if saving fails, the upload is removed (no orphans). */
@@ -229,7 +238,7 @@ export function useClipboard() {
     return rows.length;
   };
 
-  return { ...list, attachments: atts.items, attachmentsOf, moveToDay, moveToIdeas, addVoice, addShared, attachVoice, attachImages, removeAttachment, removeItem, savingVoice: saving > 0 };
+  return { ...list, attachments: atts.items, attachmentsOf, moveToDay, moveToIdeas, moveToDump, addVoice, addShared, attachVoice, attachImages, removeAttachment, removeItem, savingVoice: saving > 0 };
 }
 
 let importing: Promise<number> | null = null;

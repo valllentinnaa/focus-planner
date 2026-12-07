@@ -1,7 +1,7 @@
 import { addDays, addWeeks, format } from "date-fns";
 import { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import { CalendarDays, Share2, X } from "lucide-react-native";
+import { Archive, CalendarDays, Share2, X } from "lucide-react-native";
 import { MealRow } from "@/components/meal-row";
 import { useFoodItems, useFoodWeek } from "@/data/food";
 import { shoppingSharingAvailable, useFriendShopping, useShoppingShares } from "@/data/shopping-share";
@@ -12,7 +12,7 @@ import { Columns, Column, PageTitle, Screen } from "@/components/screen";
 import { IdeaList } from "@/components/idea-list";
 import { useIdeas } from "@/data/ideas";
 import { DateNav } from "@/components/date-nav";
-import { Body, CheckBox, OutlineButton, RemoveButton, RuleInput, SectionLabel } from "@/components/ui";
+import { Body, CheckBox, GhostButton, OutlineButton, RemoveButton, RuleInput, SectionLabel } from "@/components/ui";
 
 const LISTS = [
   { key: "shopping", label: "Shopping list" },
@@ -21,24 +21,37 @@ const LISTS = [
 const DAYS = ["M", "T", "W", "TH", "F", "SA", "SU"];
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-/** Food ideas: folded behind a button; opens to the list (first few, then "+N more"). */
-function FoodIdeas() {
+/**
+ * Food dump (bottom of the Food page): food ideas and things not bought/cooked this week, parked
+ * instead of being moved on. Folded; opens to the list (first few, then "+N more"). → sends a line
+ * to this or next week's Shopping or Cooking list.
+ */
+function FoodDump() {
   const ideas = useIdeas();
   const [open, setOpen] = useState(false);
   const n = ideas.ideas.filter((i) => i.area === "food").length;
   return (
-    <View style={{ marginBottom: space.lg, maxWidth: 640 }}>
-      <OutlineButton style={{ alignSelf: "flex-start" }} onPress={() => setOpen(!open)}>
-        {open ? "Food ideas ▴" : `Food ideas${n ? ` (${n})` : ""} ▾`}
-      </OutlineButton>
+    <View style={{ marginTop: space.xl, maxWidth: 760 }}>
+      <SectionLabel right={<GhostButton onPress={() => setOpen(!open)}>{open ? "Hide" : n ? `Show ${n}` : "Open"}</GhostButton>}>Food dump</SectionLabel>
       {open ? (
         <View style={{ marginTop: space.sm }}>
           <IdeaList
             area="food"
             ideas={ideas.ideas}
+            placeholder="add to the food dump…"
             onAdd={(text) => ideas.add({ area: "food", text, position: n })}
             onEdit={(id, text) => ideas.update(id, { text })}
             onRemove={(id) => ideas.remove(id)}
+            moveTo={(idea) => [
+              { title: "This week", options: [
+                { label: "Shopping", go: () => ideas.toFood(idea, "shopping", 0) },
+                { label: "Cooking", go: () => ideas.toFood(idea, "cooking", 0) },
+              ] },
+              { title: "Next week", options: [
+                { label: "Shopping", go: () => ideas.toFood(idea, "shopping", 1) },
+                { label: "Cooking", go: () => ideas.toFood(idea, "cooking", 1) },
+              ] },
+            ]}
           />
         </View>
       ) : null}
@@ -54,6 +67,7 @@ export default function FoodScreen() {
   const [sharing, setSharing] = useState(false);
   const { items, add, update, remove } = useFoodItems(key, shares.sharingWith.size > 0);
   const [drafts, setDrafts] = useState<Record<string, string>>({ shopping: "", cooking: "" });
+  const ideas = useIdeas();
 
   const addText = (list: "shopping" | "cooking", raw: string) => {
     const text = raw.trim().slice(0, 300);
@@ -84,8 +98,6 @@ export default function FoodScreen() {
           />
         }
       />
-
-      <FoodIdeas />
 
       <Columns>
         {LISTS.map((list) => {
@@ -143,6 +155,23 @@ export default function FoodScreen() {
                       )}
                     </Pressable>
                   ) : null}
+                  {!it.done ? (
+                    <>
+                      {/* Not this week: to next week's list, or into the Food dump. */}
+                      <GhostButton accessibilityLabel="Move to next week" onPress={() => update(it.id, { week_start: toISO(addWeeks(weekStart, 1)), cook_date: null })}>
+                        <Text style={s.moveIcon}>↪</Text>
+                      </GhostButton>
+                      <GhostButton
+                        accessibilityLabel="Put in the Food dump"
+                        onPress={() => {
+                          ideas.add({ area: "food", text: it.text, position: 999 });
+                          remove(it.id);
+                        }}
+                      >
+                        <Archive size={14} color={colors.mutedForeground} strokeWidth={1.7} />
+                      </GhostButton>
+                    </>
+                  ) : null}
                   <RemoveButton accessibilityLabel="Remove" onPress={() => remove(it.id)} />
                 </View>
               ))}
@@ -160,6 +189,7 @@ export default function FoodScreen() {
           );
         })}
       </Columns>
+
 
       <View>
         <SectionLabel>Cooking schedule</SectionLabel>
@@ -229,6 +259,9 @@ export default function FoodScreen() {
       </View>
 
       {sharing ? <ShoppingShareSheet onClose={() => setSharing(false)} /> : null}
+
+      {/* At the very bottom: the Food dump. */}
+      <FoodDump />
     </Screen>
   );
 }
@@ -278,6 +311,7 @@ function BlankItem({ onAdd }: { onAdd: (text: string) => void }) {
 }
 
 const s = StyleSheet.create({
+  moveIcon: { fontSize: 15, color: colors.mutedForeground },
   blankInput: { borderBottomWidth: 0 },
   dayBtn: { width: 28, height: 28, borderRadius: 6, alignItems: "center", justifyContent: "center" },
   dayTag: { borderWidth: 1, borderColor: colors.gold, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },

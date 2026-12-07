@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { Image, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { importSharedInbox, isVoiceLimitError, useClipboard, useClipboardImageUrls, useClipboardVoiceUrls, usePlan, VOICE_LIMIT } from "@/data/clipboard";
 import { VoicePlayer, VoiceRecorder } from "@/components/checkin/voice-note";
-import type { ClipboardItemRow, IdeaArea, TaskArea } from "@/lib/database.types";
+import type { ClipboardItemRow, GoalDumpRow, IdeaArea, TaskArea } from "@/lib/database.types";
 import { AREAS, AREA_LABELS } from "@/lib/tasks";
 import { formatSeconds, type Recording } from "@/lib/voice";
 import { dateChoices } from "@/lib/clipboard";
@@ -17,6 +17,13 @@ import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { Hint, PageTitle, Screen } from "@/components/screen";
 import { CheckBox, Display, GhostButton, RemoveButton, RuleInput } from "@/components/ui";
 
+const DUMP_AREAS: [GoalDumpRow["area"], string][] = [
+  ["personal", "Personal life"],
+  ["work", "Work life"],
+  ["development", "Personal development"],
+  ["habits", "Habits"],
+];
+
 const IDEA_BUCKETS: [IdeaArea, string][] = [
   ["personal", "Personal life"],
   ["work", "Work life"],
@@ -25,7 +32,7 @@ const IDEA_BUCKETS: [IdeaArea, string][] = [
 ];
 
 export default function ClipboardScreen() {
-  const { items, attachments, attachmentsOf, attachVoice, attachImages, removeAttachment, add, update, removeItem, moveToDay, moveToIdeas, addVoice, addShared, savingVoice, saveError } = useClipboard();
+  const { items, attachments, attachmentsOf, attachVoice, attachImages, removeAttachment, add, update, removeItem, moveToDay, moveToIdeas, moveToDump, addVoice, addShared, savingVoice, saveError } = useClipboard();
   const voiceUrls = useClipboardVoiceUrls([...items.map((i) => i.audio_path), ...attachments.filter((a) => a.kind === "voice").map((a) => a.path)]);
   const imageUrls = useClipboardImageUrls([...items.map((i) => i.image_path), ...attachments.filter((a) => a.kind === "image").map((a) => a.path)]);
   // Lines opened to show their full text, voice notes and images.
@@ -211,7 +218,7 @@ export default function ClipboardScreen() {
                 <GhostButton accessibilityLabel="Give it a date" onPress={() => setDating(it)}>
                   <CalendarPlus size={15} color={colors.gold} strokeWidth={1.7} />
                 </GhostButton>
-                <GhostButton accessibilityLabel="Move to Ideas" onPress={() => setFiling(it)}>
+                <GhostButton accessibilityLabel="Move to Ideas, the Food dump or the 12W dump" onPress={() => setFiling(it)}>
                   <Lightbulb size={15} color={colors.gold} strokeWidth={1.7} />
                 </GhostButton>
                 </>}
@@ -298,25 +305,35 @@ export default function ClipboardScreen() {
         <Modal visible transparent animationType="fade" onRequestClose={() => setFiling(null)}>
           <Pressable style={s.backdrop} onPress={() => setFiling(null)}>
             <Pressable style={s.sheet}>
-              <Display italic style={{ fontSize: 28, lineHeight: 32 }}>Into Ideas</Display>
-              <Text style={s.sheetHint}>Which bucket?</Text>
-              <View style={s.chips}>
-                {IDEA_BUCKETS.map(([area, label]) => (
-                  <Pressable
-                    key={area}
-                    style={s.chip}
-                    onPress={() => {
-                      const item = filing;
-                      setFiling(null);
-                      moveToIdeas(item, area)
-                        .then(() => setNotice(item.audio_path || item.image_path ? `Added to ${label} ideas. The original stays here on your Clipboard.` : `Moved to ${label} ideas.`))
-                        .catch(() => setNotice("Couldn't move it — please try again."));
-                    }}
-                  >
-                    <Text style={s.chipText}>{label}</Text>
-                  </Pressable>
-                ))}
-              </View>
+              <Display italic style={{ fontSize: 28, lineHeight: 32 }}>Move to…</Display>
+              {(
+                [
+                  ["Ideas", IDEA_BUCKETS.filter(([a]) => a !== "food").map(([a, label]) => ({ key: `idea-${a}`, label, go: () => moveToIdeas(filing, a), done: `${label} ideas` }))],
+                  ["Food dump", [{ key: "food", label: "Food dump", go: () => moveToIdeas(filing, "food"), done: "the Food dump" }]],
+                  ["12W dump", DUMP_AREAS.map(([a, label]) => ({ key: `dump-${a}`, label, go: () => moveToDump(filing, a), done: `the 12W dump (${label})` }))],
+                ] as const
+              ).map(([title, options]) => (
+                <View key={title} style={{ gap: 6 }}>
+                  <Text style={s.sheetHint}>{title}</Text>
+                  <View style={s.chips}>
+                    {options.map((o) => (
+                      <Pressable
+                        key={o.key}
+                        style={s.chip}
+                        onPress={() => {
+                          const item = filing;
+                          setFiling(null);
+                          o.go()
+                            .then(() => setNotice(item.audio_path || item.image_path || attachmentsOf(item.id).length ? `Added to ${o.done}. The original stays here on your Clipboard.` : `Moved to ${o.done}.`))
+                            .catch(() => setNotice("Couldn't move it — please try again."));
+                        }}
+                      >
+                        <Text style={s.chipText}>{o.label}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+              ))}
               <View style={s.actions}>
                 <GhostButton onPress={() => setFiling(null)}>Cancel</GhostButton>
               </View>

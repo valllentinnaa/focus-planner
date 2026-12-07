@@ -1,35 +1,47 @@
-// Ideas (a bucket per life area) and the 12W dump (goals parked without a cycle).
-// Lines move between them and into the planner; each move saves the new row first and only then
-// removes the old one, so a failed save never loses a line.
+// Ideas (a bucket per life area, plus "food" = the Food dump) and the 12W dump (goals parked
+// without a cycle). Lines move between them and into the planner; each move saves the new row
+// first and only then removes the old one, so a failed save never loses a line.
 import { useQueryClient } from "@tanstack/react-query";
-import type { GoalDumpRow, IdeaArea, IdeaRow } from "@/lib/database.types";
+import { addWeeks } from "date-fns";
+import type { GoalDumpRow, IdeaArea, IdeaRow, TaskArea } from "@/lib/database.types";
 import { mondayOf, toISO } from "@/lib/dates";
 import { rawDb } from "@/lib/supabase";
 import { newId, useItems } from "./items";
+
+/** Monday of this week (0) or next week (1). */
+export const weekStartIn = (weeks: 0 | 1) => toISO(addWeeks(mondayOf(new Date()), weeks));
+
+/** A task in a week's life-area list. */
+async function addTask(text: string, area: TaskArea, weekStart: string) {
+  const { error } = await rawDb.from("tasks").insert({ id: newId(), text: text.trim(), done: false, position: 999, area, task_date: null, week_start: weekStart });
+  if (error) throw error;
+}
+
+/** A line on a week's Shopping or Cooking list. */
+async function addFood(text: string, list: "shopping" | "cooking", weekStart: string) {
+  const { error } = await rawDb.from("food_items").insert({ id: newId(), text: text.trim().slice(0, 300), list, week_start: weekStart, done: false, position: 999 });
+  if (error) throw error;
+}
 
 export function useIdeas() {
   const list = useItems({ table: "ideas", filters: {}, orderBy: ["position", "created_at"] });
   const qc = useQueryClient();
   const refresh = async () => {
-    await qc.invalidateQueries({ queryKey: ["ideas"] });
-    await qc.invalidateQueries({ queryKey: ["goal_dump"] });
-    await qc.invalidateQueries({ queryKey: ["tasks"] });
+    for (const k of ["ideas", "goal_dump", "tasks", "food_items"]) await qc.invalidateQueries({ queryKey: [k] });
   };
   const nextPos = (rows: { area: string }[], area: string) => rows.filter((r) => r.area === area).length;
 
-  /** Into this week's life-area list, as a task. */
-  const toWeek = async (idea: IdeaRow) => {
+  /** Into this or next week's life-area list, as a task. */
+  const toWeek = async (idea: IdeaRow, weeks: 0 | 1 = 0) => {
     if (idea.area === "food") return;
-    const { error } = await rawDb.from("tasks").insert({
-      id: newId(),
-      text: idea.text.trim(),
-      done: false,
-      position: 999,
-      area: idea.area,
-      task_date: null,
-      week_start: toISO(mondayOf(new Date())),
-    });
-    if (error) throw error;
+    await addTask(idea.text, idea.area, weekStartIn(weeks));
+    list.remove(idea.id);
+    await refresh();
+  };
+
+  /** Food dump → this or next week's Shopping / Cooking list. */
+  const toFood = async (idea: IdeaRow, listName: "shopping" | "cooking", weeks: 0 | 1 = 0) => {
+    await addFood(idea.text, listName, weekStartIn(weeks));
     list.remove(idea.id);
     await refresh();
   };
@@ -43,19 +55,26 @@ export function useIdeas() {
     await refresh();
   };
 
-  return { ...list, ideas: list.items, nextPos: (area: IdeaArea) => nextPos(list.items, area), toWeek, toDump };
+  return { ...list, ideas: list.items, nextPos: (area: IdeaArea) => nextPos(list.items, area), toWeek, toFood, toDump };
 }
 
 export function useGoalDump() {
   const list = useItems({ table: "goal_dump", filters: {}, orderBy: ["position", "created_at"] });
   const qc = useQueryClient();
 
-  /** Back into the current 12W as a goal. */
+  /** Into a 12W cycle (this one, or the planned next one) as a goal. */
   const bringIn = async (row: GoalDumpRow, quarterId: string, position: number) => {
     const { error } = await rawDb.from("goals").insert({ id: newId(), quarter_id: quarterId, area: row.area, text: row.text.trim(), position });
     if (error) throw error;
     list.remove(row.id);
     await qc.invalidateQueries({ queryKey: ["goals"] });
+  };
+
+  /** Into this or next week's list, as a task (habits go to Personal development). */
+  const toWeek = async (row: GoalDumpRow, weeks: 0 | 1 = 0) => {
+    await addTask(row.text, row.area === "habits" ? "development" : row.area, weekStartIn(weeks));
+    list.remove(row.id);
+    await qc.invalidateQueries({ queryKey: ["tasks"] });
   };
 
   /** An unfinished goal from an earlier 12W goes to the dump (server: one transaction). */
@@ -66,5 +85,5 @@ export function useGoalDump() {
     if (error) throw error;
   };
 
-  return { ...list, dump: list.items, bringIn, dumpGoal };
+  return { ...list, dump: list.items, bringIn, toWeek, dumpGoal };
 }

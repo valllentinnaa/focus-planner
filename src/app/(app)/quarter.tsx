@@ -5,6 +5,8 @@ import { useCurrentQuarter, useGoals, useOpenGoals } from "@/data/quarter";
 import { fromISO, mondayOf, toISO } from "@/lib/dates";
 import { AREAS, AREA_LABELS, isPostponed, type GoalWithSteps } from "@/lib/quarter-goals";
 import { useGoalDump } from "@/data/ideas";
+import { MoveSheet } from "@/components/move-sheet";
+import type { GoalDumpRow } from "@/lib/database.types";
 import { canCompleteCycle, leftoverGoals, openSteps } from "@/lib/quarter-cycle";
 import { scheduleLabel } from "@/lib/habits";
 import { HabitScheduleSheet } from "@/components/habit-schedule";
@@ -112,7 +114,7 @@ export default function QuarterScreen() {
 
       {quarter && !planning ? <Leftovers quarterId={quarter.id} plannedId={next?.id ?? null} /> : null}
 
-      {quarter ? <GoalDump quarterId={quarter.id} goals={goals} /> : null}
+      {current ? <GoalDump currentId={current.id} nextId={next?.id ?? null} openNext={openNext} /> : null}
 
       <View style={[s.cols, !wide && { flexDirection: "column" }]}>
         {AREAS.map((area) => {
@@ -392,38 +394,35 @@ function Leftovers({ quarterId, plannedId }: { quarterId: string; plannedId: str
  * The 12W dump: goals parked without a cycle (leftovers you don't want in the next 12W, ideas
  * moved here). Folded by default; any line can come into these 12 weeks.
  */
-function GoalDump({ quarterId, goals }: { quarterId: string; goals: GoalWithSteps[] }) {
+function GoalDump({ currentId, nextId, openNext }: { currentId: string; nextId: string | null; openNext: () => Promise<{ id: string }> }) {
   const d = useGoalDump();
   const [shown, setShown] = useState(false);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState("");
   const [area, setArea] = useState<(typeof AREAS)[number]>("personal");
+  const [moving, setMoving] = useState<GoalDumpRow | null>(null);
   const add = () => {
     const text = draft.trim();
     if (!text) return;
     d.add({ area, text, position: d.dump.length });
     setDraft("");
   };
+  // Position at the end of the area's list in that cycle (the goals refetch puts it in order).
+  const toCycle = async (row: GoalDumpRow, quarterId: string) => d.bringIn(row, quarterId, 999);
   return (
     <View style={s.leftovers}>
       <SectionLabel right={<GhostButton onPress={() => setShown(!shown)}>{shown ? "Hide" : d.dump.length ? `Show ${d.dump.length}` : "Open"}</GhostButton>}>12W dump</SectionLabel>
       {shown ? (
         <View style={{ gap: space.sm }}>
-          <Body muted>Goals for some day — not this 12W, not the next. Bring one in when it&apos;s time.</Body>
+          <Body muted>Goals for some day. → moves one into this or the next 12W, or this or next week.</Body>
           {d.dump.map((row) => (
             <View key={row.id} style={s.leftRow}>
               <Text style={s.leftArea}>{AREA_LABELS[row.area]}</Text>
               <Text style={s.leftText} numberOfLines={2}>{row.text.trim()}</Text>
               <View style={s.leftActions}>
-                <OutlineButton
-                  gold
-                  onPress={() => {
-                    setError("");
-                    d.bringIn(row, quarterId, goals.filter((g) => g.area === row.area).length).catch(() => setError("Couldn't save that. Check your connection and try again."));
-                  }}
-                >
-                  Bring in
-                </OutlineButton>
+                <GhostButton accessibilityLabel="Move…" onPress={() => setMoving(row)}>
+                  <ArrowRight size={15} color={colors.gold} strokeWidth={1.7} />
+                </GhostButton>
                 <RemoveButton accessibilityLabel="Delete from the dump" onPress={() => d.remove(row.id)} />
               </View>
             </View>
@@ -437,6 +436,29 @@ function GoalDump({ quarterId, goals }: { quarterId: string; goals: GoalWithStep
             ))}
           </View>
           <RuleInput value={draft} onChangeText={setDraft} onSubmitEditing={add} placeholder="Add to the dump… (Enter)" accessibilityLabel="Add to the 12W dump" />
+          {moving ? (
+            <MoveSheet
+              text={moving.text}
+              onClose={() => setMoving(null)}
+              onError={setError}
+              groups={[
+                {
+                  title: "12 weeks",
+                  options: [
+                    { label: "This 12W", go: () => toCycle(moving, currentId) },
+                    { label: "Next 12W", go: async () => toCycle(moving, nextId ?? (await openNext()).id) },
+                  ],
+                },
+                {
+                  title: "Your week",
+                  options: [
+                    { label: "This week", go: () => d.toWeek(moving, 0) },
+                    { label: "Next week", go: () => d.toWeek(moving, 1) },
+                  ],
+                },
+              ]}
+            />
+          ) : null}
           {error ? <Text style={s.error}>{error}</Text> : null}
         </View>
       ) : null}
