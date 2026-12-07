@@ -32,6 +32,9 @@ import { DropZone } from "@/components/drag";
 
 type TextKey = Exclude<keyof DailyDoc, "custom" | "focusDone" | "focusTaskId">;
 
+/** Rows "Your day" shows before folding the rest into "+N more". */
+const DAY_VISIBLE = 15;
+
 export default function TodayScreen() {
   const router = useRouter();
   const wide = useIsWide();
@@ -51,6 +54,7 @@ export default function TodayScreen() {
   const { settings, update } = useSettings();
   // Colours by life area: one tap on/off; the first time (none picked yet) it asks for colours.
   const [coloursOpen, setColoursOpen] = useState(false);
+  const [showAllDay, setShowAllDay] = useState(false);
   const coloursOn = settings.showAreaColors && hasAreaColors(settings.areaColors);
   const toggleColours = () => {
     if (!hasAreaColors(settings.areaColors)) setColoursOpen(true);
@@ -239,23 +243,45 @@ export default function TodayScreen() {
               <SectionLabel>{show("tasks") ? "Your day" : "Calendar"}</SectionLabel>
               <View style={{ gap: 2 }}>
                 {show("calendar") && calendar.loading ? <EventsLoading /> : null}
-                {dayAgenda(show("calendar") ? dayEvents : [], [
-                  ...(show("tasks") ? tasks : []), // finished focuses stay in the list too (and show in the focus box)
-                  ...(show("tasks") && settings.showFood ? (meals.byDay[iso] ?? []).map(asAgendaMeal) : []),
-                ]).map((it) =>
-                  it.kind === "event" ? (
-                    <CalendarEventRow key={it.event.key} event={it.event} day={iso} onRemove={calendarOps.hide} inList />
-                  ) : isAgendaMeal(it.task) ? (
-                    <MealRow
-                      key={it.task.id}
-                      meal={it.task}
-                      onDone={(done) => meals.setDone(it.task.id, done)}
-                      onTime={(t) => meals.setTime(it.task.id, t)}
-                    />
-                  ) : (
-                    <TaskItem key={it.task.id} task={it.task} ops={ops} draggable tint={coloursOn ? areaTint(settings.areaColors, it.task.area) : undefined} />
-                  ),
-                )}
+                {(() => {
+                  const agenda = dayAgenda(show("calendar") ? dayEvents : [], [
+                    ...(show("tasks") ? tasks : []), // finished focuses stay in the list too (and show in the focus box)
+                    ...(show("tasks") && settings.showFood ? (meals.byDay[iso] ?? []).map(asAgendaMeal) : []),
+                  ]);
+                  // Open things first (in time order), ticked ones after; the first 15 show and
+                  // the rest fold into "+N more" — so done items are the first to fold away.
+                  const isDone = (it: (typeof agenda)[number]) => it.kind !== "event" && !!it.task.done;
+                  const ordered = [...agenda.filter((it) => !isDone(it)), ...agenda.filter(isDone)];
+                  const hidden = Math.max(0, ordered.length - DAY_VISIBLE);
+                  return (
+                    <>
+                      {(showAllDay ? ordered : ordered.slice(0, DAY_VISIBLE)).map((it) =>
+                        it.kind === "event" ? (
+                          <CalendarEventRow key={it.event.key} event={it.event} day={iso} onRemove={calendarOps.hide} inList />
+                        ) : isAgendaMeal(it.task) ? (
+                          <MealRow
+                            key={it.task.id}
+                            meal={it.task}
+                            onDone={(done) => meals.setDone(it.task.id, done)}
+                            onTime={(t) => meals.setTime(it.task.id, t)}
+                          />
+                        ) : (
+                          <TaskItem key={it.task.id} task={it.task} ops={ops} draggable tint={coloursOn ? areaTint(settings.areaColors, it.task.area) : undefined} />
+                        ),
+                      )}
+                      {hidden ? (
+                        <Pressable
+                          onPress={() => setShowAllDay(!showAllDay)}
+                          accessibilityRole="button"
+                          accessibilityState={{ expanded: showAllDay }}
+                          style={({ pressed }) => [s.dayMore, pressed && { opacity: 0.6 }]}
+                        >
+                          <Text style={s.dayMoreText}>{showAllDay ? "Show less ↑" : `+${hidden} more →`}</Text>
+                        </Pressable>
+                      ) : null}
+                    </>
+                  );
+                })()}
               </View>
               {show("tasks") ? (
                 <>
@@ -316,6 +342,8 @@ export default function TodayScreen() {
 }
 
 const s = StyleSheet.create({
+  dayMore: { alignSelf: "flex-end", paddingVertical: 6 },
+  dayMoreText: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 0.6, color: colors.gold },
   dropOn: { backgroundColor: alpha("gold", "18"), borderRadius: 6 },
   addRow: { flexDirection: "row", flexWrap: "wrap", gap: space.lg, marginTop: 6 },
   tools: { flexDirection: "row", alignItems: "center", gap: space.md },
