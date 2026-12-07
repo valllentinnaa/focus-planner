@@ -170,7 +170,20 @@ async function rpc(fn: string, args: Record<string, unknown>): Promise<Result<un
   const quarters = await load("quarters");
   const goals = await load("goals");
   const steps = await load("goal_steps");
-  const current = [...quarters].sort(byStart)[0];
+  const current = [...quarters].filter((q) => !q.planned).sort(byStart)[0];
+  const planned = [...quarters].filter((q) => q.planned).sort(byStart).reverse()[0];
+
+  if (fn === "open_next_quarter") {
+    if (!current) return fail("No 12W cycle yet");
+    if (planned) return { data: planned, error: null };
+    const end = new Date(String(current.start_date) + "T00:00:00");
+    end.setDate(end.getDate() + 84);
+    const iso = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, "0")}-${String(end.getDate()).padStart(2, "0")}`;
+    const next = stamp("quarters", { start_date: iso, planned: true, theme: "", notes: "" });
+    quarters.push(next);
+    await store("quarters", quarters);
+    return { data: next, error: null };
+  }
   const save = async () => {
     await store("quarters", quarters);
     await store("goals", goals);
@@ -181,8 +194,10 @@ async function rpc(fn: string, args: Record<string, unknown>): Promise<Result<un
     const start = String(args.p_start);
     const carry = new Set((args.p_carry as string[] | undefined) ?? []);
     if (current && start <= String(current.start_date)) return fail(`The next cycle must start after ${current.start_date}`);
-    const next = stamp("quarters", { start_date: start });
-    quarters.push(next);
+    const next = planned ?? stamp("quarters", { start_date: start });
+    next.start_date = start;
+    next.planned = false;
+    if (!planned) quarters.push(next);
     if (current) {
       const picked = goals
         .filter((g) => g.quarter_id === current.id && String(g.text).trim() && !g.archived)

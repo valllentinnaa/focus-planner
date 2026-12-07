@@ -221,6 +221,8 @@ export type QuarterRow = {
   start_date: string;
   theme: string;
   notes: string;
+  /** Opened ahead to plan the next 12W; not active until the current cycle is completed. */
+  planned?: boolean;
 } & Timestamps;
 
 export type GoalRow = {

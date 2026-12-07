@@ -23,9 +23,16 @@ import { monthKey } from "@/lib/checkin";
 
 export default function QuarterScreen() {
   const wide = useIsWide();
-  const { quarter, loading, save, startNext } = useCurrentQuarter();
+  const { quarter: current, next, openNext, opening, saveNext, loading, save, startNext } = useCurrentQuarter();
   const [completing, setCompleting] = useState(false);
+  // Viewing the next 12W (planned ahead); the current one stays active.
+  const [viewNext, setViewNext] = useState(false);
+  const planning = viewNext && !!next;
+  const quarter = planning ? next : current;
   const { goals, goalOps, stepOps } = useGoals(quarter?.id ?? null);
+  const limit = wide ? 15 : 5;
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const [openError, setOpenError] = useState("");
   const [focusGoal, setFocusGoal] = useState<string | null>(null);
 
   const addGoal = (area: (typeof AREAS)[number], position: number) => {
@@ -50,7 +57,7 @@ export default function QuarterScreen() {
   return (
     <Screen>
       <PageTitle
-        eyebrow="12 Weeks"
+        eyebrow={planning ? "Next 12 weeks" : "12 Weeks"}
         title="Q Plan"
         right={
           <View style={s.titleRight}>
@@ -58,19 +65,41 @@ export default function QuarterScreen() {
               printable
               label={`${format(start, "MMM d")}  →  ${format(end, "MMM d, yyyy")}`}
               isoValue={quarter?.start_date ?? toISO(start)}
-              onPick={(iso) => save({ start_date: iso })}
+              onPick={(iso) => (planning && next ? saveNext(next.id, iso) : save({ start_date: iso }))}
             />
-            {quarter && canCompleteCycle(quarter.start_date, new Date()) ? (
+            {/* This 12W ⇄ the next one (opened for planning). */}
+            {planning ? (
+              <OutlineButton onPress={() => setViewNext(false)}>← This 12W</OutlineButton>
+            ) : (
+              <OutlineButton
+                disabled={opening}
+                onPress={() => {
+                  setOpenError("");
+                  if (next) return setViewNext(true);
+                  openNext()
+                    .then(() => setViewNext(true))
+                    .catch(() => setOpenError("Couldn't open the next 12W — please try again."));
+                }}
+              >
+                Next 12W →
+              </OutlineButton>
+            )}
+            {!planning && quarter && canCompleteCycle(quarter.start_date, new Date()) ? (
               <OutlineButton gold onPress={() => setCompleting(true)}>Complete 12W</OutlineButton>
             ) : null}
           </View>
         }
       />
 
-      {quarter && completing ? (
+      {planning ? (
+        <Text style={s.planningNote}>Planning your next 12W. Your current 12W stays active until you complete it.</Text>
+      ) : null}
+      {openError ? <Text style={s.error}>{openError}</Text> : null}
+
+      {current && completing ? (
         <QuarterComplete
           visible
-          quarter={quarter}
+          quarter={current}
           goals={goals}
           onClose={() => setCompleting(false)}
           onStartNext={startNext}
@@ -79,18 +108,22 @@ export default function QuarterScreen() {
 
       {quarter ? <QuarterTheme id={quarter.id} /> : null}
 
-      {quarter ? <Leftovers quarterId={quarter.id} /> : null}
+      {quarter && !planning ? <Leftovers quarterId={quarter.id} plannedId={next?.id ?? null} /> : null}
 
       {quarter ? <GoalDump quarterId={quarter.id} goals={goals} /> : null}
 
       <View style={[s.cols, !wide && { flexDirection: "column" }]}>
         {AREAS.map((area) => {
-          const list = goals.filter((g) => g.area === area);
+          const all = goals.filter((g) => g.area === area);
+          // Open goals first, done after; the first 15 (5 on a phone) show, the rest fold away.
+          const list = [...all.filter((g) => !g.done), ...all.filter((g) => g.done)];
+          const more = expanded.has(area);
+          const hidden = Math.max(0, list.length - limit);
           return (
             <View key={area} style={[s.col, wide && s.colWide]}>
               <SectionLabel>{AREA_LABELS[area]}</SectionLabel>
               <View style={{ gap: space.sm, marginTop: space.sm }}>
-                {list.map((g) => (
+                {(more ? list : list.slice(0, limit)).map((g) => (
                   <GoalBlock
                     key={g.id}
                     goal={g}
@@ -99,7 +132,24 @@ export default function QuarterScreen() {
                     stepOps={stepOps}
                   />
                 ))}
-                <BlankRows count={Math.max(0, 6 - list.length)} onWrite={(text) => quarter && goalOps.add({ quarter_id: quarter.id, area, text, position: list.length })} />
+                {hidden ? (
+                  <Pressable
+                    onPress={() =>
+                      setExpanded((cur) => {
+                        const n = new Set(cur);
+                        if (n.has(area)) n.delete(area);
+                        else n.add(area);
+                        return n;
+                      })
+                    }
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: more }}
+                    style={({ pressed }) => [s.moreBtn, pressed && { opacity: 0.6 }]}
+                  >
+                    <Text style={s.moreText}>{more ? "Show less ↑" : `+${hidden} more →`}</Text>
+                  </Pressable>
+                ) : null}
+                <BlankRows count={Math.max(0, Math.min(6, limit) - list.length)} onWrite={(text) => quarter && goalOps.add({ quarter_id: quarter.id, area, text, position: list.length })} />
               </View>
               <GhostButton style={{ marginTop: space.md }} onPress={() => addGoal(area, list.length)}>
                 + Add line
@@ -109,7 +159,7 @@ export default function QuarterScreen() {
         })}
       </View>
 
-      {quarter ? <MonthlyThreads start={start} end={end} /> : null}
+      {quarter && !planning ? <MonthlyThreads start={start} end={end} /> : null}
 
       {quarter ? <VisionBoard quarterId={quarter.id} /> : null}
 
@@ -227,13 +277,14 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
  * Unfinished goals from earlier 12W cycles. Bring one in (it joins this cycle, with its open
  * actions) or let it go (it stays in its old cycle and stops being offered).
  */
-function Leftovers({ quarterId }: { quarterId: string }) {
+function Leftovers({ quarterId, plannedId }: { quarterId: string; plannedId: string | null }) {
   const open = useOpenGoals(true);
   const dump = useGoalDump();
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const list = leftoverGoals(open.goals, quarterId);
+  // Goals in the planned next 12W aren't leftovers.
+  const list = leftoverGoals(open.goals.filter((g) => g.quarter_id !== plannedId), quarterId);
   if (!list.length) return null;
 
   const run = async (id: string, fn: () => Promise<unknown>) => {
@@ -396,6 +447,9 @@ function QuarterNotes({ id }: { id: string }) {
 }
 
 const s = StyleSheet.create({
+  planningNote: { fontFamily: fonts.sansMedium, fontSize: 12, color: colors.gold, marginBottom: space.md },
+  moreBtn: { alignSelf: "flex-end", paddingVertical: 4 },
+  moreText: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 0.6, color: colors.gold },
   toggle: { flexDirection: "row", alignItems: "center", gap: 2 },
   toggleCount: { fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground, fontVariant: ["tabular-nums"] },
   schedule: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 0.6, color: colors.gold },

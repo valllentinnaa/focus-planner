@@ -12,7 +12,9 @@ export function useCurrentQuarter() {
   const userId = useUserId();
   const qc = useQueryClient();
   const queryKey = useMemo(() => ["quarters", userId, "current"] as const, [userId]);
+  const nextKey = useMemo(() => ["quarters", userId, "next"] as const, [userId]);
 
+  // The current cycle: the latest one that isn't only planned ahead.
   const query = useQuery({
     queryKey,
     enabled: !!userId,
@@ -20,12 +22,50 @@ export function useCurrentQuarter() {
       const { data, error } = await rawDb
         .from("quarters")
         .select("*")
+        .eq("planned", false)
         .order("start_date", { ascending: false })
         .limit(1)
         .maybeSingle();
       if (error) throw error;
       return data as QuarterRow | null;
     },
+  });
+
+  // The next 12W, if it has been opened for planning.
+  const nextQuery = useQuery({
+    queryKey: nextKey,
+    enabled: !!userId,
+    queryFn: async () => {
+      const { data, error } = await rawDb
+        .from("quarters")
+        .select("*")
+        .eq("planned", true)
+        .order("start_date", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data as QuarterRow | null;
+    },
+  });
+
+  /** Open the next 12W for planning (or get it, if it's already open). Server: one transaction. */
+  const openNext = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await rawDb.rpc("open_next_quarter", {});
+      if (error) throw error;
+      return data as QuarterRow;
+    },
+    onSuccess: (row) => qc.setQueryData(nextKey, row),
+  });
+
+  /** Change the planned cycle's start date. */
+  const saveNext = useMutation({
+    mutationFn: async ({ id, start_date }: { id: string; start_date: string }) => {
+      const { data, error } = await rawDb.from("quarters").update({ start_date }).eq("id", id).select("*").single();
+      if (error) throw error;
+      return data as QuarterRow;
+    },
+    onSuccess: (row) => qc.setQueryData(nextKey, row),
   });
 
   const upsert = useMutation({
@@ -47,7 +87,7 @@ export function useCurrentQuarter() {
     onSuccess: (row) => qc.setQueryData(queryKey, row),
   });
 
-  // A new cycle is a new row; the latest start date is always the current cycle.
+  // Completing: the planned next cycle (if opened) becomes current; otherwise a new row.
   // One server-side transaction: new cycle + habits marked → + the unfinished goals picked.
   const startNext = useMutation({
     mutationFn: async ({ start_date, carry }: { start_date: string; carry: string[] }) => {
@@ -57,6 +97,7 @@ export function useCurrentQuarter() {
     },
     onSuccess: (row) => {
       qc.setQueryData(queryKey, row);
+      qc.setQueryData(nextKey, null); // a planned cycle (if any) is now the current one
       qc.invalidateQueries({ queryKey: ["goals"] });
       qc.invalidateQueries({ queryKey: ["goal_steps"] });
     },
@@ -64,6 +105,10 @@ export function useCurrentQuarter() {
 
   return {
     quarter: query.data ?? null,
+    next: nextQuery.data ?? null,
+    openNext: () => openNext.mutateAsync(),
+    opening: openNext.isPending,
+    saveNext: (id: string, start_date: string) => saveNext.mutate({ id, start_date }),
     loading: query.isPending,
     error: query.error,
     save: upsert.mutate,
