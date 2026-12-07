@@ -3,7 +3,7 @@ import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSettings } from "@/data/profile";
-import { useCurrentQuarter, useGoals } from "@/data/quarter";
+import { useCurrentQuarter } from "@/data/quarter";
 import { useWeek } from "@/data/week";
 import { useDaily, useDailyWeek } from "@/data/daily";
 import { useWeekTasks, useTaskOps, type TaskOps } from "@/data/tasks";
@@ -34,7 +34,7 @@ import { NewWeekDialog } from "@/components/new-week-dialog";
 import { ClipboardNudge } from "@/components/clipboard-nudge";
 import { CheckinNudge } from "@/components/checkin/nudge";
 import { WeekReview } from "@/components/week-review";
-import { pickHighlights, shouldShowWeekReview, weekSummary } from "@/lib/week-review";
+import { shouldShowWeekReview, weekSummary } from "@/lib/week-review";
 
 const NO_TASKS: TaskRow[] = [];
 
@@ -86,12 +86,7 @@ export default function WeekScreen() {
   const params = useLocalSearchParams<{ review?: string }>();
   const nextKey = weekKey(addWeeks(weekStart, 1));
   const nextWeek = useWeekTasks(nextKey);
-  const { goals: planGoals } = useGoals(reviewWanted() ? (quarter?.id ?? null) : null);
-  const twelveWeekTexts = planGoals.flatMap((g) => [g.text, ...g.steps.map((st) => st.text)]);
   const [reviewClosed, setReviewClosed] = useState(false);
-  function reviewWanted() {
-    return params.review === "1" || shouldShowWeekReview(new Date(), key, weekKey(new Date()), doc.reviewSeen);
-  }
   const reviewOpen =
     !reviewClosed &&
     !tasksLoading &&
@@ -141,8 +136,6 @@ export default function WeekScreen() {
         <WeekReview
           weekNo={qWeek}
           summary={weekSummary(tasks, key)}
-          focus={doc.focus.trim() ? { text: doc.focus, done: doc.focusTaskId ? !!tasks.find((t) => t.id === doc.focusTaskId)?.done : doc.focusDone } : null}
-          highlights={pickHighlights(weekSummary(tasks, key).doneItems, twelveWeekTexts, 4)}
           nextWeekEmpty={!nextWeek.loading && !nextWeek.tasks.some((t) => t.text.trim())}
           onPlanNext={() => {
             closeReview();

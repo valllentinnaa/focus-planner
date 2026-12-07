@@ -1,33 +1,33 @@
-// Sunday's "Week N, completed": on the Get-started glows, light rays slowly turn and gold dust
-// drifts; glints burst as it opens. Then the count of
-// what you did counts up, the week's-focus star spins in and keeps breathing, a few highlights
-// (12W first, then round the life areas), and a kind word for what's left: there's still
-// Sunday, and it'll wait for you. If next week is still empty, it invites you to plan it.
+// Sunday's week review: "A week of growth". On a warm blush page a flower blooms and keeps
+// turning slowly; the number of things you did counts up beneath it; "Look how far you've come."
+// The round arrow moves on — to planning next week if it's still empty, otherwise back to the week.
+// A thin burgundy line along the bottom fills while the moment plays.
 import { useEffect, useState } from "react";
-import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import type { WeekSummary } from "@/lib/week-review";
-import { colors, fonts, space } from "@/theme/tokens";
-import { Aurora, Glints, LiveStar, Shimmer, playChime, soundSupported } from "./week-review-stage";
-import { Glows } from "./welcome-intro";
+import { fonts, space } from "@/theme/tokens";
+import { BloomingFlower } from "./week-review-flower";
 
 const web = Platform.OS === "web";
-/** When the moment starts (after the screen fades in). */
-const START_MS = 450;
-const SOUND_KEY = "fp.reviewSound";
+/** How long the bottom line takes to fill. */
+const MOMENT_MS = 6000;
+// The scene keeps its own warm colours in light and dark mode.
+const INK = "#2f2622";
+const SOFT = "#8a7068";
+const BURGUNDY = "#7d2a3a";
 
-function useAppear(delay: number, ms = 600, run = true) {
+function useAppear(delay: number, ms = 700) {
   const [v] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    if (!run) return;
     const a = Animated.timing(v, { toValue: 1, duration: ms, delay, easing: Easing.out(Easing.cubic), useNativeDriver: !web });
     a.start();
     return () => a.stop();
-  }, [v, delay, ms, run]);
+  }, [v, delay, ms]);
   return v;
 }
 
 /** A number counting up to `to` after `delay`. */
-function useCountUp(to: number, delay: number, ms = 1100) {
+function useCountUp(to: number, delay: number, ms = 1400) {
   const [n, setN] = useState(0);
   useEffect(() => {
     let raf = 0;
@@ -49,9 +49,9 @@ function useCountUp(to: number, delay: number, ms = 1100) {
 }
 
 function Rise({ delay, children, style }: { delay: number; children: React.ReactNode; style?: object }) {
-  const v = useAppear(delay, 700);
+  const v = useAppear(delay);
   return (
-    <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }]}>
+    <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }]}>
       {children}
     </Animated.View>
   );
@@ -60,189 +60,99 @@ function Rise({ delay, children, style }: { delay: number; children: React.React
 export function WeekReview({
   weekNo,
   summary,
-  focus,
-  highlights,
   nextWeekEmpty,
   onPlanNext,
   onClose,
 }: {
-  /** 3–4 wins to list (12W first, then round the life areas). */
-  highlights: string[];
   weekNo: number | null;
   summary: WeekSummary;
-  /** The week's focus and whether it's done. */
-  focus: { text: string; done: boolean } | null;
   nextWeekEmpty: boolean;
   onPlanNext: () => void;
   onClose: () => void;
 }) {
-  const big = useWindowDimensions().width >= 720;
+  const { width, height } = useWindowDimensions();
   const [reduce, setReduce] = useState(false);
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(setReduce).catch(() => undefined);
   }, []);
-  const t0 = reduce ? 0 : START_MS;
-  const afterPearls = t0 + 300;
-  // Sound: phones only allow it after a tap, so it's a small ♪ button; once on, it's remembered
-  // (and plays on its own next time, where the browser allows).
-  const [soundOn, setSoundOn] = useState(() => {
-    try {
-      return soundSupported && localStorage.getItem(SOUND_KEY) === "1";
-    } catch {
-      return false;
-    }
-  });
-  useEffect(() => {
-    if (!soundOn) return;
-    const t = setTimeout(() => playChime(), t0);
-    return () => clearTimeout(t);
-    // only on open
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const toggleSound = () => {
-    const next = !soundOn;
-    setSoundOn(next);
-    try {
-      localStorage.setItem(SOUND_KEY, next ? "1" : "0");
-    } catch {
-      /* private mode */
-    }
-    if (next) playChime();
-  };
-  const count = useCountUp(summary.done, afterPearls + 450, 1200);
-  const pop = useAppear(afterPearls + 450 + 1200, 500);
+  const flower = Math.min(width * 0.7, height * 0.62, 540);
+  const count = useCountUp(summary.done, reduce ? 0 : 900);
+  const line = useAppear(0, reduce ? 1 : MOMENT_MS);
+  const next = nextWeekEmpty ? onPlanNext : onClose;
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <View style={s.backdrop}>
-        {reduce ? null : <Glows big={big} />}
-        {reduce ? null : <Aurora />}
-        <ScrollView contentContainerStyle={s.scroll}>
-          <View style={s.inner}>
-            <View style={s.burst}>{reduce ? null : <Glints start={t0} />}</View>
+      <View style={s.page}>
+        <View style={s.top}>
+          <Text style={s.brand}>Focus Planner</Text>
+          {weekNo ? <Text style={s.brand}>{weekNo} / 12</Text> : null}
+        </View>
 
-            <Rise delay={afterPearls} style={{ alignItems: "center" }}>
-              <Text style={s.eyebrow}>{weekNo ? `Week ${weekNo} of 12` : "This week"}</Text>
-              <Text style={s.title}>
-                {weekNo ? `Week ${weekNo}` : "Your week"}{" "}
-                <Text style={s.titleItalic}>
-                  <Shimmer delay={afterPearls + 400}>completed</Shimmer>
-                </Text>
-              </Text>
-            </Rise>
+        <View style={s.stage}>
+          <Text style={s.eyebrow}>A week of growth</Text>
+          <BloomingFlower size={flower} still={reduce} delay={200} />
+        </View>
 
-            <Rise delay={afterPearls + 300} style={s.stats}>
-              <View style={s.stat}>
-                <Animated.Text
-                  style={[s.statN, { transform: [{ scale: pop.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.25, 1] }) }] }]}
-                >
-                  {count}
-                </Animated.Text>
-                <Text style={s.statL}>{summary.done === 1 ? "thing done" : "things done"}</Text>
-              </View>
-              {focus?.text ? (
-                <View style={[s.stat, { flexShrink: 1 }]}>
-                  <View style={s.starSlot}>
-                    <LiveStar done={focus.done} delay={afterPearls + 700} />
-                  </View>
-                  <Text style={s.statL} numberOfLines={2}>
-                    {focus.done ? "Week’s focus — done" : "Week’s focus — still going"}
-                  </Text>
-                </View>
-              ) : null}
-            </Rise>
+        <View style={s.bottom}>
+          <Rise delay={reduce ? 0 : 700} style={s.countRow}>
+            <Text style={s.count}>{count}</Text>
+            <Text style={s.countLabel}>
+              {summary.done === 1 ? "thing" : "things"}
+              {"\n"}accomplished
+            </Text>
+          </Rise>
+          <View style={s.rule} />
+          <Rise delay={reduce ? 0 : 1500} style={s.footer}>
+            <Text style={s.line}>Look how far you&apos;ve come.</Text>
+            <Pressable
+              onPress={next}
+              accessibilityRole="button"
+              accessibilityLabel={nextWeekEmpty ? "Plan next week" : "Back to my week"}
+              style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.arrow, (hovered || pressed) && s.arrowOn]}
+            >
+              <Text style={s.arrowText}>↗</Text>
+            </Pressable>
+          </Rise>
+        </View>
 
-            {highlights.length ? (
-              <View style={s.list}>
-                {highlights.map((text, i) => (
-                  <Rise key={i} delay={afterPearls + 1500 + i * 220}>
-                    <Text style={s.item} numberOfLines={1}>
-                      <Text style={{ color: colors.gold }}>✓ </Text>
-                      {text}
-                    </Text>
-                  </Rise>
-                ))}
-                {summary.done > highlights.length ? (
-                  <Rise delay={afterPearls + 1500 + highlights.length * 220}>
-                    <Text style={s.more}>and {summary.done - highlights.length} more</Text>
-                  </Rise>
-                ) : null}
-              </View>
-            ) : null}
-
-            <Rise delay={afterPearls + 2200} style={s.note}>
-              <Text style={s.noteText}>
-                {summary.open > 0
-                  ? `${summary.open} still open — and it’s only Sunday. Finish what feels right; the rest will wait for you.`
-                  : "Everything ticked off. Enjoy your Sunday."}
-              </Text>
-            </Rise>
-
-            <Rise delay={afterPearls + 2400} style={s.actions}>
-              {nextWeekEmpty ? (
-                <Pressable onPress={onPlanNext} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.primary, (hovered || pressed) && s.primaryOn]}>
-                  <Text style={s.primaryText}>Plan next week</Text>
-                  <Text style={s.primaryArrow}>→</Text>
-                </Pressable>
-              ) : null}
-              <Pressable onPress={onClose} style={({ pressed }) => [s.secondary, pressed && { opacity: 0.6 }]}>
-                <Text style={s.secondaryText}>{summary.open > 0 ? "Back to my week" : "Close"}</Text>
-              </Pressable>
-            </Rise>
-          </View>
-        </ScrollView>
-        {soundSupported ? (
-          <Pressable accessibilityLabel={soundOn ? "Sound on. Turn off" : "Play the sound"} onPress={toggleSound} hitSlop={12} style={s.sound}>
-            <Text style={[s.closeX, soundOn && { color: colors.gold }]}>{soundOn ? "♪ on" : "♪"}</Text>
-          </Pressable>
-        ) : null}
-        <Pressable accessibilityLabel="Close" onPress={onClose} hitSlop={12} style={s.close}>
-          <Text style={s.closeX}>✕</Text>
-        </Pressable>
+        <Animated.View style={[s.progress, { width: line.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }) }]} />
       </View>
     </Modal>
   );
 }
 
 const s = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: colors.paper, overflow: "hidden" },
-  scroll: { flexGrow: 1, justifyContent: "center", paddingVertical: space.xxl, paddingHorizontal: space.lg },
-  inner: { width: "100%", maxWidth: 520, alignSelf: "center", alignItems: "center", gap: space.lg },
-  burst: { height: 40, alignSelf: "stretch" },
-  primary: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 14,
-    paddingHorizontal: 28,
-    borderRadius: 999,
-    backgroundColor: colors.ink,
-    shadowColor: colors.ink,
-    shadowOpacity: 0.18,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    ...(web ? ({ outlineStyle: "none", transitionDuration: "200ms", transitionProperty: "transform, box-shadow" } as object) : null),
+  page: {
+    flex: 1,
+    backgroundColor: "#f3e5de",
+    overflow: "hidden",
+    paddingHorizontal: space.xl,
+    paddingTop: space.xl,
+    paddingBottom: space.xl,
+    ...(web ? ({ backgroundImage: "radial-gradient(ellipse at 60% 30%, #fbf1ea 0%, #f3e5de 45%, #ead8cf 100%)" } as object) : null),
   },
-  primaryOn: { transform: [{ translateY: -1 }], shadowOpacity: 0.28 },
-  primaryText: { fontFamily: fonts.displayItalic, fontSize: 20, lineHeight: 24, color: colors.paper },
-  primaryArrow: { fontFamily: fonts.sans, fontSize: 16, color: colors.gold },
-  secondary: { paddingVertical: 12, paddingHorizontal: 8, ...(web ? ({ outlineStyle: "none" } as object) : null) },
-  secondaryText: { fontFamily: fonts.sans, fontSize: 14, color: colors.mutedForeground, textDecorationLine: "underline", textDecorationColor: colors.rule } as object,
-  eyebrow: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 2.6, textTransform: "uppercase", color: colors.mutedForeground },
-  title: { fontFamily: fonts.display, fontSize: 44, lineHeight: 50, color: colors.ink, textAlign: "center", marginTop: 6 },
-  titleItalic: { fontFamily: fonts.displayItalic, color: colors.gold },
-  stats: { flexDirection: "row", gap: space.xl, justifyContent: "center", alignItems: "flex-start" },
-  stat: { alignItems: "center", maxWidth: 180 },
-  statN: { fontFamily: fonts.display, fontSize: 40, lineHeight: 44, color: colors.gold },
-  statL: { fontFamily: fonts.sans, fontSize: 12, color: colors.mutedForeground, textAlign: "center" },
-  starSlot: { height: 44, justifyContent: "center", alignItems: "center" },
-  list: { alignItems: "center", gap: 8, maxWidth: 340 },
-  item: { fontFamily: fonts.sans, fontSize: 15, color: colors.ink, textAlign: "center" },
-  more: { fontFamily: fonts.sans, fontSize: 12, color: colors.mutedForeground, textAlign: "center" },
-  note: { paddingHorizontal: space.md },
-  noteText: { fontFamily: fonts.displayItalic, fontSize: 19, lineHeight: 26, color: colors.ink, textAlign: "center" },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: space.lg, justifyContent: "center", alignItems: "center", marginTop: space.sm },
-  close: { position: "absolute", top: space.lg, right: space.lg, padding: 6 },
-  sound: { position: "absolute", top: space.lg, left: space.lg, padding: 6 },
-  closeX: { fontSize: 16, color: colors.mutedForeground },
+  top: { flexDirection: "row", justifyContent: "space-between" },
+  brand: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 3, textTransform: "uppercase", color: INK },
+  stage: { flex: 1, alignItems: "center", justifyContent: "center" },
+  eyebrow: { position: "absolute", top: "14%", zIndex: 2, fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 3.2, textTransform: "uppercase", color: INK },
+  bottom: { width: "100%", maxWidth: 1100, alignSelf: "center" },
+  countRow: { flexDirection: "row", alignItems: "flex-end", gap: 10 },
+  count: { fontFamily: fonts.display, fontSize: 64, lineHeight: 62, color: INK, fontVariant: ["tabular-nums"] },
+  countLabel: { fontFamily: fonts.displayItalic, fontSize: 22, lineHeight: 24, color: INK, marginBottom: 4 },
+  rule: { height: 1, backgroundColor: "rgba(47,38,34,0.18)", marginVertical: space.md },
+  footer: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md },
+  line: { flex: 1, fontFamily: fonts.displayItalic, fontSize: 22, lineHeight: 28, color: SOFT },
+  arrow: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 1,
+    borderColor: "rgba(47,38,34,0.35)",
+    alignItems: "center",
+    justifyContent: "center",
+    ...(web ? ({ outlineStyle: "none", transitionDuration: "200ms", transitionProperty: "background-color, transform" } as object) : null),
+  },
+  arrowOn: { backgroundColor: "rgba(125,42,58,0.08)", transform: [{ scale: 1.05 }] },
+  arrowText: { fontSize: 20, color: INK },
+  progress: { position: "absolute", left: 0, bottom: 0, height: 2, backgroundColor: BURGUNDY },
 });
