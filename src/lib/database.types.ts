@@ -46,6 +46,8 @@ export type WeekRow = {
   focus: string;
   notes: string;
   prompt_dismissed: boolean;
+  /** The Sunday week review was shown. */
+  review_seen?: boolean;
   focus_task_id?: string | null;
   focus_done?: boolean;
   /** Habits picked for this week (when profiles.habits_auto is off). */
