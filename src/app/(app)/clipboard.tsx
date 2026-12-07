@@ -81,6 +81,7 @@ export default function ClipboardScreen() {
   // Done lines stay out of the way until asked for.
   const [showDone, setShowDone] = useState(false);
   const doneCount = items.filter((i) => i.done_at).length;
+  const newestFirst = [...items].sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0));
 
   // Paste an image (⌘V / long-press → Paste) anywhere on the page: it lands as a new line.
   const addImages = (images: Blob[]) => {
@@ -161,7 +162,8 @@ export default function ClipboardScreen() {
             <Text style={s.saveError}>{`Couldn't save that change: ${saveError.message ?? "unknown error"}`}</Text>
           ) : null}
           {/* Open lines; ticked ones are hidden until "Show done" (then below, crossed out). */}
-          {[...items.filter((i) => !i.done_at), ...(showDone ? items.filter((i) => i.done_at) : [])].map((it) => (
+          {/* Newest first. */}
+          {[...newestFirst.filter((i) => !i.done_at), ...(showDone ? newestFirst.filter((i) => i.done_at) : [])].map((it) => (
             <View key={it.id}>
               <View style={s.row}>
                 <CheckBox

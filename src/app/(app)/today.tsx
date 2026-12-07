@@ -252,10 +252,10 @@ export default function TodayScreen() {
                   // the rest fold into "+N more" — so done items are the first to fold away.
                   const isDone = (it: (typeof agenda)[number]) => it.kind !== "event" && !!it.task.done;
                   const ordered = [...agenda.filter((it) => !isDone(it)), ...agenda.filter(isDone)];
-                  const hidden = Math.max(0, ordered.length - DAY_VISIBLE);
+                  const hidden = ordered.filter((it, i) => i >= DAY_VISIBLE && !(it.kind !== "event" && ops.recent.has(it.task.id))).length;
                   return (
                     <>
-                      {(showAllDay ? ordered : ordered.slice(0, DAY_VISIBLE)).map((it) =>
+                      {(showAllDay ? ordered : ordered.filter((it, i) => i < DAY_VISIBLE || (it.kind !== "event" && ops.recent.has(it.task.id)))).map((it) =>
                         it.kind === "event" ? (
                           <CalendarEventRow key={it.event.key} event={it.event} day={iso} onRemove={calendarOps.hide} inList />
                         ) : isAgendaMeal(it.task) ? (
@@ -286,7 +286,7 @@ export default function TodayScreen() {
               {show("tasks") ? (
                 <>
                   {/* Write straight into the empty line (an empty item is never made). */}
-                  <BlankRows count={1} onWrite={(text) => ops.add({ kind: "day", date: iso }, toISO(monday), text, tasks.length, { focus: false })} />
+                  <BlankRows count={1} startOnType onWrite={(text) => ops.add({ kind: "day", date: iso }, toISO(monday), text, tasks.length)} />
                   <View style={s.addRow}>
                     <FromMyWeek iso={iso} weekStart={toISO(monday)} ops={ops} />
                   </View>

@@ -264,13 +264,26 @@ export function Rule({ dashed }: { dashed?: boolean }) {
  * don't allow), and a task is only made once something is written (Enter or tapping away).
  * With onAdd (older use), tapping a row calls it.
  */
-export function BlankRows({ count, size = 18, onAdd, onWrite }: { count: number; size?: number; onAdd?: () => void; onWrite?: (text: string) => void }) {
+export function BlankRows({
+  count,
+  size = 18,
+  onAdd,
+  onWrite,
+  startOnType,
+}: {
+  count: number;
+  size?: number;
+  onAdd?: () => void;
+  onWrite?: (text: string) => void;
+  /** The first letter typed makes the item (so its options show while you write); onWrite then gets that letter. */
+  startOnType?: boolean;
+}) {
   if (count <= 0) return null;
   return (
     <>
       {Array.from({ length: count }).map((_, i) =>
         onWrite ? (
-          <DraftRow key={`blank-${i}`} size={size} onWrite={onWrite} />
+          <DraftRow key={`blank-${i}`} size={size} onWrite={onWrite} startOnType={startOnType} />
         ) : (
           <Pressable
             key={`blank-${i}`}
@@ -291,8 +304,22 @@ export function BlankRows({ count, size = 18, onAdd, onWrite }: { count: number;
   );
 }
 
-function DraftRow({ size, onWrite }: { size: number; onWrite: (text: string) => void }) {
+function DraftRow({ size, onWrite, startOnType }: { size: number; onWrite: (text: string) => void; startOnType?: boolean }) {
   const [text, setText] = useState("");
+  if (startOnType)
+    return (
+      <View style={s.blankRow}>
+        <CheckBox size={size} checked={false} faint />
+        <RuleInput
+          value=""
+          onChangeText={(t) => {
+            if (t.trim()) onWrite(t);
+          }}
+          accessibilityLabel="Add a line"
+          style={{ flex: 1, fontSize: size <= 16 ? 13 : 14 }}
+        />
+      </View>
+    );
   const commit = () => {
     const t = text.trim();
     if (t) onWrite(t);

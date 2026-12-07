@@ -1,6 +1,6 @@
 import { addDays, format } from "date-fns";
 import { useEffect, useRef, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import type { TaskRow } from "@/lib/database.types";
 import { fromISO, dayChipLabel, toISO } from "@/lib/dates";
 import { CustomDate } from "./custom-date";
@@ -101,9 +101,14 @@ export function TaskItem({
         onChangeText={(text) => ops.setText(task.id, text)}
         placeholder="task…"
         autoFocus={ops.focusId === task.id}
-        onFocus={() => {
+        onFocus={(e) => {
           if (hideTimer.current) clearTimeout(hideTimer.current);
           setActive(true);
+          // Just made from a blank line: keep typing after the first letter.
+          if (Platform.OS === "web" && ops.focusId === task.id) {
+            const el = e.target as unknown as HTMLInputElement;
+            el.setSelectionRange?.(el.value.length, el.value.length);
+          }
         }}
         onBlur={() => {
           moveTimeOut();
@@ -113,7 +118,12 @@ export function TaskItem({
             if (!task.text.trim() && !task.habit_id) ops.remove(task.id);
           }, 250);
         }}
-        onSubmitEditing={moveTimeOut}
+        onSubmitEditing={() => {
+          moveTimeOut();
+          // Enter: start the next item right below (same place), unless this one is still empty.
+          if (task.text.trim() && !task.habit_id) ops.add(task.task_date ? { kind: "day", date: task.task_date } : task.area ? { kind: "area", area: task.area } : { kind: "loose" }, task.week_start, "", task.position + 1);
+        }}
+        submitBehavior="submit"
         style={[{ flex: 1, fontSize: compact ? 13 : 14 }, shownDone && s.done, tint ? { color: tint } : null, tint && shownDone ? s.tintDone : null]}
       />
       {md ? <Text style={[s.count, md.done && s.done]}>×{md.done ? md.total : md.open}</Text> : null}

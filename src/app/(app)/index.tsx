@@ -203,11 +203,12 @@ export default function WeekScreen() {
                     ...list.filter(isDone).map(taskRow),
                   ];
                   const open = showDone.has(area);
-                  const hidden = Math.max(0, rows.length - AREA_VISIBLE);
+                  const hidden = rows.filter((r, i) => i >= AREA_VISIBLE && !ops.recent.has(String(r.key))).length;
                   return (
                     <>
-                      {open ? rows : rows.slice(0, AREA_VISIBLE)}
-                      <BlankRows count={Math.max(1, AREA_VISIBLE - rows.length)} onWrite={(text) => ops.add({ kind: "area", area }, key, text, list.length, { focus: false })} />
+                      {/* Lines written just now always show (even past the fold), so typing never jumps out of sight. */}
+                      {open ? rows : rows.filter((r, i) => i < AREA_VISIBLE || ops.recent.has(String(r.key)))}
+                      <BlankRows count={Math.max(1, AREA_VISIBLE - rows.length)} startOnType onWrite={(text) => ops.add({ kind: "area", area }, key, text, list.length)} />
                       {hidden ? (
                         <Pressable
                           onPress={() => setShowDone((cur) => { const next = new Set(cur); if (open) next.delete(area); else next.add(area); return next; })}
@@ -359,7 +360,7 @@ function DayBox({ label, iso, isToday, markRef, tasks, events, eventsLoading, on
           ),
         )}
         {/* Always room to write a new task. */}
-        <BlankRows count={blankRowsFor(ev.shown.length + tk.shown.length + shownMeals.length)} size={16} onWrite={(text) => ops.add({ kind: "day", date: iso }, weekStart, text, tasks.length, { focus: false })} />
+        <BlankRows count={blankRowsFor(ev.shown.length + tk.shown.length + shownMeals.length)} size={16} startOnType onWrite={(text) => ops.add({ kind: "day", date: iso }, weekStart, text, tasks.length)} />
       </View>
       {/* Footer: add on the left; what's folded away (opens the day) on the right. */}
       <View style={s.foot}>

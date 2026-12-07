@@ -65,7 +65,16 @@ export function useTaskOps() {
     (fn: (rows: TaskRow[]) => TaskRow[]) => qc.setQueriesData<TaskRow[]>({ queryKey: ["tasks"] }, (rows) => (rows ? fn(rows) : rows)),
     [qc],
   );
-  const invalidate = useCallback(() => qc.invalidateQueries({ queryKey: ["tasks"] }), [qc]);
+  // Text typed but not saved yet (saving waits a moment). A refetch landing in between would show
+  // the old text, so these are put back on top of whatever the refetch brought.
+  const unsaved = useRef<Map<string, string>>(new Map());
+  const invalidate = useCallback(async () => {
+    await qc.invalidateQueries({ queryKey: ["tasks"] });
+    if (unsaved.current.size)
+      qc.setQueriesData<TaskRow[]>({ queryKey: ["tasks"] }, (rows) =>
+        rows?.map((r) => (unsaved.current.has(r.id) ? { ...r, text: unsaved.current.get(r.id)! } : r)),
+      );
+  }, [qc]);
 
   const add = useMutation({
     mutationFn: async (row: Partial<TaskRow> & { id: string; week_start: string }) => {
@@ -108,14 +117,16 @@ export function useTaskOps() {
         const kids = cachedRows().filter((r) => r.parent_id === root).map((r) => r.id);
         eachSlice((rows) => rows.map((r) => (r.id === root || r.parent_id === root ? { ...r, text } : r)));
         id = root;
-        if (kids.length) setTimeout(() => kids.forEach((k) => persist.mutate({ id: k, text })), TEXT_SAVE_MS + 50);
+        unsaved.current.set(id, text);
+        kids.forEach((k) => unsaved.current.set(k, text));
+        if (kids.length) setTimeout(() => kids.forEach((k) => persist.mutate({ id: k, text }, { onSettled: () => unsaved.current.get(k) === text && unsaved.current.delete(k) })), TEXT_SAVE_MS + 50);
         const existing = timers.current.get(id);
         if (existing) clearTimeout(existing);
         timers.current.set(
           id,
           setTimeout(() => {
             timers.current.delete(id);
-            persist.mutate({ id, text });
+            persist.mutate({ id, text }, { onSettled: () => unsaved.current.get(id) === text && unsaved.current.delete(id) });
           }, TEXT_SAVE_MS),
         );
       },
