@@ -92,7 +92,8 @@ export function TaskItem({
       {dayFocus?.focusTaskId === task.id ? <Text style={s.star} accessibilityLabel="Today's focus">★</Text> : null}
       {task.task_time && !hideTime ? (
         <Pressable onPress={() => setTimeSheet(true)} hitSlop={6} accessibilityLabel={`At ${shortTime(task.task_time)}. Change time`}>
-          <Text style={[s.time, compact && { fontSize: 11 }, shownDone && s.done, tint ? { color: tint } : null, tint && shownDone ? s.tintDone : null]}>{shortTime(task.task_time)}</Text>
+          {/* The time stays the checkbox's colour; only the text takes the area colour. */}
+          <Text style={[s.time, compact && { fontSize: 11 }, shownDone && s.done]}>{shortTime(task.task_time)}</Text>
         </Pressable>
       ) : null}
       <RuleInput
