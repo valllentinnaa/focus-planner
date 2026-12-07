@@ -4,7 +4,7 @@ import { differenceInCalendarDays } from "date-fns";
 import { fromISO } from "./dates";
 
 /** Open Clipboard lines above which the nudge shows. */
-export const CLIPBOARD_REVIEW_AT = 50;
+export const CLIPBOARD_REVIEW_AT = 60;
 /** Days between asks. */
 export const CLIPBOARD_REVIEW_GAP = 14;
 
