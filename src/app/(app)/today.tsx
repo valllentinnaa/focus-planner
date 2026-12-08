@@ -286,7 +286,7 @@ export default function TodayScreen() {
               {show("tasks") ? (
                 <>
                   {/* Write straight into the empty line (an empty item is never made). */}
-                  <BlankRows count={1} startOnType onWrite={(text) => ops.add({ kind: "day", date: iso }, toISO(monday), text, tasks.length)} />
+                  <BlankRows count={1} startOnType onWrite={(text, focus) => ops.add({ kind: "day", date: iso }, toISO(monday), text, tasks.length, { focus })} />
                   <View style={s.addRow}>
                     <FromMyWeek iso={iso} weekStart={toISO(monday)} ops={ops} />
                   </View>

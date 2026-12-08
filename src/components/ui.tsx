@@ -274,16 +274,31 @@ export function BlankRows({
   count: number;
   size?: number;
   onAdd?: () => void;
-  onWrite?: (text: string) => void;
+  /** `focus`: move the cursor into the new item (only when it was made from the first letter). */
+  onWrite?: (text: string, focus: boolean) => void;
   /** The first letter typed makes the item (so its options show while you write); onWrite then gets that letter. */
   startOnType?: boolean;
 }) {
-  if (count <= 0) return null;
+  // While you're writing in one, the empty lines don't shrink (the new item takes one above), so
+  // the line you're on — and the phone keyboard — stays put after Enter.
+  const [hold, setHold] = useState(0);
+  const n = Math.max(count, hold);
+  // On touch screens the cursor can't be moved into the new item by the app (the phone keeps the
+  // keyboard on the line you tapped), so there the line saves on Enter instead.
+  const live = startOnType && !TOUCH;
+  if (n <= 0) return null;
   return (
     <>
-      {Array.from({ length: count }).map((_, i) =>
+      {Array.from({ length: n }).map((_, i) =>
         onWrite ? (
-          <DraftRow key={`blank-${i}`} size={size} onWrite={onWrite} startOnType={startOnType} />
+          <DraftRow
+            key={`blank-${i}`}
+            size={size}
+            onWrite={onWrite}
+            startOnType={live}
+            onFocus={() => setHold(n)}
+            onBlur={() => setHold(0)}
+          />
         ) : (
           <Pressable
             key={`blank-${i}`}
@@ -304,7 +319,21 @@ export function BlankRows({
   );
 }
 
-function DraftRow({ size, onWrite, startOnType }: { size: number; onWrite: (text: string) => void; startOnType?: boolean }) {
+const TOUCH = Platform.OS !== "web" || (typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches);
+
+function DraftRow({
+  size,
+  onWrite,
+  startOnType,
+  onFocus,
+  onBlur,
+}: {
+  size: number;
+  onWrite: (text: string, focus: boolean) => void;
+  startOnType?: boolean;
+  onFocus?: () => void;
+  onBlur?: () => void;
+}) {
   const [text, setText] = useState("");
   if (startOnType)
     return (
@@ -313,7 +342,7 @@ function DraftRow({ size, onWrite, startOnType }: { size: number; onWrite: (text
         <RuleInput
           value=""
           onChangeText={(t) => {
-            if (t.trim()) onWrite(t);
+            if (t.trim()) onWrite(t, true);
           }}
           accessibilityLabel="Add a line"
           style={{ flex: 1, fontSize: size <= 16 ? 13 : 14 }}
@@ -322,7 +351,8 @@ function DraftRow({ size, onWrite, startOnType }: { size: number; onWrite: (text
     );
   const commit = () => {
     const t = text.trim();
-    if (t) onWrite(t);
+    // Saved from this line: the cursor stays here for the next one.
+    if (t) onWrite(t, false);
     setText("");
   };
   return (
@@ -332,7 +362,11 @@ function DraftRow({ size, onWrite, startOnType }: { size: number; onWrite: (text
         value={text}
         onChangeText={setText}
         onSubmitEditing={commit}
-        onBlur={commit}
+        onFocus={onFocus}
+        onBlur={() => {
+          commit();
+          onBlur?.();
+        }}
         submitBehavior="submit"
         blurOnSubmit={false}
         accessibilityLabel="Add a line"
