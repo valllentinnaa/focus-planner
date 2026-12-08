@@ -135,6 +135,9 @@ export function useTaskOps() {
         const existing = timers.current.get(id);
         if (existing) clearTimeout(existing);
         timers.current.delete(id);
+        // This change carries the text now: forget the older typed text, or the refresh after
+        // saving would put it back (e.g. "16:30 Karfiol" over "Karfiol").
+        if (text !== undefined) unsaved.current.delete(id);
         const change = { task_time: time, ...(text !== undefined ? { text } : {}) };
         eachSlice((rows) => rows.map((r) => (r.id === id ? { ...r, ...change } : r)));
         persist.mutate({ id, ...change }, { onSettled: invalidate });
