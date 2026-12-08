@@ -1,6 +1,6 @@
 import { addDays, format } from "date-fns";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useDaily, type DailyDoc } from "@/data/daily";
 import { useSettings } from "@/data/profile";
@@ -35,11 +35,26 @@ type TextKey = Exclude<keyof DailyDoc, "custom" | "focusDone" | "focusTaskId">;
 /** Rows "Your day" shows before folding the rest into "+N more". */
 const DAY_VISIBLE = 15;
 
+// The first time Today renders after the page loads (fresh open or reload).
+let opened = false;
+function firstOpen() {
+  if (opened) return false;
+  opened = true;
+  return true;
+}
+
 export default function TodayScreen() {
   const router = useRouter();
   const wide = useIsWide();
   const { date: param } = useLocalSearchParams<{ date?: string }>();
-  const iso = isISODate(param) ? param : toISO(new Date());
+  const todayISO = toISO(new Date());
+  // Opening or reloading the page on an old day (the address still says yesterday) shows today.
+  // A day you browse to inside the app stays.
+  const [stale] = useState(() => firstOpen() && isISODate(param) && param < todayISO);
+  useEffect(() => {
+    if (stale) router.setParams({ date: undefined });
+  }, [stale, router]);
+  const iso = isISODate(param) && !(stale && param < todayISO) ? param : todayISO;
   const goTo = (next: string) => router.setParams({ date: next });
 
   const date = fromISO(iso);
@@ -180,7 +195,7 @@ export default function TodayScreen() {
     <DayFocusLink.Provider value={dayFocusLink}>
     <Screen>
       <PageTitle
-        eyebrow="Today"
+        eyebrow={iso === todayISO ? "Today" : format(date, "EEEE")}
         title="Daily Journal"
         right={
           <View style={{ gap: space.sm, alignItems: wide ? "flex-end" : "flex-start" }}>
