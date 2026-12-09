@@ -123,10 +123,17 @@ export function TaskItem({
           // Enter: start the next item right below (same place), unless this one is still empty.
           if (task.text.trim() && !task.habit_id) ops.add(task.task_date ? { kind: "day", date: task.task_date } : task.area ? { kind: "area", area: task.area } : { kind: "loose" }, task.week_start, "", task.position + 1);
         }}
-        // Long items wrap onto more lines; Enter still finishes (and starts the next item).
+        // Long items: the whole text while you're on it. Otherwise a day box (narrow, esp. on a
+        // phone) keeps each item to one line, and lists to at most two. Enter still finishes.
         autoGrow
         blurOnSubmit
-        style={[{ flex: 1, fontSize: compact ? 13 : 14 }, shownDone && s.done, tint ? { color: tint } : null, tint && shownDone ? s.tintDone : null]}
+        style={[
+          { flex: 1, fontSize: compact ? 13 : 14 },
+          !active && (compact ? s.oneLine : s.twoLines),
+          shownDone && s.done,
+          tint ? { color: tint } : null,
+          tint && shownDone ? s.tintDone : null,
+        ]}
       />
       {md ? <Text style={[s.count, md.done && s.done]}>×{md.done ? md.total : md.open}</Text> : null}
       {showDay && pickedDays.length ? (
@@ -325,6 +332,9 @@ export function TimeSheet({ initial, title, onClose, onSave }: { initial: string
 }
 
 const s = StyleSheet.create({
+  // Text box is 20px lines + 8px padding + 1px rule.
+  oneLine: { maxHeight: 29, overflow: "hidden", ...(Platform.OS === "web" ? ({ whiteSpace: "nowrap" } as object) : null) },
+  twoLines: { maxHeight: 49, overflow: "hidden" },
   count: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.gold, fontVariant: ["tabular-nums"] },
   tintDone: { opacity: 0.65 },
   time: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 0.5, color: colors.gold, fontVariant: ["tabular-nums"] },
