@@ -32,7 +32,8 @@ function useTaskSlice(part: readonly unknown[], build: (b: Builder) => Builder, 
 /** Every task owned by a given week (area items, loose items and day items for that week). */
 export function useWeekTasks(weekStart: string) {
   const q = useTaskSlice(["week", weekStart], (b) => b.eq("week_start", weekStart));
-  return { tasks: (q.data ?? []) as TaskRow[], loading: q.isLoading };
+  // pending: nothing loaded yet, including while the cache is still being restored at launch.
+  return { tasks: (q.data ?? []) as TaskRow[], loading: q.isLoading, pending: q.isPending };
 }
 
 /** Tasks scheduled to a specific day (shared by the Week day box and the Daily screen). */

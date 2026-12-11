@@ -1,17 +1,33 @@
 import type { TaskRow } from "./database.types";
-import { pickHighlights, shouldShowWeekReview, topArea, weekSummary } from "./week-review";
+import { completeWeekButton, openOnLastWeek, pickHighlights, topArea, weekBefore, weekSummary } from "./week-review";
 
 const t = (id: string, over: Partial<TaskRow>): TaskRow =>
   ({ id, user_id: "u", text: id, done: false, week_start: "2026-11-30", area: null, task_date: null, position: 0, created_at: "", updated_at: "", ...over }) as TaskRow;
 
 describe("week review", () => {
-  it("shows on Sunday from 8:00, once, for the current week only", () => {
-    const sun9 = new Date(2026, 11, 6, 9);
-    expect(shouldShowWeekReview(sun9, "2026-11-30", "2026-11-30", false)).toBe(true);
-    expect(shouldShowWeekReview(new Date(2026, 11, 6, 7), "2026-11-30", "2026-11-30", false)).toBe(false);
-    expect(shouldShowWeekReview(new Date(2026, 11, 5, 20), "2026-11-30", "2026-11-30", false)).toBe(false);
-    expect(shouldShowWeekReview(sun9, "2026-11-30", "2026-11-30", true)).toBe(false);
-    expect(shouldShowWeekReview(sun9, "2026-11-23", "2026-11-30", false)).toBe(false);
+  it("Complete week: this week, highlighted on Sunday and on an unfinished last week", () => {
+    const wed = new Date(2026, 11, 9, 10);
+    const sun = new Date(2026, 11, 13, 10);
+    expect(completeWeekButton(wed, "2026-12-07", "2026-12-07", false)).toBe("show");
+    expect(completeWeekButton(sun, "2026-12-07", "2026-12-07", false)).toBe("highlight");
+    expect(completeWeekButton(wed, "2026-11-30", "2026-12-07", false)).toBe("highlight");
+    expect(completeWeekButton(wed, "2026-11-30", "2026-12-07", true)).toBe("hidden");
+    expect(completeWeekButton(wed, "2026-12-07", "2026-12-07", true)).toBe("hidden");
+    expect(completeWeekButton(wed, "2026-11-23", "2026-12-07", false)).toBe("hidden");
+    expect(completeWeekButton(wed, "2026-12-14", "2026-12-07", false)).toBe("hidden");
+  });
+
+  it("weekBefore crosses months and years", () => {
+    expect(weekBefore("2026-12-07")).toBe("2026-11-30");
+    expect(weekBefore("2027-01-04")).toBe("2026-12-28");
+  });
+
+  it("opens on last week once a day, only when it was planned and not completed", () => {
+    expect(openOnLastWeek(false, true, null, "2026-12-08")).toBe(true);
+    expect(openOnLastWeek(false, true, "2026-12-08", "2026-12-08")).toBe(false);
+    expect(openOnLastWeek(false, true, "2026-12-07", "2026-12-08")).toBe(true);
+    expect(openOnLastWeek(true, true, null, "2026-12-08")).toBe(false);
+    expect(openOnLastWeek(false, false, null, "2026-12-08")).toBe(false);
   });
 
   it("counts real items once, by day", () => {
