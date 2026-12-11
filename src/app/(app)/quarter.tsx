@@ -1,5 +1,5 @@
 import { addDays, format } from "date-fns";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useCurrentQuarter, useGoals, useOpenGoals } from "@/data/quarter";
 import { fromISO, mondayOf, toISO } from "@/lib/dates";
@@ -13,6 +13,7 @@ import { HabitScheduleSheet } from "@/components/habit-schedule";
 import { ArrowRight, ChevronRight } from "lucide-react-native";
 import { useDisclosure } from "@/components/use-disclosure";
 import { QuarterComplete } from "@/components/quarter-complete";
+import { GrandFinale } from "@/components/grand-finale";
 import { VisionBoard } from "@/components/vision-board";
 import { FocusCard, FocusInput } from "@/components/focus-card";
 import { colors, fonts, space } from "@/theme/tokens";
@@ -27,6 +28,9 @@ export default function QuarterScreen() {
   const wide = useIsWide();
   const { quarter: current, next, openNext, opening, saveNext, loading, save, startNext } = useCurrentQuarter();
   const [completing, setCompleting] = useState(false);
+  // Completing a 12W opens with The Grand Finale, then the results.
+  const [finale, setFinale] = useState(false);
+  const endFinale = useCallback(() => setFinale(false), []);
   // Viewing the next 12W (planned ahead); the current one stays active.
   const [viewNext, setViewNext] = useState(false);
   const planning = viewNext && !!next;
@@ -88,7 +92,10 @@ export default function QuarterScreen() {
               </OutlineButton>
             )}
             {!planning && quarter && canCompleteCycle(quarter.start_date, new Date()) ? (
-              <OutlineButton gold onPress={() => setCompleting(true)}>Complete 12W</OutlineButton>
+              <OutlineButton gold onPress={() => {
+                setFinale(true);
+                setCompleting(true);
+              }}>Complete 12W</OutlineButton>
             ) : null}
           </View>
         }
@@ -99,7 +106,8 @@ export default function QuarterScreen() {
       ) : null}
       {openError ? <Text style={s.error}>{openError}</Text> : null}
 
-      {current && completing ? (
+      {current && completing && finale ? <GrandFinale onDone={endFinale} /> : null}
+      {current && completing && !finale ? (
         <QuarterComplete
           visible
           quarter={current}
