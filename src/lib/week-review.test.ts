@@ -1,5 +1,5 @@
 import type { TaskRow } from "./database.types";
-import { pickHighlights, shouldShowWeekReview, weekSummary } from "./week-review";
+import { pickHighlights, shouldShowWeekReview, topArea, weekSummary } from "./week-review";
 
 const t = (id: string, over: Partial<TaskRow>): TaskRow =>
   ({ id, user_id: "u", text: id, done: false, week_start: "2026-11-30", area: null, task_date: null, position: 0, created_at: "", updated_at: "", ...over }) as TaskRow;
@@ -42,5 +42,16 @@ describe("pickHighlights", () => {
       t("g", { area: "work", text: "Launch beta" }),
     ];
     expect(pickHighlights(done, ["Launch Beta"], 4)).toEqual(["Pilates", "Launch beta", "Invoice", "Call mum"]);
+  });
+});
+
+describe("topArea", () => {
+  it("picks the area with the most done", () => {
+    expect(topArea([{ area: "personal" }, { area: "personal" }, { area: "work" }])).toBe("personal");
+    expect(topArea([{ area: "work" }, { area: "work" }, { area: "development" }])).toBe("work");
+  });
+  it("tie or nothing filed: Personal development", () => {
+    expect(topArea([{ area: "personal" }, { area: "development" }])).toBe("development");
+    expect(topArea([{ area: null }])).toBe("development");
   });
 });

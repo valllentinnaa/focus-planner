@@ -4,7 +4,7 @@
 // A thin burgundy line along the bottom fills while the moment plays.
 import { useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import type { WeekSummary } from "@/lib/week-review";
+import { topArea, type WeekSummary } from "@/lib/week-review";
 import { fonts, space } from "@/theme/tokens";
 import { BloomingFlower } from "./week-review-flower";
 
@@ -91,7 +91,7 @@ export function WeekReview({
 
         <View style={s.stage}>
           <Text style={s.eyebrow}>A week of growth</Text>
-          <BloomingFlower size={flower} still={reduce} delay={200} />
+          <BloomingFlower size={flower} still={reduce} delay={200} area={topArea(summary.doneItems)} />
         </View>
 
         <View style={s.bottom}>

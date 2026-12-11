@@ -48,3 +48,11 @@ export function pickHighlights(done: TaskRow[], twelveWeekTexts: string[], limit
   for (let i = 0; out.length < limit && byArea.some((l) => l.length > i); i++) byArea.forEach((l) => l[i] && take(l[i]!));
   return out;
 }
+
+/** The life area with the most finished items this week (sets which celebration plays). */
+export function topArea(done: Pick<TaskRow, "area">[]): "personal" | "work" | "development" {
+  const n = { personal: 0, work: 0, development: 0 };
+  for (const t of done) if (t.area && t.area in n) n[t.area as keyof typeof n] += 1;
+  // A tie (or nothing filed) goes to Personal development, then Personal life.
+  return (["development", "personal", "work"] as const).reduce((best, a) => (n[a] > n[best] ? a : best), "development");
+}
