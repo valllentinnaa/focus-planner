@@ -194,9 +194,9 @@ export default function WeekScreen() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setCompleting(true)}
-                style={({ pressed }) => [s.complete, completeButton === "highlight" && s.completeOn, pressed && { opacity: 0.6 }]}
+                style={({ pressed }) => [s.complete, pressed && { opacity: 0.6 }]}
               >
-                <Text style={[s.completeText, completeButton === "highlight" && s.completeTextOn]}>Complete week</Text>
+                <Text style={s.completeText}>Complete week</Text>
               </Pressable>
             ) : null}
           </View>
@@ -457,11 +457,9 @@ function writeShownOn(iso: string) {
 const s = StyleSheet.create({
   doneToggle: { alignSelf: "flex-end", paddingVertical: 4 },
   titleRight: { gap: space.sm, alignItems: "flex-start" },
-  // "Complete week": burgundy outline; filled burgundy when it's time (Sunday, or last week left open).
-  complete: { borderWidth: 1, borderColor: colors.wineLine, borderRadius: 6, paddingVertical: 6, paddingHorizontal: 14 },
-  completeOn: { backgroundColor: colors.wineFill },
-  completeText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: colors.wineText },
-  completeTextOn: { color: colors.onWine },
+  // "Complete week": a filled wine button, its right edge lined up with the day boxes below.
+  complete: { alignSelf: "flex-end", backgroundColor: colors.wineFill, borderWidth: 1, borderColor: colors.wineLine, borderRadius: 6, paddingVertical: 6, paddingHorizontal: 14 },
+  completeText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: colors.onWine },
   themeReminder: { borderLeftWidth: 2, borderLeftColor: colors.gold, paddingLeft: space.md, paddingVertical: 2, gap: 2 },
   themeReminderLabel: { fontFamily: fonts.sans, fontSize: 9, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },
   themeReminderText: { fontFamily: fonts.displayItalic, fontSize: 18, color: colors.gold },
