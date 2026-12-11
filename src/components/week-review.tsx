@@ -1,4 +1,4 @@
-// Sunday's week review: "A week of growth". On a warm blush page a flower blooms and keeps
+// Sunday's week review: "A week of growth / flow / focus" (by the area finished most). On a warm blush page a flower blooms and keeps
 // turning slowly; the number of things you did counts up beneath it; "Look how far you've come."
 // The round arrow moves on — to planning next week if it's still empty, otherwise back to the week.
 // A thin burgundy line along the bottom fills while the moment plays.
@@ -18,10 +18,10 @@ const INK = "#2f2622";
  * (Personal development), cool lavender for the periwinkle flow (Personal life), cool mist grey
  * for the glass rise (Work life) — glass needs a slightly deeper, cooler page to show. The thin line along the bottom takes the accent.
  */
-const SCENES: Record<ReturnType<typeof topArea>, { base: string; light: string; edge: string; accent: string }> = {
-  development: { base: "#f3e5de", light: "#fbf1ea", edge: "#ead8cf", accent: "#7d2a3a" },
-  personal: { base: "#eeeaf1", light: "#f5f3f5", edge: "#dcd5e3", accent: "#6e70a8" },
-  work: { base: "#dfe2e6", light: "#eef0f2", edge: "#cdd2d8", accent: "#6b7684" },
+const SCENES: Record<ReturnType<typeof topArea>, { title: string; base: string; light: string; edge: string; accent: string }> = {
+  development: { title: "A week of growth", base: "#f3e5de", light: "#fbf1ea", edge: "#ead8cf", accent: "#7d2a3a" },
+  personal: { title: "A week of flow", base: "#eeeaf1", light: "#f5f3f5", edge: "#dcd5e3", accent: "#6e70a8" },
+  work: { title: "A week of focus", base: "#dfe2e6", light: "#eef0f2", edge: "#cdd2d8", accent: "#6b7684" },
 };
 /** A classic bookish serif with a real bold, for the big number and lines. */
 const EDITORIAL = web ? 'Georgia, "Times New Roman", serif' : "Georgia";
@@ -107,7 +107,7 @@ export function WeekReview({
         </View>
 
         <View style={s.stage}>
-          <Text style={s.eyebrow}>A week of growth</Text>
+          <Text style={s.eyebrow}>{scene.title}</Text>
           <BloomingFlower size={flower} still={reduce} delay={200} area={area} />
         </View>
 
