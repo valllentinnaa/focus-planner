@@ -13,6 +13,11 @@ export const palettes = {
     mutedForeground: "#8b857a",
     destructive: "#c45c5c",
     burgundy: "#7d2a3a",
+    // "Complete week": fill, outline, outline text, text on the fill.
+    wineFill: "#7d2a3a",
+    wineLine: "#7d2a3a",
+    wineText: "#7d2a3a",
+    onWine: "#ede9e0",
     white: "#ffffff",
     // Life-area swatches (Today colours) — soft, ink-friendly.
     sage: "#7f9a7a",
@@ -34,6 +39,11 @@ export const palettes = {
     mutedForeground: "#9d9587",
     destructive: "#de7b7b",
     burgundy: "#d98a98",
+    // Deep claret on dark: quieter than a bright pink.
+    wineFill: "#5e2230",
+    wineLine: "#84394a",
+    wineText: "#c08a95",
+    onWine: "#ecccd2",
     white: "#ffffff",
     sage: "#9db896",
     sky: "#93b0cc",
