@@ -335,14 +335,20 @@ function DraftRow({
   onBlur?: () => void;
 }) {
   const [text, setText] = useState("");
+  // Live line: the first letter hands over to the new item (which takes the cursor). The line then
+  // starts fresh (new key), so it can't hand over twice or keep stray letters.
+  const [round, setRound] = useState(0);
   if (startOnType)
     return (
       <View style={s.blankRow}>
         <CheckBox size={size} checked={false} faint />
         <RuleInput
+          key={round}
           value=""
           onChangeText={(t) => {
-            if (t.trim()) onWrite(t, true);
+            if (!t.trim()) return;
+            onWrite(t, true);
+            setRound((r) => r + 1);
           }}
           accessibilityLabel="Add a line"
           style={{ flex: 1, fontSize: size <= 16 ? 13 : 14 }}

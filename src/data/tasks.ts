@@ -49,6 +49,7 @@ export function useMonthTasks(firstMonday: string, lastMonday: string) {
 
 export function useTaskOps() {
   const qc = useQueryClient();
+  const userId = useUserId();
   const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   // Id of a task just created from this screen, so its input can take focus once.
   const [focusId, setFocusId] = useState<string | null>(null);
@@ -84,6 +85,15 @@ export function useTaskOps() {
     onSettled: invalidate,
   });
 
+  // Rows being inserted: their typed text waits for the insert to land before it's saved (an
+  // update that arrives first would find no row and be lost — the "k" instead of "kupane" bug).
+  const pending = useRef<Map<string, Promise<unknown>>>(new Map());
+  const afterInsert = (id: string, fn: () => void) => {
+    const p = pending.current.get(id);
+    if (p) p.then(fn, () => undefined);
+    else fn();
+  };
+
   const persist = useMutation({
     mutationFn: async ({ id, ...change }: Partial<TaskRow> & { id: string }) => {
       const { error } = await rawDb.from("tasks").update(change as never).eq("id", id);
@@ -105,7 +115,21 @@ export function useTaskOps() {
       add(placement: Placement, weekStart: string, text = "", position = 0, opts: { done?: boolean; wasFocus?: boolean; focus?: boolean } = {}) {
         const id = Crypto.randomUUID();
         const cols = placementColumns(placement, weekStart);
-        add.mutate({ id, text, done: !!opts.done, position, ...(opts.wasFocus ? { was_focus: true } : {}), ...cols });
+        const row = { id, text, done: !!opts.done, position, ...(opts.wasFocus ? { was_focus: true } : {}), ...cols };
+        // Show it straight away (no waiting for the server), so a new line is there to type into.
+        const now = new Date().toISOString();
+        const shown = { task_time: null, parent_id: null, ...row, user_id: userId, created_at: now, updated_at: now } as TaskRow;
+        for (const [key, rows] of qc.getQueriesData<TaskRow[]>({ queryKey: ["tasks"] })) {
+          const [, , kind, a, b] = key as unknown[];
+          const fits =
+            (kind === "week" && a === shown.week_start) ||
+            (kind === "day" && a === shown.task_date) ||
+            (kind === "month" && typeof a === "string" && typeof b === "string" && shown.week_start >= a && shown.week_start <= b);
+          if (fits && rows && !rows.some((r) => r.id === id)) qc.setQueryData<TaskRow[]>(key, [...rows, shown]);
+        }
+        const p = add.mutateAsync(row);
+        pending.current.set(id, p);
+        p.catch(() => undefined).finally(() => pending.current.delete(id));
         if (!opts.done) setRecent((r) => new Set(r).add(id));
         if (!opts.done && opts.focus !== false) setFocusId(id); // a new empty line gets the cursor; a filed done one or one written in a blank row doesn't
         return id;
@@ -119,14 +143,14 @@ export function useTaskOps() {
         id = root;
         unsaved.current.set(id, text);
         kids.forEach((k) => unsaved.current.set(k, text));
-        if (kids.length) setTimeout(() => kids.forEach((k) => persist.mutate({ id: k, text }, { onSettled: () => unsaved.current.get(k) === text && unsaved.current.delete(k) })), TEXT_SAVE_MS + 50);
+        if (kids.length) setTimeout(() => kids.forEach((k) => afterInsert(k, () => persist.mutate({ id: k, text }, { onSettled: () => unsaved.current.get(k) === text && unsaved.current.delete(k) }))), TEXT_SAVE_MS + 50);
         const existing = timers.current.get(id);
         if (existing) clearTimeout(existing);
         timers.current.set(
           id,
           setTimeout(() => {
             timers.current.delete(id);
-            persist.mutate({ id, text }, { onSettled: () => unsaved.current.get(id) === text && unsaved.current.delete(id) });
+            afterInsert(id, () => persist.mutate({ id, text }, { onSettled: () => unsaved.current.get(id) === text && unsaved.current.delete(id) }));
           }, TEXT_SAVE_MS),
         );
       },
@@ -140,7 +164,7 @@ export function useTaskOps() {
         if (text !== undefined) unsaved.current.delete(id);
         const change = { task_time: time, ...(text !== undefined ? { text } : {}) };
         eachSlice((rows) => rows.map((r) => (r.id === id ? { ...r, ...change } : r)));
-        persist.mutate({ id, ...change }, { onSettled: invalidate });
+        afterInsert(id, () => persist.mutate({ id, ...change }, { onSettled: invalidate }));
       },
       setDone(id: string, done: boolean): void {
         const all = cachedRows();
@@ -294,7 +318,7 @@ export function useTaskOps() {
       nextDay: (date: string) => toISO(addDays(fromISO(date), 1)),
       mondayOfISO: (date: string) => toISO(mondayOf(fromISO(date))),
     }),
-    [add, persist, del, eachSlice, invalidate, cachedRows],
+    [add, persist, del, eachSlice, invalidate, cachedRows, qc, userId],
   );
 
   return useMemo(() => ({ ...ops, focusId, recent }), [ops, focusId, recent]);
