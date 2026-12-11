@@ -13,7 +13,16 @@ const web = Platform.OS === "web";
 const MOMENT_MS = 6000;
 // The scene keeps its own warm colours in light and dark mode.
 const INK = "#2f2622";
-const BURGUNDY = "#7d2a3a";
+/**
+ * Each celebration's page colour, matched to its sculpture: warm blush for the burgundy bloom
+ * (Personal development), cool lavender for the periwinkle flow (Personal life), soft champagne
+ * for the white-gold rise (Work life). The thin line along the bottom takes the accent.
+ */
+const SCENES: Record<ReturnType<typeof topArea>, { base: string; light: string; edge: string; accent: string }> = {
+  development: { base: "#f3e5de", light: "#fbf1ea", edge: "#ead8cf", accent: "#7d2a3a" },
+  personal: { base: "#eeeaf1", light: "#f5f3f5", edge: "#dcd5e3", accent: "#6e70a8" },
+  work: { base: "#f2ede4", light: "#f9f6f0", edge: "#e5ddd0", accent: "#9a8455" },
+};
 /** A classic bookish serif with a real bold, for the big number and lines. */
 const EDITORIAL = web ? 'Georgia, "Times New Roman", serif' : "Georgia";
 
@@ -80,10 +89,18 @@ export function WeekReview({
   const count = useCountUp(summary.done, reduce ? 0 : 900);
   const line = useAppear(0, reduce ? 1 : MOMENT_MS);
   const next = nextWeekEmpty ? onPlanNext : onClose;
+  const area = topArea(summary.doneItems);
+  const scene = SCENES[area];
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <View style={s.page}>
+      <View
+        style={[
+          s.page,
+          { backgroundColor: scene.base },
+          web ? ({ backgroundImage: `radial-gradient(ellipse at 50% 30%, ${scene.light} 0%, ${scene.base} 45%, ${scene.edge} 100%)` } as object) : null,
+        ]}
+      >
         <View style={s.top}>
           <Text style={s.brand}>Focus Planner</Text>
           {weekNo ? <Text style={s.brand}>{weekNo} / 12</Text> : null}
@@ -91,7 +108,7 @@ export function WeekReview({
 
         <View style={s.stage}>
           <Text style={s.eyebrow}>A week of growth</Text>
-          <BloomingFlower size={flower} still={reduce} delay={200} area={topArea(summary.doneItems)} />
+          <BloomingFlower size={flower} still={reduce} delay={200} area={area} />
         </View>
 
         <View style={s.bottom}>
@@ -116,7 +133,7 @@ export function WeekReview({
           </Rise>
         </View>
 
-        <Animated.View style={[s.progress, { width: line.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }) }]} />
+        <Animated.View style={[s.progress, { backgroundColor: scene.accent }, { width: line.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }) }]} />
       </View>
     </Modal>
   );
@@ -125,12 +142,10 @@ export function WeekReview({
 const s = StyleSheet.create({
   page: {
     flex: 1,
-    backgroundColor: "#f3e5de",
     overflow: "hidden",
     paddingHorizontal: space.xl,
     paddingTop: space.xl,
     paddingBottom: space.xl,
-    ...(web ? ({ backgroundImage: "radial-gradient(ellipse at 60% 30%, #fbf1ea 0%, #f3e5de 45%, #ead8cf 100%)" } as object) : null),
   },
   top: { flexDirection: "row", justifyContent: "space-between" },
   brand: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 3, textTransform: "uppercase", color: INK },
@@ -154,7 +169,7 @@ const s = StyleSheet.create({
     justifyContent: "center",
     ...(web ? ({ outlineStyle: "none", transitionDuration: "200ms", transitionProperty: "background-color, transform" } as object) : null),
   },
-  arrowOn: { backgroundColor: "rgba(125,42,58,0.08)", transform: [{ scale: 1.05 }] },
+  arrowOn: { backgroundColor: "rgba(47,38,34,0.06)", transform: [{ scale: 1.05 }] },
   arrowText: { fontSize: 20, color: INK },
-  progress: { position: "absolute", left: 0, bottom: 0, height: 2, backgroundColor: BURGUNDY },
+  progress: { position: "absolute", left: 0, bottom: 0, height: 2 },
 });
