@@ -73,23 +73,25 @@ export function useDocument<T extends DocTable, Doc extends object>(opts: {
   const doc = draft && draft.key === opts.keyValue ? draft.doc : serverDoc;
   const [dirty, setDirty] = useState(false);
 
+  // Each save carries the key it was made for: an edit made just before moving to another week /
+  // day still saves to the one it was made on, never to the one now on screen.
   const save = useMutation({
-    mutationFn: async (next: Doc) => {
+    mutationFn: async ({ key, doc: next }: { key: string; doc: Doc }) => {
       return (await saveRow(rawDb, {
         table: opts.table,
         keyColumn: opts.keyColumn as string,
-        keyValue: opts.keyValue,
+        keyValue: key,
         columns: opts.toRow(next) as Record<string, unknown>,
         conflictColumns: opts.conflictColumns,
         updateOnly: opts.updateOnly,
       })) as unknown as Tables[T]["Row"];
     },
-    onSuccess: (row) => qc.setQueryData(queryKey, row),
+    onSuccess: (row, { key }) => qc.setQueryData([opts.table, userId, key], row),
     onSettled: () => setDirty(false),
   });
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pending = useRef<Doc | null>(null);
+  const pending = useRef<{ key: string; doc: Doc } | null>(null);
   const flush = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
@@ -104,10 +106,12 @@ export function useDocument<T extends DocTable, Doc extends object>(opts: {
 
   const patch = useCallback(
     (change: Partial<Doc> | ((cur: Doc) => Doc)) => {
+      // A pending edit for another key goes out now rather than being replaced.
+      if (pending.current && pending.current.key !== opts.keyValue) flush();
       setDraft((cur) => {
         const base = cur && cur.key === opts.keyValue ? cur.doc : serverDoc;
         const next = typeof change === "function" ? change(base) : { ...base, ...change };
-        pending.current = next;
+        pending.current = { key: opts.keyValue, doc: next };
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(flush, SAVE_DELAY_MS);
         return { key: opts.keyValue, doc: next };
