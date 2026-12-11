@@ -135,7 +135,7 @@ const s = StyleSheet.create({
   top: { flexDirection: "row", justifyContent: "space-between" },
   brand: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 3, textTransform: "uppercase", color: INK },
   stage: { flex: 1, alignItems: "center", justifyContent: "center" },
-  eyebrow: { position: "absolute", top: "14%", zIndex: 2, fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 3.2, textTransform: "uppercase", color: INK },
+  eyebrow: { marginBottom: space.sm, fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 3.2, textTransform: "uppercase", color: INK },
   bottom: { width: "100%", maxWidth: 1100, alignSelf: "center" },
   countRow: { flexDirection: "row", alignItems: "flex-end", gap: 10 },
   // Big, heavy editorial serif for the number.

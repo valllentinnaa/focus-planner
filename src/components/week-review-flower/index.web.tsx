@@ -1,6 +1,6 @@
 // The week-review centrepiece (web): a supplied transparent animation, played once over the page,
 // then holding on the last frame. Which one depends on the life area finished most this week:
-//   Personal development → "inner bloom", Personal life → "the flow", Work life → (coming; inner bloom for now).
+//   Personal development → "inner bloom", Personal life → "the flow", Work life → "the rise".
 // The text, count and buttons are separate.
 // - Chrome, Edge, Firefox: the original transparent WebM.
 // - Safari / iPhone (no transparent WebM): the same frames as a transparent animated WebP.
@@ -9,7 +9,7 @@ import { createElement } from "react";
 
 export type ReviewArea = "personal" | "work" | "development";
 /** Files in public/week-review/: <name>.webm, <name>.webp (Safari), <name>-still.png. */
-const ART: Record<ReviewArea, string> = { development: "bloom", personal: "flow", work: "bloom" };
+const ART: Record<ReviewArea, string> = { development: "bloom", personal: "flow", work: "rise" };
 
 /** Safari (Mac and every iPhone browser) can't show a transparent WebM. */
 function needsFallback() {
