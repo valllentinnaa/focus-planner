@@ -15,13 +15,13 @@ const MOMENT_MS = 6000;
 const INK = "#2f2622";
 /**
  * Each celebration's page colour, matched to its sculpture: warm blush for the burgundy bloom
- * (Personal development), cool lavender for the periwinkle flow (Personal life), soft champagne
- * for the white-gold rise (Work life). The thin line along the bottom takes the accent.
+ * (Personal development), cool lavender for the periwinkle flow (Personal life), cool mist grey
+ * for the glass rise (Work life) — glass needs a slightly deeper, cooler page to show. The thin line along the bottom takes the accent.
  */
 const SCENES: Record<ReturnType<typeof topArea>, { base: string; light: string; edge: string; accent: string }> = {
   development: { base: "#f3e5de", light: "#fbf1ea", edge: "#ead8cf", accent: "#7d2a3a" },
   personal: { base: "#eeeaf1", light: "#f5f3f5", edge: "#dcd5e3", accent: "#6e70a8" },
-  work: { base: "#f2ede4", light: "#f9f6f0", edge: "#e5ddd0", accent: "#9a8455" },
+  work: { base: "#dfe2e6", light: "#eef0f2", edge: "#cdd2d8", accent: "#6b7684" },
 };
 /** A classic bookish serif with a real bold, for the big number and lines. */
 const EDITORIAL = web ? 'Georgia, "Times New Roman", serif' : "Georgia";
