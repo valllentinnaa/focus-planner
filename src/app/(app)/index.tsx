@@ -34,7 +34,7 @@ import { NewWeekDialog } from "@/components/new-week-dialog";
 import { ClipboardNudge } from "@/components/clipboard-nudge";
 import { CheckinNudge } from "@/components/checkin/nudge";
 import { WeekReview } from "@/components/week-review";
-import { shouldShowWeekReview, weekSummary } from "@/lib/week-review";
+import { completeWeekButton, openOnLastWeek, weekBefore, weekSummary } from "@/lib/week-review";
 
 const NO_TASKS: TaskRow[] = [];
 
@@ -66,15 +66,27 @@ export default function WeekScreen() {
   const { quarter } = useCurrentQuarter();
   const todayISO = toISO(new Date());
 
-  // Opening the app: on a phone, Today first when it's enabled; on a computer, the Week
-  // (only on launch — tapping Week stays here, and a reload keeps you where you were).
+  // Opening the app: last week first if it was planned but never completed (once a day, with the
+  // "Complete week" button highlighted); otherwise on a phone, Today first when it's enabled; on a
+  // computer, the Week (only on launch — tapping Week stays here, and a reload keeps you where you were).
+  const [lastKey] = useState(() => weekBefore(weekKey(new Date())));
+  const lastWeek = useWeek(lastKey);
+  const lastTasks = useWeekTasks(lastKey);
   const resolved = useRef(false);
   useEffect(() => {
-    if (resolved.current || settingsLoading) return;
+    if (resolved.current || settingsLoading || lastWeek.loading || lastTasks.pending) return;
     resolved.current = true;
     if (!claimLaunchOpening()) return;
+    const today = toISO(new Date());
+    if (openOnLastWeek(lastWeek.doc.reviewSeen, lastTasks.tasks.some((t) => t.text.trim()), readShownOn(), today)) {
+      writeShownOn(today);
+      // A one-time launch decision that waits for last week's data, so it can't be set up front.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setWeekStart(fromISO(lastKey));
+      return;
+    }
     if (launchDestination(settings.showDaily, wide) === "today") router.replace("/today");
-  }, [settingsLoading, settings.showDaily, wide, router]);
+  }, [settingsLoading, settings.showDaily, wide, router, lastWeek.loading, lastWeek.doc.reviewSeen, lastTasks.pending, lastTasks.tasks, lastKey]);
 
   // Otherwise: today's box is in view straight away, without scrolling for it.
   const todayBox = useRef<ComponentRef<typeof View>>(null);
@@ -82,18 +94,22 @@ export default function WeekScreen() {
 
   const qWeek = quarter ? quarterWeekNumber(quarter.start_date, weekStart) : null;
 
-  // Sunday's "Week N, completed" (once per week; ?review=1 opens it any time to look again).
+  // "Complete week": the week's celebration, then on to planning the next week.
+  // (?review=1 opens the celebration any time, just to look again.)
   const params = useLocalSearchParams<{ review?: string }>();
   const nextKey = weekKey(addWeeks(weekStart, 1));
   const nextWeek = useWeekTasks(nextKey);
-  const [reviewClosed, setReviewClosed] = useState(false);
-  const reviewOpen =
-    !reviewClosed &&
-    !tasksLoading &&
-    (params.review === "1" || shouldShowWeekReview(new Date(), key, weekKey(new Date()), doc.reviewSeen));
+  const [completing, setCompleting] = useState(false);
+  const [replayClosed, setReplayClosed] = useState(false);
+  const replay = params.review === "1" && !replayClosed;
+  const reviewOpen = !tasksLoading && (completing || replay);
+  const completeButton = completeWeekButton(new Date(), key, weekKey(new Date()), doc.reviewSeen);
   const closeReview = () => {
-    setReviewClosed(true);
+    setReplayClosed(true);
+    if (!completing) return;
+    setCompleting(false);
     if (!doc.reviewSeen) patch({ reviewSeen: true });
+    setWeekStartState(addWeeks(weekStart, 1));
   };
   const weekEnd = useMemo(() => addDays(weekStart, 6), [weekStart]);
   const calendar = useCalendarEvents(key, toISO(weekEnd));
@@ -138,8 +154,8 @@ export default function WeekScreen() {
           summary={weekSummary(tasks, key)}
           nextWeekEmpty={!nextWeek.loading && !nextWeek.tasks.some((t) => t.text.trim())}
           onPlanNext={() => {
+            if (!completing) setWeekStartState(addWeeks(weekStart, 1));
             closeReview();
-            setWeekStartState(addWeeks(weekStart, 1));
           }}
           onClose={closeReview}
         />
@@ -174,6 +190,15 @@ export default function WeekScreen() {
               onNext={() => setWeekStartState(addWeeks(weekStart, 1))}
               onPick={(iso) => setWeekStartState(mondayOf(fromISO(iso)))}
             />
+            {completeButton !== "hidden" ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setCompleting(true)}
+                style={({ pressed }) => [s.complete, completeButton === "highlight" && s.completeOn, pressed && { opacity: 0.6 }]}
+              >
+                <Text style={[s.completeText, completeButton === "highlight" && s.completeTextOn]}>Complete week</Text>
+              </Pressable>
+            ) : null}
           </View>
         }
       />
@@ -412,9 +437,31 @@ function calendarProblem(errors: { error: string; calendar?: string; account: st
   return `${failed.join(", ")} couldn't load right now — it'll try again.`;
 }
 
+// Which day the app last opened on an unfinished last week (so it does that once a day).
+const SHOWN_KEY = "fp.lastWeekShown";
+function readShownOn(): string | null {
+  try {
+    return globalThis.localStorage?.getItem(SHOWN_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+function writeShownOn(iso: string) {
+  try {
+    globalThis.localStorage?.setItem(SHOWN_KEY, iso);
+  } catch {
+    // Storage unavailable: it may show again today, nothing worse.
+  }
+}
+
 const s = StyleSheet.create({
   doneToggle: { alignSelf: "flex-end", paddingVertical: 4 },
   titleRight: { gap: space.sm, alignItems: "flex-start" },
+  // "Complete week": burgundy outline; filled burgundy when it's time (Sunday, or last week left open).
+  complete: { borderWidth: 1, borderColor: colors.burgundy, borderRadius: 6, paddingVertical: 6, paddingHorizontal: 14 },
+  completeOn: { backgroundColor: colors.burgundy },
+  completeText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: colors.burgundy },
+  completeTextOn: { color: colors.paper },
   themeReminder: { borderLeftWidth: 2, borderLeftColor: colors.gold, paddingLeft: space.md, paddingVertical: 2, gap: 2 },
   themeReminderLabel: { fontFamily: fonts.sans, fontSize: 9, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },
   themeReminderText: { fontFamily: fonts.displayItalic, fontSize: 18, color: colors.gold },

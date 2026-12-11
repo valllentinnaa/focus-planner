@@ -1,9 +1,28 @@
-// The end-of-week review ("Week 11, completed"): when it shows, and what it says.
+// The end-of-week review (the celebration when you complete a week): when it's offered, and what it says.
 import type { TaskRow } from "./database.types";
 
-/** Sunday from 8:00 (the device's own time), once per week, only for the week you're in. */
-export function shouldShowWeekReview(now: Date, weekStartISO: string, currentWeekISO: string, seen: boolean): boolean {
-  return !seen && weekStartISO === currentWeekISO && now.getDay() === 0 && now.getHours() >= 8;
+/** The Monday a week before `weekStartISO`. */
+export function weekBefore(weekStartISO: string): string {
+  const d = new Date(`${weekStartISO}T12:00:00`);
+  d.setDate(d.getDate() - 7);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * The "Complete week" button on the week you're looking at: hidden once that week is completed,
+ * for weeks ahead and for older weeks; shown on this week; highlighted on Sunday, and on last week
+ * if it was never completed (it's already the next week).
+ */
+export function completeWeekButton(now: Date, weekStartISO: string, currentWeekISO: string, completed: boolean): "hidden" | "show" | "highlight" {
+  if (completed) return "hidden";
+  if (weekStartISO === currentWeekISO) return now.getDay() === 0 ? "highlight" : "show";
+  if (weekStartISO === weekBefore(currentWeekISO)) return "highlight";
+  return "hidden";
+}
+
+/** Opening the app: show last week first when it was planned (has items) but never completed — once a day. */
+export function openOnLastWeek(lastWeekCompleted: boolean, lastWeekHasItems: boolean, shownOnISO: string | null, todayISO: string): boolean {
+  return !lastWeekCompleted && lastWeekHasItems && shownOnISO !== todayISO;
 }
 
 export type WeekSummary = { done: number; total: number; open: number; perDay: number[]; doneTexts: string[]; doneItems: TaskRow[] };
