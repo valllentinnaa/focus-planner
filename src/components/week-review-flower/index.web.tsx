@@ -1,6 +1,6 @@
 // The week-review centrepiece (web): a supplied transparent animation, played once over the page,
 // then holding on the last frame. Which one depends on the life area finished most this week:
-//   Personal development → "inner bloom", Personal life → "the flow", Work life → "the rise".
+//   Personal development → "inner bloom", Personal life → "the flow", Work life → "the rise" (glass).
 // The text, count and buttons are separate.
 // - Chrome, Edge, Firefox: the original transparent WebM.
 // - Safari / iPhone (no transparent WebM): the same frames as a transparent animated WebP.
