@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { Archive, CalendarDays, Share2, X } from "lucide-react-native";
 import { MealRow } from "@/components/meal-row";
+import { CustomDate } from "@/components/custom-date";
 import { useFoodItems, useFoodWeek } from "@/data/food";
 import { shoppingSharingAvailable, useFriendShopping, useShoppingShares } from "@/data/shopping-share";
 import { ShoppingShareSheet } from "@/components/shopping-share";
@@ -265,6 +266,16 @@ export default function FoodScreen() {
                   </Pressable>
                 );
               })}
+              {/* Any date: another week moves the item onto that week's cooking list. */}
+              <CustomDate
+                style={s.chip}
+                onPick={(iso) => {
+                  if (pickingItem) update(pickingItem.id, { cook_date: iso, week_start: weekKey(mondayOf(fromISO(iso))) });
+                  setPicking(null);
+                }}
+              >
+                <Text style={s.chipText}>Custom</Text>
+              </CustomDate>
               {pickingItem?.cook_date ? (
                 <Pressable
                   style={s.chip}
