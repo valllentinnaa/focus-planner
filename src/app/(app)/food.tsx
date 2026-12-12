@@ -9,16 +9,20 @@ import { shoppingSharingAvailable, useFriendShopping, useShoppingShares } from "
 import { ShoppingShareSheet } from "@/components/shopping-share";
 import { fromISO, mondayOf, toISO, weekKey, dayChipLabel } from "@/lib/dates";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
-import { Columns, Column, PageTitle, Screen } from "@/components/screen";
+import { Columns, Column, PageTitle, Screen, useIsWide } from "@/components/screen";
+import { orderFoodList } from "@/lib/food";
 import { IdeaList } from "@/components/idea-list";
 import { useIdeas } from "@/data/ideas";
 import { DateNav } from "@/components/date-nav";
-import { BlankRows, Body, CheckBox, GhostButton, OutlineButton, RemoveButton, RuleInput, SectionLabel } from "@/components/ui";
+import { BlankRows, Body, CheckBox, GhostButton, RemoveButton, RuleInput, SectionLabel } from "@/components/ui";
 
 const LISTS = [
   { key: "shopping", label: "Shopping list" },
   { key: "cooking", label: "Cooking list" },
 ] as const;
+/** Items shown per list before "+N more" (computer / phone). */
+const FOOD_VISIBLE_WIDE = 8;
+const FOOD_VISIBLE_PHONE = 5;
 const DAYS = ["M", "T", "W", "TH", "F", "SA", "SU"];
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -33,7 +37,7 @@ function FoodDump() {
   const n = ideas.ideas.filter((i) => i.area === "food").length;
   return (
     <View style={{ marginTop: space.xl, maxWidth: 760 }}>
-      <SectionLabel right={<GhostButton onPress={() => setOpen(!open)}>{open ? "Hide" : n ? `Show ${n}` : "Open"}</GhostButton>}>Food dump</SectionLabel>
+      <SectionLabel large right={<GhostButton onPress={() => setOpen(!open)}>{open ? "Hide" : n ? `Show ${n}` : "Open"}</GhostButton>}>Food dump</SectionLabel>
       {open ? (
         <View style={{ marginTop: space.sm }}>
           <IdeaList
@@ -67,17 +71,14 @@ export default function FoodScreen() {
   const shares = useShoppingShares();
   const [sharing, setSharing] = useState(false);
   const { items, add, update, remove, loading: itemsLoading } = useFoodItems(key, shares.sharingWith.size > 0);
-  const [drafts, setDrafts] = useState<Record<string, string>>({ shopping: "", cooking: "" });
+  const wide = useIsWide();
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const ideas = useIdeas();
 
   const addText = (list: "shopping" | "cooking", raw: string) => {
     const text = raw.trim().slice(0, 300);
     if (!text) return;
     add({ week_start: key, list, text, position: items.filter((i) => i.list === list).length });
-  };
-  const addItem = (list: "shopping" | "cooking") => {
-    addText(list, drafts[list] ?? "");
-    setDrafts({ ...drafts, [list]: "" });
   };
   // Cooking item whose day is being chosen.
   const [picking, setPicking] = useState<string | null>(null);
@@ -122,11 +123,15 @@ export default function FoodScreen() {
 
       <Columns>
         {LISTS.map((list) => {
-          const rows = items.filter((i) => i.list === list.key);
+          const rows = orderFoodList(items.filter((i) => i.list === list.key));
           const done = rows.filter((i) => i.done).length;
+          // The first few show (undated first on the cooking list), the rest fold under "+N more".
+          const limit = wide ? FOOD_VISIBLE_WIDE : FOOD_VISIBLE_PHONE;
+          const more = expanded.has(list.key);
+          const hidden = Math.max(0, rows.length - limit);
           return (
             <Column key={list.key}>
-              <SectionLabel
+              <SectionLabel large
                 right={
                   <View style={s.labelRight}>
                     <Text style={s.count}>{done}/{rows.length} done</Text>
@@ -146,19 +151,7 @@ export default function FoodScreen() {
               >
                 {list.label}
               </SectionLabel>
-              <View style={s.addRow}>
-                <RuleInput
-                  value={drafts[list.key] ?? ""}
-                  onChangeText={(v) => setDrafts({ ...drafts, [list.key]: v })}
-                  placeholder="Add an item…"
-                  onSubmitEditing={() => addItem(list.key)}
-                  blurOnSubmit={false}
-                  style={{ flex: 1 }}
-                />
-                <OutlineButton onPress={() => addItem(list.key)}>Add</OutlineButton>
-              </View>
-              {rows.length === 0 ? <Body muted style={{ fontStyle: "italic", paddingVertical: 8 }}>Your list is empty.</Body> : null}
-              {rows.map((it) => (
+              {(more ? rows : rows.slice(0, limit)).map((it) => (
                 <View key={it.id} style={s.row}>
                   <CheckBox size={18} checked={it.done} onChange={(done) => update(it.id, { done })} />
                   {/* Editable in place (the row's dashed line is the rule, so the input draws none). */}
@@ -205,10 +198,25 @@ export default function FoodScreen() {
                   <RemoveButton accessibilityLabel="Remove" onPress={() => remove(it.id)} />
                 </View>
               ))}
-              {/* Empty rows you can write in: type and press Enter (or click away) to add. */}
-              {Array.from({ length: Math.max(1, 4 - rows.length) }).map((_, i) => (
-                <BlankItem key={`blank-${list.key}-${i}`} onAdd={(text) => addText(list.key, text)} />
-              ))}
+              {hidden ? (
+                <Pressable
+                  onPress={() =>
+                    setExpanded((cur) => {
+                      const n = new Set(cur);
+                      if (n.has(list.key)) n.delete(list.key);
+                      else n.add(list.key);
+                      return n;
+                    })
+                  }
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: more }}
+                  style={({ pressed }) => [s.moreBtn, pressed && { opacity: 0.6 }]}
+                >
+                  <Text style={s.moreText}>{more ? "Show less ↑" : `+${hidden} more →`}</Text>
+                </Pressable>
+              ) : null}
+              {/* One empty line to write in: type and press Enter (or click away) to add. */}
+              <BlankItem onAdd={(text) => addText(list.key, text)} placeholder="Add an item…" />
               {/* Friends' shopping lists shared with you: same week, you can add, tick, delete. */}
               {list.key === "shopping"
                 ? shares.sharedWithMe.map((f) => (
@@ -222,7 +230,7 @@ export default function FoodScreen() {
 
 
       <View>
-        <SectionLabel>Cooking schedule</SectionLabel>
+        <SectionLabel large>Cooking schedule</SectionLabel>
         {DAYS.map((d, i) => {
           const meals = mealsByDay(toISO(addDays(weekStart, i)));
           return (
@@ -233,7 +241,7 @@ export default function FoodScreen() {
                 {meals.map((m) => (
                   <MealRow key={m.id} meal={m} onDone={(done) => update(m.id, { done })} />
                 ))}
-                <BlankRows count={1} onWrite={(text) => addMeal(i, text)} placeholder={meals.length ? "Anything else…" : "What's cooking…"} />
+                <BlankRows count={1} ruleless onWrite={(text) => addMeal(i, text)} placeholder={meals.length ? "Anything else…" : "What's cooking…"} />
               </View>
             </View>
           );
@@ -307,7 +315,7 @@ function FriendList({ ownerId, name, weekStart, onLeave }: { ownerId: string; na
   const done = list.items.filter((i) => i.done).length;
   return (
     <View style={{ marginTop: space.xl }}>
-      <SectionLabel right={<Text style={s.count}>{done}/{list.items.length} done</Text>}>{`${name.trim() || "A friend"}’s shopping list`}</SectionLabel>
+      <SectionLabel large right={<Text style={s.count}>{done}/{list.items.length} done</Text>}>{`${name.trim() || "A friend"}’s shopping list`}</SectionLabel>
       {list.items.map((it) => (
         <View key={it.id} style={s.row}>
           <CheckBox size={18} checked={it.done} onChange={(d) => list.setDone(it.id, d)} />
@@ -324,7 +332,7 @@ function FriendList({ ownerId, name, weekStart, onLeave }: { ownerId: string; na
 }
 
 /** An empty list row you can write in: Enter or clicking away adds it, then the row is empty again. */
-function BlankItem({ onAdd }: { onAdd: (text: string) => void }) {
+function BlankItem({ onAdd, placeholder }: { onAdd: (text: string) => void; placeholder?: string }) {
   const [text, setText] = useState("");
   const commit = () => {
     if (text.trim()) onAdd(text);
@@ -339,6 +347,8 @@ function BlankItem({ onAdd }: { onAdd: (text: string) => void }) {
         onSubmitEditing={commit}
         onBlur={commit}
         blurOnSubmit={false}
+        placeholder={placeholder}
+        accessibilityLabel="Add an item"
         style={[{ flex: 1 }, s.blankInput]}
       />
     </View>
@@ -366,9 +376,10 @@ const s = StyleSheet.create({
   shareText: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 1.5, textTransform: "uppercase", color: colors.gold },
   leave: { fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground, textDecorationLine: "underline" },
   count: { fontFamily: fonts.sans, fontSize: 10, letterSpacing: 1.5, color: colors.mutedForeground },
-  addRow: { flexDirection: "row", alignItems: "center", gap: space.sm, marginVertical: space.md },
   row: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: 8, borderBottomWidth: 1, borderStyle: "dashed", borderBottomColor: colors.rule },
   done: { textDecorationLine: "line-through", color: colors.mutedForeground },
+  moreBtn: { alignSelf: "flex-end", paddingVertical: 6 },
+  moreText: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 0.6, color: colors.gold },
   itemInput: { flex: 1, borderBottomWidth: 0, paddingVertical: 2 },
   x: { fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground },
   schedRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.rule },
