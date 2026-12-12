@@ -6,6 +6,7 @@ import { fromISO, mondayOf, toISO } from "@/lib/dates";
 import { AREAS, AREA_LABELS, isPostponed, type GoalWithSteps } from "@/lib/quarter-goals";
 import { useGoalDump } from "@/data/ideas";
 import { MoveSheet } from "@/components/move-sheet";
+import { ClipMedia } from "@/components/clip-media";
 import type { GoalDumpRow } from "@/lib/database.types";
 import { canCompleteCycle, leftoverGoals, openSteps } from "@/lib/quarter-cycle";
 import { scheduleLabel } from "@/lib/habits";
@@ -426,7 +427,10 @@ function GoalDump({ currentId, nextId, openNext }: { currentId: string; nextId: 
           {d.dump.map((row) => (
             <View key={row.id} style={s.leftRow}>
               <Text style={s.leftArea}>{AREA_LABELS[row.area]}</Text>
-              <Text style={s.leftText} numberOfLines={2}>{row.text.trim()}</Text>
+              <View style={s.leftBody}>
+                <Text style={s.leftTextInner} numberOfLines={2}>{row.text.trim()}</Text>
+                {row.clip_item_id ? <ClipMedia clipId={row.clip_item_id} /> : null}
+              </View>
               <View style={s.leftActions}>
                 <GhostButton accessibilityLabel="Move…" onPress={() => setMoving(row)}>
                   <ArrowRight size={15} color={colors.gold} strokeWidth={1.7} />
@@ -554,6 +558,8 @@ const s = StyleSheet.create({
   leftRow: { flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap", paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: colors.rule },
   leftArea: { width: 150, fontFamily: fonts.sans, fontSize: 10, letterSpacing: 1.6, textTransform: "uppercase", color: colors.mutedForeground },
   leftText: { flex: 1, minWidth: 160, fontFamily: fonts.sans, fontSize: 15, color: colors.ink },
+  leftBody: { flex: 1, minWidth: 160 },
+  leftTextInner: { fontFamily: fonts.sans, fontSize: 15, color: colors.ink },
   leftMeta: { fontSize: 12, color: colors.mutedForeground },
   leftActions: { flexDirection: "row", alignItems: "center", gap: space.sm },
   error: { fontFamily: fonts.sans, fontSize: 12, color: colors.destructive },
