@@ -218,7 +218,7 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
         if (g.is_project) send("leave");
       }}
     >
-      <View style={s.goalRow}>
+      <View style={[s.goalRow, s.goalRowWrap]}>
         <CheckBox size={18} checked={g.done} onChange={(v) => goalOps.update(g.id, { done: v })} />
         <RuleInput
           value={g.text}
@@ -236,7 +236,8 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
           onBlur={() => {
             hideTimer.current = setTimeout(() => setEditing(false), 250);
           }}
-          style={[{ flex: 1 }, g.done && s.done, postponed && s.postponed]}
+          // Keeps room for the words: when the buttons don't fit beside them, they drop to a line below.
+          style={[s.goalText, g.done && s.done, postponed && s.postponed]}
         />
 
         {g.is_project && g.steps.length ? (
@@ -253,7 +254,7 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
           </GhostButton>
         ) : null}
         {active ? (
-          <>
+          <View style={s.goalActions}>
         <GhostButton
             accessibilityLabel={g.is_project ? "Make simple goal" : "Make it a project"}
             onPress={() => goalOps.update(g.id, { is_project: !g.is_project })}
@@ -284,7 +285,7 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
             </GhostButton>
           ) : null}
     <RemoveButton accessibilityLabel="Remove" onPress={() => goalOps.remove(g.id)} />
-          </>
+          </View>
         ) : g.carry_next ? (
           <Text style={s.nextTag}>{g.area === "habits" ? "→ Also next 12W" : "→ Next 12W"}</Text>
         ) : null}
@@ -561,6 +562,9 @@ const s = StyleSheet.create({
   col: { minWidth: 0 },
   colWide: { flex: 1, flexBasis: 0, minWidth: 0 },
   goalRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  goalRowWrap: { flexWrap: "wrap" },
+  goalText: { flex: 1, minWidth: 150 },
+  goalActions: { flexDirection: "row", alignItems: "center", gap: 8, marginLeft: "auto" },
   steps: { marginLeft: 26, gap: 6, marginBottom: 4 },
   done: { textDecorationLine: "line-through", color: colors.mutedForeground },
   postponed: { color: colors.mutedForeground },
