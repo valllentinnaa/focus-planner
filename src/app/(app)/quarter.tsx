@@ -122,8 +122,6 @@ export default function QuarterScreen() {
 
       {quarter && !planning ? <Leftovers quarterId={quarter.id} plannedId={next?.id ?? null} /> : null}
 
-      {current ? <GoalDump currentId={current.id} nextId={next?.id ?? null} openNext={openNext} /> : null}
-
       <View style={[s.cols, !wide && { flexDirection: "column" }]}>
         {AREAS.map((area) => {
           const all = goals.filter((g) => g.area === area);
@@ -176,6 +174,8 @@ export default function QuarterScreen() {
       {quarter ? <VisionBoard quarterId={quarter.id} /> : null}
 
       {quarter ? <QuarterNotes id={quarter.id} /> : null}
+
+      {current ? <GoalDump currentId={current.id} nextId={next?.id ?? null} openNext={openNext} /> : null}
     </Screen>
   );
 }
@@ -400,7 +400,8 @@ function Leftovers({ quarterId, plannedId }: { quarterId: string; plannedId: str
 
 /**
  * The 12W dump: goals parked without a cycle (leftovers you don't want in the next 12W, ideas
- * moved here). Folded by default; any line can come into these 12 weeks.
+ * moved here). At the bottom of the page, folded to one line (it can get long); any line can come
+ * into these 12 weeks.
  */
 function GoalDump({ currentId, nextId, openNext }: { currentId: string; nextId: string | null; openNext: () => Promise<{ id: string }> }) {
   const d = useGoalDump();
@@ -418,8 +419,17 @@ function GoalDump({ currentId, nextId, openNext }: { currentId: string; nextId: 
   // Position at the end of the area's list in that cycle (the goals refetch puts it in order).
   const toCycle = async (row: GoalDumpRow, quarterId: string) => d.bringIn(row, quarterId, 999);
   return (
-    <View style={s.leftovers}>
-      <SectionLabel right={<GhostButton onPress={() => setShown(!shown)}>{shown ? "Hide" : d.dump.length ? `Show ${d.dump.length}` : "Open"}</GhostButton>}>12W dump</SectionLabel>
+    <View style={[s.dump, shown && s.dumpOpen]}>
+      <Pressable
+        onPress={() => setShown(!shown)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: shown }}
+        style={({ pressed }) => [s.dumpToggle, pressed && { opacity: 0.6 }]}
+      >
+        <ChevronRight size={14} color={colors.gold} strokeWidth={2} style={{ transform: [{ rotate: shown ? "90deg" : "0deg" }] }} />
+        <Text style={s.dumpTitle}>12W dump</Text>
+        {d.dump.length ? <Text style={s.dumpCount}>{d.dump.length}</Text> : null}
+      </Pressable>
       {shown ? (
         <View style={{ gap: space.sm }}>
           <Body muted>Goals for some day. → moves one into this or the next 12W, or this or next week.</Body>
@@ -550,6 +560,12 @@ const s = StyleSheet.create({
   toggleCount: { fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground, fontVariant: ["tabular-nums"] },
   schedule: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 0.6, color: colors.gold },
   titleRight: { flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap", justifyContent: "flex-end" },
+  // The dump: one line when folded; the dashed box only when open.
+  dump: { marginTop: space.xl },
+  dumpOpen: { borderWidth: 1, borderStyle: "dashed", borderColor: colors.gold, borderRadius: 4, padding: space.lg, gap: space.sm },
+  dumpToggle: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", paddingVertical: 4 },
+  dumpTitle: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 2.4, textTransform: "uppercase", color: colors.mutedForeground },
+  dumpCount: { fontFamily: fonts.sans, fontSize: 11, color: colors.gold, fontVariant: ["tabular-nums"] },
   leftovers: { borderWidth: 1, borderStyle: "dashed", borderColor: colors.gold, borderRadius: 4, padding: space.lg, marginBottom: space.xl },
   leftRow: { flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap", paddingVertical: 4, borderBottomWidth: 1, borderBottomColor: colors.rule },
   leftArea: { width: 150, fontFamily: fonts.sans, fontSize: 10, letterSpacing: 1.6, textTransform: "uppercase", color: colors.mutedForeground },
