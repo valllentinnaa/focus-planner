@@ -161,7 +161,16 @@ export default function FoodScreen() {
               {rows.map((it) => (
                 <View key={it.id} style={s.row}>
                   <CheckBox size={18} checked={it.done} onChange={(done) => update(it.id, { done })} />
-                  <Body style={[{ flex: 1 }, it.done && s.done]}>{it.text}</Body>
+                  {/* Editable in place (the row's dashed line is the rule, so the input draws none). */}
+                  <RuleInput
+                    value={it.text}
+                    onChangeText={(text) => update(it.id, { text })}
+                    autoGrow
+                    blurOnSubmit
+                    onSubmitEditing={() => undefined}
+                    accessibilityLabel="Edit item"
+                    style={[s.itemInput, it.done && s.done]}
+                  />
                   {list.key === "cooking" ? (
                     <Pressable
                       accessibilityLabel={it.cook_date ? `Cooking on ${format(fromISO(it.cook_date), "EEEE")}. Change day` : "Choose a day"}
@@ -360,6 +369,7 @@ const s = StyleSheet.create({
   addRow: { flexDirection: "row", alignItems: "center", gap: space.sm, marginVertical: space.md },
   row: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: 8, borderBottomWidth: 1, borderStyle: "dashed", borderBottomColor: colors.rule },
   done: { textDecorationLine: "line-through", color: colors.mutedForeground },
+  itemInput: { flex: 1, borderBottomWidth: 0, paddingVertical: 2 },
   x: { fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground },
   schedRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.rule },
   dayShort: { fontFamily: fonts.display, fontSize: 18, color: colors.ink, width: 36 },
