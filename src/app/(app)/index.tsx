@@ -458,7 +458,8 @@ const s = StyleSheet.create({
   doneToggle: { alignSelf: "flex-end", paddingVertical: 4 },
   titleRight: { gap: space.sm, alignItems: "flex-start" },
   // "Complete week": burgundy outline; filled burgundy when it's time (Sunday, or last week left open).
-  complete: { borderWidth: 1, borderColor: colors.wineLine, borderRadius: 6, paddingVertical: 6, paddingHorizontal: 14 },
+  // Right edge lined up with the day boxes below.
+  complete: { alignSelf: "flex-end", borderWidth: 1, borderColor: colors.wineLine, borderRadius: 6, paddingVertical: 6, paddingHorizontal: 14 },
   completeOn: { backgroundColor: colors.wineFill },
   completeText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: colors.wineText },
   completeTextOn: { color: colors.onWine },
