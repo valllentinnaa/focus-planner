@@ -1,5 +1,5 @@
 import { addDays, addWeeks, format } from "date-fns";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { Archive, CalendarDays, Share2, X } from "lucide-react-native";
 import { MealRow } from "@/components/meal-row";
@@ -12,7 +12,7 @@ import { Columns, Column, PageTitle, Screen } from "@/components/screen";
 import { IdeaList } from "@/components/idea-list";
 import { useIdeas } from "@/data/ideas";
 import { DateNav } from "@/components/date-nav";
-import { Body, CheckBox, GhostButton, OutlineButton, RemoveButton, RuleInput, SectionLabel } from "@/components/ui";
+import { BlankRows, Body, CheckBox, GhostButton, OutlineButton, RemoveButton, RuleInput, SectionLabel } from "@/components/ui";
 
 const LISTS = [
   { key: "shopping", label: "Shopping list" },
@@ -62,10 +62,10 @@ function FoodDump() {
 export default function FoodScreen() {
   const [weekStart, setWeekStart] = useState(() => mondayOf(new Date()));
   const key = weekKey(weekStart);
-  const { doc, patch } = useFoodWeek(key);
+  const { doc, patch, loading: docLoading } = useFoodWeek(key);
   const shares = useShoppingShares();
   const [sharing, setSharing] = useState(false);
-  const { items, add, update, remove } = useFoodItems(key, shares.sharingWith.size > 0);
+  const { items, add, update, remove, loading: itemsLoading } = useFoodItems(key, shares.sharingWith.size > 0);
   const [drafts, setDrafts] = useState<Record<string, string>>({ shopping: "", cooking: "" });
   const ideas = useIdeas();
 
@@ -82,6 +82,26 @@ export default function FoodScreen() {
   const [picking, setPicking] = useState<string | null>(null);
   const pickingItem = items.find((i) => i.id === picking) ?? null;
   const mealsByDay = (iso: string) => items.filter((i) => i.list === "cooking" && i.cook_date === iso);
+  // Written straight into the schedule: a cooking item for that day (with its checkbox, and on
+  // the cooking list with the day's tag), like one planned from the list.
+  const addMeal = (dayIndex: number, raw: string) => {
+    const text = raw.trim().slice(0, 300);
+    if (!text) return;
+    add({ week_start: key, list: "cooking", text, cook_date: toISO(addDays(weekStart, dayIndex)), position: items.filter((i) => i.list === "cooking").length });
+  };
+  // Older weeks kept the schedule as free text per day: turn each into an item, once.
+  const converted = useRef(new Set<string>());
+  useEffect(() => {
+    if (docLoading || itemsLoading || converted.current.has(key)) return;
+    converted.current.add(key);
+    const notes = doc.schedule.map((t) => (t ?? "").trim());
+    if (!notes.some(Boolean)) return;
+    notes.forEach((t, i) => {
+      if (t) addMeal(i, t);
+    });
+    patch((cur) => ({ ...cur, schedule: cur.schedule.map(() => "") }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docLoading, itemsLoading, key]);
 
   return (
     <Screen>
@@ -203,12 +223,7 @@ export default function FoodScreen() {
                 {meals.map((m) => (
                   <MealRow key={m.id} meal={m} onDone={(done) => update(m.id, { done })} />
                 ))}
-                <RuleInput
-                  value={doc.schedule[i] ?? ""}
-                  onChangeText={(v) => patch((cur) => ({ ...cur, schedule: cur.schedule.map((x, j) => (j === i ? v : x)) }))}
-                  placeholder={meals.length ? "Anything else…" : "What's cooking…"}
-                  style={{ flex: 1 }}
-                />
+                <BlankRows count={1} onWrite={(text) => addMeal(i, text)} placeholder={meals.length ? "Anything else…" : "What's cooking…"} />
               </View>
             </View>
           );

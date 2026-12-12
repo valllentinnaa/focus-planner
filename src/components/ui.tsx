@@ -271,7 +271,10 @@ export function BlankRows({
   onWrite,
   startOnType,
   lead,
+  placeholder,
 }: {
+  /** Shown in the first empty line. */
+  placeholder?: string;
   /** Drawn before each line's checkbox (a grip-sized space, so boxes line up with draggable tasks). */
   lead?: ReactNode;
   count: number;
@@ -300,6 +303,7 @@ export function BlankRows({
             onWrite={onWrite}
             startOnType={live}
             lead={lead}
+            placeholder={i === 0 ? placeholder : undefined}
             onFocus={() => setHold(n)}
             onBlur={() => setHold(0)}
           />
@@ -333,7 +337,9 @@ function DraftRow({
   onFocus,
   onBlur,
   lead,
+  placeholder,
 }: {
+  placeholder?: string;
   lead?: ReactNode;
   size: number;
   onWrite: (text: string, focus: boolean) => void;
@@ -359,6 +365,7 @@ function DraftRow({
             setRound((r) => r + 1);
           }}
           accessibilityLabel="Add a line"
+          placeholder={placeholder}
           style={{ flex: 1, fontSize: size <= 16 ? 13 : 14 }}
         />
       </View>
@@ -385,6 +392,7 @@ function DraftRow({
         submitBehavior="submit"
         blurOnSubmit={false}
         accessibilityLabel="Add a line"
+        placeholder={placeholder}
         style={{ flex: 1, fontSize: size <= 16 ? 13 : 14 }}
       />
     </View>
