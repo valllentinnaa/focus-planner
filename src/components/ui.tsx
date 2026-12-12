@@ -270,7 +270,10 @@ export function BlankRows({
   onAdd,
   onWrite,
   startOnType,
+  lead,
 }: {
+  /** Drawn before each line's checkbox (a grip-sized space, so boxes line up with draggable tasks). */
+  lead?: ReactNode;
   count: number;
   size?: number;
   onAdd?: () => void;
@@ -296,6 +299,7 @@ export function BlankRows({
             size={size}
             onWrite={onWrite}
             startOnType={live}
+            lead={lead}
             onFocus={() => setHold(n)}
             onBlur={() => setHold(0)}
           />
@@ -306,8 +310,9 @@ export function BlankRows({
             disabled={!onAdd}
             accessibilityRole={onAdd ? "button" : undefined}
             accessibilityLabel={onAdd ? "Add a line" : undefined}
-            style={s.blankRow}
+            style={[s.blankRow, lead ? s.blankRowLead : null]}
           >
+            {lead}
             <CheckBox size={size} checked={false} faint />
             <View style={{ flex: 1 }}>
               <Rule dashed />
@@ -327,7 +332,9 @@ function DraftRow({
   startOnType,
   onFocus,
   onBlur,
+  lead,
 }: {
+  lead?: ReactNode;
   size: number;
   onWrite: (text: string, focus: boolean) => void;
   startOnType?: boolean;
@@ -340,7 +347,8 @@ function DraftRow({
   const [round, setRound] = useState(0);
   if (startOnType)
     return (
-      <View style={s.blankRow}>
+      <View style={[s.blankRow, lead ? s.blankRowLead : null]}>
+        {lead}
         <CheckBox size={size} checked={false} faint />
         <RuleInput
           key={round}
@@ -362,7 +370,8 @@ function DraftRow({
     setText("");
   };
   return (
-    <View style={s.blankRow}>
+    <View style={[s.blankRow, lead ? s.blankRowLead : null]}>
+      {lead}
       <CheckBox size={size} checked={false} faint />
       <RuleInput
         value={text}
@@ -426,6 +435,8 @@ const s = StyleSheet.create({
   cardHighlighted: { borderColor: colors.gold, backgroundColor: alpha("card", "80") },
   rule: { borderBottomWidth: 1, borderBottomColor: colors.rule, height: 28 },
   blankRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  // Beside draggable tasks: the same spacing as a task row.
+  blankRowLead: { gap: 6 },
   gold: { alignSelf: "stretch", alignItems: "center", justifyContent: "center", height: 50, borderRadius: 6, backgroundColor: colors.gold },
   goldText: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 2.5, textTransform: "uppercase", color: colors.paper },
 });

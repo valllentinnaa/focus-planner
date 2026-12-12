@@ -187,6 +187,20 @@ export function DragHandle({ task, label }: { task: TaskRow; label: string }) {
   );
 }
 
+/**
+ * An empty space the size of the drag grip, for rows without one (meals, empty lines) in a list
+ * of draggable tasks, so every checkbox sits in the same column. Nothing where there's no grip.
+ */
+export function GripSpace() {
+  const api = useDrag();
+  if (!api) return null;
+  return (
+    <View style={[s.grip, { opacity: 0 }]} aria-hidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
+      <Text style={s.gripText}>⠿</Text>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   floating: { position: "absolute", top: 0, left: 0, zIndex: 1000 },
   floatingInner: { transform: [{ translateX: -60 }, { translateY: -18 }], backgroundColor: colors.ink, borderRadius: 6, paddingVertical: 6, paddingHorizontal: 12, maxWidth: 220, opacity: 0.95 },
