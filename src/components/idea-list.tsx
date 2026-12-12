@@ -1,5 +1,6 @@
 // One Ideas bucket (a life area, or food): the first few lines, "+N more" for the rest, a line to
 // write a new one. Life-area ideas can go to this week or to the 12W dump.
+import { ClipMedia } from "./clip-media";
 import { ArrowRight } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -43,9 +44,12 @@ export function IdeaList({
   return (
     <View style={{ gap: 2 }}>
       {shown.map((idea) => (
-        <View key={idea.id} style={s.row}>
+        <View key={idea.id} style={[s.row, idea.clip_item_id ? { alignItems: "flex-start" } : null]}>
           <Text style={s.dot}>·</Text>
-          <RuleInput value={idea.text} onChangeText={(text) => onEdit(idea.id, text)} style={{ flex: 1 }} />
+          <View style={{ flex: 1 }}>
+            <RuleInput value={idea.text} onChangeText={(text) => onEdit(idea.id, text)} />
+            {idea.clip_item_id ? <ClipMedia clipId={idea.clip_item_id} /> : null}
+          </View>
           {moveTo ? (
             <GhostButton accessibilityLabel="Move…" onPress={() => setMoving(idea)}>
               <ArrowRight size={15} color={colors.gold} strokeWidth={1.7} />

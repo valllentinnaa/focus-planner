@@ -49,7 +49,7 @@ export function useIdeas() {
   /** Park it in the 12W dump (same life area). */
   const toDump = async (idea: IdeaRow) => {
     if (idea.area === "food") return;
-    const { error } = await rawDb.from("goal_dump").insert({ id: newId(), area: idea.area, text: idea.text.trim(), position: 999 });
+    const { error } = await rawDb.from("goal_dump").insert({ id: newId(), area: idea.area, text: idea.text.trim(), position: 999, clip_item_id: idea.clip_item_id ?? null });
     if (error) throw error;
     list.remove(idea.id);
     await refresh();

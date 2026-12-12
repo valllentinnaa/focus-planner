@@ -81,7 +81,8 @@ export function useClipboard() {
   /** File the line in Ideas (a life area, or food). Like a date: the recording/image stays here. */
   const moveToIdeas = async (item: ClipboardItemRow, area: IdeaArea) => {
     const text = item.text.trim() || (item.audio_path ? "Voice note" : item.image_path ? "Image" : "");
-    const { error } = await rawDb.from("ideas").insert({ id: newId(), area, text: text.slice(0, 500), position: 999 });
+    // Images / voice notes stay on this line; the idea links to it so they show there too.
+    const { error } = await rawDb.from("ideas").insert({ id: newId(), area, text: text.slice(0, 500), position: 999, clip_item_id: hasMedia(item) ? item.id : null });
     if (error) throw error;
     if (!hasMedia(item)) list.remove(item.id);
     await qc.invalidateQueries({ queryKey: ["ideas"] });
@@ -90,7 +91,7 @@ export function useClipboard() {
   /** Park the line in the 12W dump (an area, or habits). Media lines stay here too. */
   const moveToDump = async (item: ClipboardItemRow, area: GoalDumpRow["area"]) => {
     const text = item.text.trim() || (item.audio_path ? "Voice note" : item.image_path ? "Image" : "");
-    const { error } = await rawDb.from("goal_dump").insert({ id: newId(), area, text: text.slice(0, 500), position: 999 });
+    const { error } = await rawDb.from("goal_dump").insert({ id: newId(), area, text: text.slice(0, 500), position: 999, clip_item_id: hasMedia(item) ? item.id : null });
     if (error) throw error;
     if (!hasMedia(item)) list.remove(item.id);
     await qc.invalidateQueries({ queryKey: ["goal_dump"] });
@@ -261,6 +262,28 @@ export function importSharedInbox(addShared: (s: { title: string; text: string; 
     return n;
   })();
   return importing;
+}
+
+/**
+ * The images and voice notes of Clipboard lines, for lines filed elsewhere (Ideas, Food dump, 12W
+ * dump) that link back to them. Shares the Clipboard's cache.
+ */
+export function useClipMedia() {
+  const list = useItems({ table: "clipboard_items", filters: {}, orderBy: ["position", "created_at"] });
+  const atts = useItems({ table: "clipboard_attachments", filters: {}, orderBy: ["position", "created_at"] });
+  const mediaOf = (clipId: string | null | undefined) => {
+    const item = clipId ? list.items.find((i) => i.id === clipId) : undefined;
+    if (!item) return { images: [] as string[], voices: [] as { path: string; seconds: number }[] };
+    const mine = atts.items.filter((a) => a.item_id === item.id);
+    return {
+      images: [...(item.image_path ? [item.image_path] : []), ...mine.filter((a) => a.kind === "image").map((a) => a.path)],
+      voices: [
+        ...(item.audio_path ? [{ path: item.audio_path, seconds: item.audio_seconds ?? 0 }] : []),
+        ...mine.filter((a) => a.kind === "voice").map((a) => ({ path: a.path, seconds: a.seconds ?? 0 })),
+      ],
+    };
+  };
+  return { mediaOf };
 }
 
 /** Short-lived links to show the images (the bucket is private). */

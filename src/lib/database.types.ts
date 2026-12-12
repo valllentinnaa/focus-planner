@@ -166,6 +166,8 @@ export type IdeaRow = {
   area: IdeaArea;
   text: string;
   position: number;
+  /** Filed from a Clipboard line with images / voice notes: that line (its media show here). */
+  clip_item_id?: string | null;
 } & Timestamps;
 
 /** A goal parked in the 12W dump (no cycle). */
@@ -175,6 +177,8 @@ export type GoalDumpRow = {
   area: "personal" | "work" | "development" | "habits";
   text: string;
   position: number;
+  /** Filed from a Clipboard line with images / voice notes: that line (its media show here). */
+  clip_item_id?: string | null;
 } & Timestamps;
 
 /** A voice note or image on a Clipboard line (a line can hold several). */
