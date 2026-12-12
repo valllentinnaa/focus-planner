@@ -27,7 +27,7 @@ import { MealRow } from "@/components/meal-row";
 import { useMeals } from "@/data/food";
 import { FocusLink, WeekFocus } from "@/components/week-focus";
 import { canChangeFocus, resolveFocus } from "@/lib/week-focus";
-import { DropZone } from "@/components/drag";
+import { DropZone, GripSpace } from "@/components/drag";
 import { HabitPlanRow } from "@/components/habit-plan";
 import { useHabitsToPlace } from "@/data/habits";
 import { NewWeekDialog } from "@/components/new-week-dialog";
@@ -261,7 +261,7 @@ export default function WeekScreen() {
                     <>
                       {/* Lines written just now always show (even past the fold), so typing never jumps out of sight. */}
                       {open ? rows : rows.filter((r, i) => i < AREA_VISIBLE || ops.recent.has(String(r.key)))}
-                      <BlankRows count={Math.max(1, AREA_VISIBLE - rows.length)} startOnType onWrite={(text, focus) => ops.add({ kind: "area", area }, key, text, list.length, { focus })} />
+                      <BlankRows count={Math.max(1, AREA_VISIBLE - rows.length)} startOnType lead={<GripSpace />} onWrite={(text, focus) => ops.add({ kind: "area", area }, key, text, list.length, { focus })} />
                       {hidden ? (
                         <Pressable
                           onPress={() => setShowDone((cur) => { const next = new Set(cur); if (open) next.delete(area); else next.add(area); return next; })}
@@ -407,13 +407,14 @@ function DayBox({ label, iso, isToday, markRef, tasks, events, eventsLoading, on
               onDone={(done) => onMealDone(item.task.id, done)}
               onTime={(t) => onMealTime(item.task.id, t)}
               hideTime={!wide}
+              lead={<GripSpace />}
             />
           ) : (
             <TaskItem key={item.task.id} task={item.task} ops={ops} compact draggable inDay hideTime={!wide} />
           ),
         )}
         {/* Always room to write a new task. */}
-        <BlankRows count={blankRowsFor(ev.shown.length + tk.shown.length + shownMeals.length)} size={16} startOnType onWrite={(text, focus) => ops.add({ kind: "day", date: iso }, weekStart, text, tasks.length, { focus })} />
+        <BlankRows count={blankRowsFor(ev.shown.length + tk.shown.length + shownMeals.length)} size={16} startOnType lead={<GripSpace />} onWrite={(text, focus) => ops.add({ kind: "day", date: iso }, weekStart, text, tasks.length, { focus })} />
       </View>
       {/* Footer: add on the left; what's folded away (opens the day) on the right. */}
       <View style={s.foot}>

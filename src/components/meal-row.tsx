@@ -1,6 +1,6 @@
 // A cooking-list item planned for a day, shown in day boxes and the Daily journal. Ticking it here
 // ticks it in the Food lists too (same row). It can have a time, set with the clock like a task.
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Clock, CookingPot } from "lucide-react-native";
 import type { FoodItemRow } from "@/lib/database.types";
@@ -15,7 +15,10 @@ export function MealRow({
   onTime,
   compact,
   hideTime,
+  lead,
 }: {
+  /** Drawn before the checkbox (a grip-sized space, so it lines up with draggable tasks). */
+  lead?: ReactNode;
   /** Phone Week boxes: order by time, but don't print it. */
   hideTime?: boolean;
   meal: FoodItemRow;
@@ -27,6 +30,7 @@ export function MealRow({
   const time = shortTime(meal.cook_time);
   return (
     <View style={s.row}>
+      {lead}
       <CheckBox size={compact ? 16 : 18} checked={meal.done} onChange={onDone} />
       {time && !hideTime ? (
         <Pressable onPress={() => onTime && setPicking(true)} hitSlop={6} accessibilityLabel={`At ${time}. Change time`}>
