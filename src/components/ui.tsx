@@ -33,10 +33,11 @@ export function Body({ children, muted, style }: { children: ReactNode; muted?: 
   return <Text style={[s.body, muted && { color: colors.mutedForeground }, style]}>{children}</Text>;
 }
 
-export function SectionLabel({ children, right }: { children: ReactNode; right?: ReactNode }) {
+/** large: a bigger title with no line under it (Food page). */
+export function SectionLabel({ children, right, large }: { children: ReactNode; right?: ReactNode; large?: boolean }) {
   return (
-    <View style={s.sectionLabel}>
-      <Text style={s.sectionLabelText}>{children}</Text>
+    <View style={[s.sectionLabel, large && s.sectionLabelLarge]}>
+      <Text style={[s.sectionLabelText, large && s.sectionLabelTextLarge]}>{children}</Text>
       {right ? <View style={{ marginLeft: "auto" }}>{right}</View> : null}
     </View>
   );
@@ -272,7 +273,10 @@ export function BlankRows({
   startOnType,
   lead,
   placeholder,
+  ruleless,
 }: {
+  /** No dashed line under the empty lines (where rows are already ruled). */
+  ruleless?: boolean;
   /** Shown in the first empty line. */
   placeholder?: string;
   /** Drawn before each line's checkbox (a grip-sized space, so boxes line up with draggable tasks). */
@@ -304,6 +308,7 @@ export function BlankRows({
             startOnType={live}
             lead={lead}
             placeholder={i === 0 ? placeholder : undefined}
+            ruleless={ruleless}
             onFocus={() => setHold(n)}
             onBlur={() => setHold(0)}
           />
@@ -338,7 +343,9 @@ function DraftRow({
   onBlur,
   lead,
   placeholder,
+  ruleless,
 }: {
+  ruleless?: boolean;
   placeholder?: string;
   lead?: ReactNode;
   size: number;
@@ -366,7 +373,7 @@ function DraftRow({
           }}
           accessibilityLabel="Add a line"
           placeholder={placeholder}
-          style={{ flex: 1, fontSize: size <= 16 ? 13 : 14 }}
+          style={[{ flex: 1, fontSize: size <= 16 ? 13 : 14 }, ruleless && { borderBottomWidth: 0 }]}
         />
       </View>
     );
@@ -393,7 +400,7 @@ function DraftRow({
         blurOnSubmit={false}
         accessibilityLabel="Add a line"
         placeholder={placeholder}
-        style={{ flex: 1, fontSize: size <= 16 ? 13 : 14 }}
+        style={[{ flex: 1, fontSize: size <= 16 ? 13 : 14 }, ruleless && { borderBottomWidth: 0 }]}
       />
     </View>
   );
@@ -412,6 +419,8 @@ const s = StyleSheet.create({
     paddingBottom: 6,
     marginBottom: 8,
   },
+  sectionLabelLarge: { borderBottomWidth: 0, paddingBottom: 0, marginBottom: 12 },
+  sectionLabelTextLarge: { fontSize: 15, letterSpacing: 2.6 },
   sectionLabelText: { fontFamily: fonts.sansSemiBold, fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },
   ruleInputFocused: { borderBottomColor: colors.gold, borderStyle: "solid" },
   ruleInput: {
