@@ -20,6 +20,14 @@ export function completeWeekButton(now: Date, weekStartISO: string, currentWeekI
   return "hidden";
 }
 
+/**
+ * A quiet "Reopen week" in the same place, once a week is completed: only for this week and last
+ * week (the latest you could have completed), in case something was forgotten.
+ */
+export function canReopenWeek(weekStartISO: string, currentWeekISO: string, completed: boolean): boolean {
+  return completed && (weekStartISO === currentWeekISO || weekStartISO === weekBefore(currentWeekISO));
+}
+
 /** Opening the app: show last week first when it was planned (has items) but never completed — once a day. */
 export function openOnLastWeek(lastWeekCompleted: boolean, lastWeekHasItems: boolean, shownOnISO: string | null, todayISO: string): boolean {
   return !lastWeekCompleted && lastWeekHasItems && shownOnISO !== todayISO;

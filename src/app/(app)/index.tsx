@@ -34,7 +34,7 @@ import { NewWeekDialog } from "@/components/new-week-dialog";
 import { ClipboardNudge } from "@/components/clipboard-nudge";
 import { CheckinNudge } from "@/components/checkin/nudge";
 import { WeekReview } from "@/components/week-review";
-import { completeWeekButton, openOnLastWeek, weekBefore, weekSummary } from "@/lib/week-review";
+import { canReopenWeek, completeWeekButton, openOnLastWeek, weekBefore, weekSummary } from "@/lib/week-review";
 
 const NO_TASKS: TaskRow[] = [];
 
@@ -197,6 +197,17 @@ export default function WeekScreen() {
                 style={({ pressed }) => [s.complete, completeButton === "highlight" && s.completeOn, pressed && { opacity: 0.6 }]}
               >
                 <Text style={[s.completeText, completeButton === "highlight" && s.completeTextOn]}>Complete week</Text>
+              </Pressable>
+            ) : null}
+            {canReopenWeek(key, weekKey(new Date()), doc.reviewSeen) ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Reopen this week"
+                onPress={() => patch({ reviewSeen: false })}
+                hitSlop={8}
+                style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.reopen, (pressed || hovered) && { opacity: 1 }]}
+              >
+                <Text style={s.reopenText}>Reopen week</Text>
               </Pressable>
             ) : null}
           </View>
@@ -459,6 +470,9 @@ const s = StyleSheet.create({
   doneToggle: { alignSelf: "flex-end", paddingVertical: 4 },
   titleRight: { gap: space.sm, alignItems: "flex-start" },
   // "Complete week": burgundy outline; filled burgundy when it's time (Sunday, or last week left open).
+  // "Reopen week": quiet text in the Complete week spot, for a week completed too early.
+  reopen: { alignSelf: "flex-end", paddingVertical: 6, paddingHorizontal: 2, opacity: 0.7 },
+  reopenText: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },
   // Right edge lined up with the day boxes below.
   complete: { alignSelf: "flex-end", borderWidth: 1, borderColor: colors.wineLine, borderRadius: 6, paddingVertical: 6, paddingHorizontal: 14 },
   completeOn: { backgroundColor: colors.wineFill },
