@@ -55,6 +55,18 @@ export function NewWeekDialog({
   const open = manual ? focused && !loading && !!quarter : newWeekPromptOpen({ enabled, focused, loading, hasQuarter: !!quarter, goals, dismissed });
   const promptOpen = open && !manual && !!quarter;
   useEffect(() => onOpenChange?.(promptOpen), [promptOpen, onOpenChange]);
+  // Taps are ignored for a moment after it opens: on a phone the tap that opened it (e.g. the
+  // week celebration's arrow) can land again on it, right where Skip / Add to week are.
+  const [armedFor, setArmedFor] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const t = setTimeout(() => setArmedFor(true), 600);
+    return () => {
+      clearTimeout(t);
+      setArmedFor(null);
+    };
+  }, [open]);
+  const armed = open && armedFor === true;
 
   if (!quarter) return null;
   const weekNo = quarterWeekNumber(quarter.start_date, weekStart ?? new Date());
@@ -78,7 +90,7 @@ export function NewWeekDialog({
 
   return (
     <Modal visible={open} animationType="fade" transparent onRequestClose={close}>
-      <View style={s.backdrop}>
+      <View style={s.backdrop} pointerEvents={armed ? "auto" : "none"}>
         <View style={s.sheet}>
           <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.lg }}>
             <View>

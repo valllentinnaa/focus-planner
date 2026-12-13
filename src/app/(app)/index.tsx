@@ -55,7 +55,7 @@ export default function WeekScreen() {
   const setWeekStartState = (d: Date) => setWeekStart(mondayOf(d));
   const key = weekKey(weekStart);
 
-  const { doc, patch } = useWeek(key);
+  const { doc, patch, loading: weekLoading } = useWeek(key);
   const { tasks: weekTasks, loading: tasksLoading } = useWeekTasks(key);
   // While the new-week prompt is up, the page behind it is the new week as a blank page.
   const [freshWeek, setFreshWeek] = useState(false);
@@ -164,7 +164,9 @@ export default function WeekScreen() {
       <NewWeekDialog
         key={key}
         weekStart={weekStart}
-        enabled={(key === weekKey(new Date()) || key === weekKey(addWeeks(new Date(), 1))) && !doc.promptDismissed}
+        // Not before this week's own row has loaded: until then it reads as "not dismissed", and the
+        // prompt would flash open and shut on a week you've already planned.
+        enabled={!weekLoading && (key === weekKey(new Date()) || key === weekKey(addWeeks(new Date(), 1))) && !doc.promptDismissed}
         manual={pickFrom12w}
         onCloseManual={() => setPickFrom12w(false)}
         onDismiss={() => patch({ promptDismissed: true })}
