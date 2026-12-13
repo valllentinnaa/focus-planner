@@ -1,5 +1,5 @@
 import type { TaskRow } from "./database.types";
-import { completeWeekButton, openOnLastWeek, pickHighlights, topArea, weekBefore, weekSummary } from "./week-review";
+import { canReopenWeek, completeWeekButton, openOnLastWeek, pickHighlights, topArea, weekBefore, weekSummary } from "./week-review";
 
 const t = (id: string, over: Partial<TaskRow>): TaskRow =>
   ({ id, user_id: "u", text: id, done: false, week_start: "2026-11-30", area: null, task_date: null, position: 0, created_at: "", updated_at: "", ...over }) as TaskRow;
@@ -15,6 +15,14 @@ describe("week review", () => {
     expect(completeWeekButton(wed, "2026-12-07", "2026-12-07", true)).toBe("hidden");
     expect(completeWeekButton(wed, "2026-11-23", "2026-12-07", false)).toBe("hidden");
     expect(completeWeekButton(wed, "2026-12-14", "2026-12-07", false)).toBe("hidden");
+  });
+
+  it("Reopen week: only on a completed this week or last week", () => {
+    expect(canReopenWeek("2026-12-07", "2026-12-07", true)).toBe(true);
+    expect(canReopenWeek("2026-11-30", "2026-12-07", true)).toBe(true);
+    expect(canReopenWeek("2026-11-23", "2026-12-07", true)).toBe(false);
+    expect(canReopenWeek("2026-12-07", "2026-12-07", false)).toBe(false);
+    expect(canReopenWeek("2026-12-14", "2026-12-07", true)).toBe(false);
   });
 
   it("weekBefore crosses months and years", () => {
