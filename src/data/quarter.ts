@@ -69,7 +69,7 @@ export function useCurrentQuarter() {
   });
 
   const upsert = useMutation({
-    mutationFn: async (change: { start_date?: string; notes?: string }) => {
+    mutationFn: async (change: { start_date?: string; notes?: string; theme_done?: boolean }) => {
       const current = query.data;
       if (current) {
         const { data, error } = await rawDb.from("quarters").update(change).eq("id", current.id).select("*").single();
@@ -84,7 +84,11 @@ export function useCurrentQuarter() {
       if (error) throw error;
       return data as QuarterRow;
     },
-    onSuccess: (row) => qc.setQueryData(queryKey, row),
+    onSuccess: (row) => {
+      qc.setQueryData(queryKey, row);
+      // The 12W page's focus card reads the same row on its own.
+      qc.invalidateQueries({ queryKey: ["quarters", userId, row.id] });
+    },
   });
 
   // Completing: the planned next cycle (if opened) becomes current; otherwise a new row.

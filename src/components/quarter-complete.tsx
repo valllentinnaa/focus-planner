@@ -27,7 +27,10 @@ export function QuarterComplete({
   onClose,
   onStartNext,
   onDump,
+  planOnly = false,
 }: {
+  /** Only the planning part (leftovers, next dates): the results were shown before it. */
+  planOnly?: boolean;
   visible: boolean;
   quarter: QuarterRow;
   goals: GoalWithSteps[];
@@ -98,12 +101,17 @@ export function QuarterComplete({
 
   return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
-      <View style={s.backdrop}>
-        <View style={s.sheet}>
-          {SPARKS.map((sp, i) => (
+      <View style={[s.backdrop, planOnly && s.backdropPlan]}>
+        <View style={[s.sheet, planOnly && s.sheetPlan]}>
+          {planOnly ? null : SPARKS.map((sp, i) => (
             <Spark key={i} left={sp.left} delay={sp.delay} size={sp.size} active={visible} />
           ))}
           <ScrollView contentContainerStyle={s.body}>
+            {planOnly ? (
+              <Animated.View style={{ opacity: enter, alignItems: "center" }}>
+                <Eyebrow>Your next 12 weeks</Eyebrow>
+              </Animated.View>
+            ) : (
             <Animated.View
               style={{
                 opacity: enter,
@@ -125,8 +133,9 @@ export function QuarterComplete({
                 </Text>
               ) : null}
             </Animated.View>
+            )}
 
-            {st.goals ? (
+            {st.goals && !planOnly ? (
               <View style={s.areas}>
                 {AREAS.filter((a) => st.byArea[a].total).map((a) => {
                   const { done, total } = st.byArea[a];
@@ -240,6 +249,9 @@ function Spark({ left, delay, size, active }: { left: string; delay: number; siz
 }
 
 const s = StyleSheet.create({
+  // Under the oyster on the 12W results' plum page: a light plum veil, the card lower down.
+  backdropPlan: { backgroundColor: "rgba(16,12,22,0.35)", justifyContent: "flex-end", paddingBottom: space.xl },
+  sheetPlan: { maxHeight: "64%" },
   backdrop: { flex: 1, backgroundColor: alpha("ink", "66"), alignItems: "center", justifyContent: "center", padding: space.lg },
   sheet: {
     width: "100%",

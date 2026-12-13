@@ -15,6 +15,7 @@ import { ArrowRight, ChevronRight } from "lucide-react-native";
 import { useDisclosure } from "@/components/use-disclosure";
 import { QuarterComplete } from "@/components/quarter-complete";
 import { GrandFinale } from "@/components/grand-finale";
+import { QuarterResults } from "@/components/quarter-results";
 import { VisionBoard } from "@/components/vision-board";
 import { FocusCard, FocusInput } from "@/components/focus-card";
 import { colors, fonts, space } from "@/theme/tokens";
@@ -32,6 +33,13 @@ export default function QuarterScreen() {
   // Completing a 12W opens with The Grand Finale, then the results.
   const [finale, setFinale] = useState(false);
   const endFinale = useCallback(() => setFinale(false), []);
+  // After the finale: the results (focus, goals, habits, the oyster), then the planning dialog.
+  const [planOpen, setPlanOpen] = useState(false);
+  const openPlan = useCallback(() => setPlanOpen(true), []);
+  const endCompleting = () => {
+    setCompleting(false);
+    setPlanOpen(false);
+  };
   // Viewing the next 12W (planned ahead); the current one stays active.
   const [viewNext, setViewNext] = useState(false);
   const planning = viewNext && !!next;
@@ -109,11 +117,22 @@ export default function QuarterScreen() {
 
       {current && completing && finale ? <GrandFinale onDone={endFinale} /> : null}
       {current && completing && !finale ? (
-        <QuarterComplete
-          visible
+        <QuarterResults
           quarter={current}
           goals={goals}
-          onClose={() => setCompleting(false)}
+          onThemeDone={(theme_done) => save({ theme_done })}
+          onOpen={openPlan}
+          planning={planOpen}
+          onClose={endCompleting}
+        />
+      ) : null}
+      {current && completing && !finale && planOpen ? (
+        <QuarterComplete
+          visible
+          planOnly
+          quarter={current}
+          goals={goals}
+          onClose={endCompleting}
           onStartNext={startNext}
           onDump={dumpGoal}
         />
@@ -491,21 +510,23 @@ function GoalDump({ currentId, nextId, openNext }: { currentId: string; nextId: 
 
 /** The quarter's focus theme — one line to keep in view for the whole 12 weeks. */
 function QuarterTheme({ id }: { id: string }) {
-  const d = useDocument<"quarters", { theme: string }>({
+  const d = useDocument<"quarters", { theme: string; themeDone: boolean }>({
     table: "quarters",
     keyColumn: "id",
     keyValue: id,
     conflictColumns: "id",
     // The cycle row always exists: save with UPDATE. (An upsert has no start date and is refused.)
     updateOnly: true,
-    fromRow: (r) => ({ theme: r?.theme ?? "" }),
-    toRow: (t) => ({ theme: t.theme }),
+    fromRow: (r) => ({ theme: r?.theme ?? "", themeDone: !!r?.theme_done }),
+    toRow: (t) => ({ theme: t.theme, theme_done: t.themeDone }),
   });
   return (
     <FocusCard label="Focus this quarter">
       <FocusInput
         value={d.doc.theme}
         onChangeText={(theme) => d.patch({ theme })}
+        done={d.doc.themeDone}
+        onDone={(themeDone) => d.patch({ themeDone })}
         placeholder="The one thing these 12 weeks are about…"
       />
     </FocusCard>

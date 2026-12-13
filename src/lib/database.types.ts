@@ -226,6 +226,8 @@ export type QuarterRow = {
   user_id: string;
   start_date: string;
   theme: string;
+  /** The 12W focus ticked off. */
+  theme_done?: boolean;
   notes: string;
   /** Opened ahead to plan the next 12W; not active until the current cycle is completed. */
   planned?: boolean;

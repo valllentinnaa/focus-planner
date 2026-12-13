@@ -10,7 +10,10 @@ export function OysterLoader({
   hint = "One moment…",
   wordmark = false,
   rule = false,
+  bare = false,
 }: {
+  /** No ruled paper behind the oyster (it sits straight on a coloured page). */
+  bare?: boolean;
   size?: number;
   hint?: string | false;
   /** "Focus planner" under the oyster. */
@@ -21,7 +24,7 @@ export function OysterLoader({
   return (
     <div role="status" aria-label="Loading" className="oyster-loader" style={v({ "--ol-size": `${size}px`, alignSelf: "center", margin: "12px auto" })}>
       <div className="oyster-loader__stage">
-        <span className="oyster-loader__lines" />
+        {bare ? null : <span className="oyster-loader__lines" />}
         <img src="/loader/oyster-mark.webp" className="oyster-loader__mark" alt="" draggable={false} />
         <img src="/loader/oyster-mark.webp" className="oyster-loader__rings" alt="" draggable={false} />
         <span className="oyster-loader__ripple" style={v({ "--rd": "2.6s" })} />

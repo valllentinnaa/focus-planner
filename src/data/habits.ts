@@ -81,3 +81,33 @@ export function useHabitsToPlace(weekStart: string) {
     return [{ habit: h, period: periodOf(h), left, target: h.habit_per_week ?? 0, done }];
   });
 }
+
+/**
+ * How many days each habit was done between two days (inclusive): days it was ticked off, plus
+ * days a placed habit task was done (the same day counts once). For the 12W results.
+ */
+export function useHabitTimes(habitIds: string[], from: string, to: string) {
+  const userId = useUserId();
+  const checks = useHabitChecks(from, to, habitIds.length > 0);
+  const key = [...habitIds].sort().join(",");
+  const ids = useMemo(() => (key ? key.split(",") : []), [key]);
+  const q = useQuery({
+    queryKey: ["tasks", userId, "habit-times", key, from, to],
+    enabled: !!userId && ids.length > 0,
+    queryFn: async () => {
+      const { data, error } = await rawDb.from("tasks").select("habit_id, task_date").in("habit_id", ids).eq("done", true).gte("task_date", from).lte("task_date", to);
+      if (error) throw error;
+      return (data ?? []) as { habit_id: string; task_date: string }[];
+    },
+  });
+  const times = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const id of ids) {
+      const days = new Set(checks.byGoal.get(id) ?? []);
+      for (const t of q.data ?? []) if (t.habit_id === id && t.task_date) days.add(t.task_date);
+      m.set(id, days.size);
+    }
+    return m;
+  }, [ids, checks.byGoal, q.data]);
+  return { times, loading: checks.loading || (ids.length > 0 && q.isPending) };
+}

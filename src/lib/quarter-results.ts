@@ -1,0 +1,29 @@
+// The 12W results: what got done per life area, and how often each habit was kept.
+import { AREAS, type Area, type GoalWithSteps } from "./quarter-goals";
+
+export type AreaRecap = { area: Exclude<Area, "habits">; done: number; total: number; doneGoals: string[] };
+
+/** Goals per life area (habits apart): how many done of how many, and the done ones' text. */
+export function areaRecap(goals: Pick<GoalWithSteps, "area" | "text" | "done">[]): AreaRecap[] {
+  return AREAS.filter((a): a is AreaRecap["area"] => a !== "habits").map((area) => {
+    const mine = goals.filter((g) => g.area === area && g.text.trim());
+    const done = mine.filter((g) => g.done);
+    return { area, done: done.length, total: mine.length, doneGoals: done.map((g) => g.text.trim()) };
+  });
+}
+
+/** Whole weeks of the cycle lived so far (1–12). */
+export function weeksLived(cycleStartISO: string, today: Date): number {
+  const start = new Date(`${cycleStartISO}T00:00:00`);
+  const days = Math.floor((today.getTime() - start.getTime()) / 86400000) + 1;
+  return Math.min(12, Math.max(1, Math.ceil(days / 7)));
+}
+
+/** "About 3× a week" — roughly how often a habit was done over the weeks lived. */
+export function habitPace(timesDone: number, weeks: number): string {
+  if (timesDone <= 0) return "Not ticked off yet";
+  const perWeek = timesDone / Math.max(1, weeks);
+  if (perWeek >= 6.5) return "Almost every day";
+  if (perWeek >= 0.75) return `About ${Math.round(perWeek)}× a week`;
+  return `${timesDone}× in ${weeks} weeks`;
+}
