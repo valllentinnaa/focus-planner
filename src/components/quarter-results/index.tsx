@@ -2,11 +2,10 @@
 //   1. Your focus — tick it off if you got there.
 //   2. What you completed — per life area, the first 3 done goals (+N more to recap the rest).
 //   3. Your habits — how many, and about how often each was kept.
-//   4. The oyster opens on your next 12 weeks; once it's open, the planning dialog comes (onOpen).
-// One step at a time; the round arrow moves on.
+// One step at a time; the round arrow moves on. After the last, onDone: the 12W page shows the
+// next 12 weeks with the oyster opening over it (OysterReveal), then the planning dialog.
 import { useEffect, useMemo, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { OysterLoader } from "@/components/oyster-loader";
 import { useHabitTimes } from "@/data/habits";
 import { toISO } from "@/lib/dates";
 import { AREA_LABELS, type GoalWithSteps } from "@/lib/quarter-goals";
@@ -14,8 +13,6 @@ import { areaRecap, habitPace, weeksLived } from "@/lib/quarter-results";
 import type { QuarterRow } from "@/lib/database.types";
 
 const web = Platform.OS === "web";
-/** The oyster's lid is off and the pearl shows ~2.4 s in; the planning dialog follows. */
-const OYSTER_MS = web ? 2700 : 300;
 const RECAP_FIRST = 3;
 
 // The Grand Finale's palette and type.
@@ -27,30 +24,27 @@ const LINE = "rgba(232,193,195,0.19)";
 const SERIF = web ? "Georgia, serif" : "Georgia";
 const SANS = web ? "Arial, sans-serif" : undefined;
 
-type Step = "focus" | "goals" | "habits" | "oyster";
+type Step = "focus" | "goals" | "habits";
 
 export function QuarterResults({
   quarter,
   goals,
   onThemeDone,
-  onOpen,
+  onDone,
   onClose,
-  planning = false,
 }: {
-  /** The planning dialog is up: the oyster moves up and gets smaller to make room. */
-  planning?: boolean;
   quarter: QuarterRow;
   goals: GoalWithSteps[];
   onThemeDone: (done: boolean) => void;
-  /** The oyster is open: show the planning (leftovers, next dates). */
-  onOpen: () => void;
+  /** Past the last step: on to the next 12 weeks. */
+  onDone: () => void;
   onClose: () => void;
 }) {
   const { width } = useWindowDimensions();
   const wide = width >= 760;
   const theme = quarter.theme?.trim() ?? "";
   const habits = useMemo(() => goals.filter((g) => g.area === "habits" && g.text.trim()), [goals]);
-  const steps = useMemo<Step[]>(() => [...(theme ? (["focus"] as Step[]) : []), "goals", ...(habits.length ? (["habits"] as Step[]) : []), "oyster"], [theme, habits.length]);
+  const steps = useMemo<Step[]>(() => [...(theme ? (["focus"] as Step[]) : []), "goals", ...(habits.length ? (["habits"] as Step[]) : [])], [theme, habits.length]);
   const [i, setI] = useState(0);
   const step = steps[Math.min(i, steps.length - 1)]!;
 
@@ -63,16 +57,11 @@ export function QuarterResults({
     fade.setValue(0);
     Animated.timing(fade, { toValue: 1, duration: reduce ? 1 : 650, easing: Easing.out(Easing.cubic), useNativeDriver: !web }).start();
   }, [i, fade, reduce]);
+  const last = i >= steps.length - 1;
   const next = () => {
-    Animated.timing(fade, { toValue: 0, duration: reduce ? 1 : 220, useNativeDriver: !web }).start(() => setI((n) => Math.min(n + 1, steps.length - 1)));
+    Animated.timing(fade, { toValue: 0, duration: reduce ? 1 : 220, useNativeDriver: !web }).start(() => (last ? onDone() : setI((n) => n + 1)));
   };
 
-  // The oyster opens, then the planning comes.
-  useEffect(() => {
-    if (step !== "oyster") return;
-    const t = setTimeout(onOpen, reduce ? 300 : OYSTER_MS);
-    return () => clearTimeout(t);
-  }, [step, onOpen, reduce]);
 
   const [themeDone, setThemeDone] = useState(!!quarter.theme_done);
   const today = new Date();
@@ -97,7 +86,7 @@ export function QuarterResults({
 
         <Animated.View style={[s.stage, { opacity: fade, transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }]}>
           <ScrollView
-            contentContainerStyle={[s.scroll, step === "goals" && wide && { maxWidth: 1000 }, planning && { justifyContent: "flex-start", paddingVertical: 8 }]}
+            contentContainerStyle={[s.scroll, step === "goals" && wide && { maxWidth: 1000 }]}
             showsVerticalScrollIndicator={false}
           >
             {step === "focus" ? (
@@ -190,15 +179,6 @@ export function QuarterResults({
               </View>
             ) : null}
 
-            {step === "oyster" ? (
-              <View style={s.center}>
-                <Text style={s.eyebrow}>YOUR NEXT 12 WEEKS</Text>
-                <View style={{ marginVertical: planning ? 4 : 24 }}>
-                  <OysterLoader size={planning ? (wide ? 150 : 110) : wide ? 260 : 200} hint={false} bare />
-                </View>
-                {planning ? null : <Text style={s.message}>A fresh start, with everything you&apos;ve learned.</Text>}
-              </View>
-            ) : null}
           </ScrollView>
         </Animated.View>
 
@@ -208,13 +188,9 @@ export function QuarterResults({
               <View key={st} style={[s.dot, k === i && s.dotOn]} />
             ))}
           </View>
-          {step !== "oyster" ? (
-            <Pressable onPress={next} accessibilityRole="button" accessibilityLabel="Continue" style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.arrow, (pressed || hovered) && s.arrowOn]}>
+          <Pressable onPress={next} accessibilityRole="button" accessibilityLabel={last ? "On to the next 12 weeks" : "Continue"} style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.arrow, (pressed || hovered) && s.arrowOn]}>
               <Text style={s.arrowText}>→</Text>
             </Pressable>
-          ) : (
-            <View style={s.arrowSpace} />
-          )}
         </View>
       </View>
     </Modal>
@@ -279,5 +255,4 @@ const s = StyleSheet.create({
   },
   arrowOn: { backgroundColor: "rgba(248,233,223,0.1)", transform: [{ scale: 1.05 }] },
   arrowText: { color: TEXT, fontSize: 20 },
-  arrowSpace: { width: 52, height: 52 },
 });

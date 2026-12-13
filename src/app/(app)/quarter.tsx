@@ -16,6 +16,7 @@ import { useDisclosure } from "@/components/use-disclosure";
 import { QuarterComplete } from "@/components/quarter-complete";
 import { GrandFinale } from "@/components/grand-finale";
 import { QuarterResults } from "@/components/quarter-results";
+import { OysterReveal } from "@/components/oyster-reveal";
 import { VisionBoard } from "@/components/vision-board";
 import { FocusCard, FocusInput } from "@/components/focus-card";
 import { colors, fonts, space } from "@/theme/tokens";
@@ -29,22 +30,30 @@ import { monthKey } from "@/lib/checkin";
 export default function QuarterScreen() {
   const wide = useIsWide();
   const { quarter: current, next, openNext, opening, saveNext, loading, save, startNext } = useCurrentQuarter();
-  const [completing, setCompleting] = useState(false);
-  // Completing a 12W opens with The Grand Finale, then the results.
-  const [finale, setFinale] = useState(false);
-  const endFinale = useCallback(() => setFinale(false), []);
-  // After the finale: the results (focus, goals, habits, the oyster), then the planning dialog.
-  const [planOpen, setPlanOpen] = useState(false);
-  const openPlan = useCallback(() => setPlanOpen(true), []);
-  const endCompleting = () => {
-    setCompleting(false);
-    setPlanOpen(false);
-  };
   // Viewing the next 12W (planned ahead); the current one stays active.
   const [viewNext, setViewNext] = useState(false);
   const planning = viewNext && !!next;
   const quarter = planning ? next : current;
   const { goals, goalOps, stepOps } = useGoals(quarter?.id ?? null);
+  // Completing a 12W: The Grand Finale → the results (focus, goals, habits) → the page turns to
+  // the next 12 weeks with the oyster opening over it → once it's gone, the planning dialog.
+  const [completing, setCompleting] = useState<null | "finale" | "results" | "oyster" | "plan">(null);
+  const { goals: currentGoals } = useGoals(current?.id ?? null);
+  const endFinale = useCallback(() => setCompleting("results"), []);
+  const toNextCycle = async () => {
+    try {
+      if (!next) await openNext();
+      setViewNext(true);
+    } catch {
+      // Couldn't open it ahead: the planning still works from the current page.
+    }
+    setCompleting("oyster");
+  };
+  const endOyster = useCallback(() => setCompleting("plan"), []);
+  const endCompleting = () => {
+    setCompleting(null);
+    setViewNext(false);
+  };
   const limit = wide ? 15 : 5;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [openError, setOpenError] = useState("");
@@ -102,36 +111,29 @@ export default function QuarterScreen() {
             )}
             {!planning && quarter && canCompleteCycle(quarter.start_date, new Date()) ? (
               <OutlineButton gold onPress={() => {
-                setFinale(true);
-                setCompleting(true);
+                setCompleting("finale");
               }}>Complete 12W</OutlineButton>
             ) : null}
           </View>
         }
       />
 
-      {planning ? (
+      {planning && !completing ? (
         <Text style={s.planningNote}>Planning your next 12W. Your current 12W stays active until you complete it.</Text>
       ) : null}
       {openError ? <Text style={s.error}>{openError}</Text> : null}
 
-      {current && completing && finale ? <GrandFinale onDone={endFinale} /> : null}
-      {current && completing && !finale ? (
-        <QuarterResults
-          quarter={current}
-          goals={goals}
-          onThemeDone={(theme_done) => save({ theme_done })}
-          onOpen={openPlan}
-          planning={planOpen}
-          onClose={endCompleting}
-        />
+      {current && completing === "finale" ? <GrandFinale onDone={endFinale} /> : null}
+      {current && completing === "results" ? (
+        <QuarterResults quarter={current} goals={currentGoals} onThemeDone={(theme_done) => save({ theme_done })} onDone={toNextCycle} onClose={endCompleting} />
       ) : null}
-      {current && completing && !finale && planOpen ? (
+      {current && completing === "oyster" ? <OysterReveal onDone={endOyster} /> : null}
+      {current && completing === "plan" ? (
         <QuarterComplete
           visible
           planOnly
           quarter={current}
-          goals={goals}
+          goals={currentGoals}
           onClose={endCompleting}
           onStartNext={startNext}
           onDump={dumpGoal}

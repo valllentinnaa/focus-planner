@@ -249,9 +249,9 @@ function Spark({ left, delay, size, active }: { left: string; delay: number; siz
 }
 
 const s = StyleSheet.create({
-  // Under the oyster on the 12W results' plum page: a light plum veil, the card lower down.
-  backdropPlan: { backgroundColor: "rgba(16,12,22,0.35)", justifyContent: "flex-end", paddingBottom: space.xl },
-  sheetPlan: { maxHeight: "64%" },
+  // Over the new 12 weeks: a light veil (the plan stays readable) and a large dialog.
+  backdropPlan: { backgroundColor: "rgba(0,0,0,0.18)" },
+  sheetPlan: { maxWidth: 860, maxHeight: "90%" },
   backdrop: { flex: 1, backgroundColor: alpha("ink", "66"), alignItems: "center", justifyContent: "center", padding: space.lg },
   sheet: {
     width: "100%",
