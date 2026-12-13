@@ -11,6 +11,8 @@ import { BloomingFlower } from "./week-review-flower";
 const web = Platform.OS === "web";
 /** How long the bottom line takes to fill. */
 const MOMENT_MS = 6000;
+/** About how long the centrepiece animations run (they then hold their last frame). */
+const ART_MS = 6500;
 // The scene keeps its own warm colours in light and dark mode.
 const INK = "#2f2622";
 /**
@@ -58,6 +60,20 @@ function useCountUp(to: number, delay: number, ms = 1400) {
   return n;
 }
 
+/** A soft ring that keeps swelling out of the arrow: "this is the way on". */
+function Halo({ color, still }: { color: string; still: boolean }) {
+  const [v] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (still) return;
+    const loop = Animated.loop(Animated.timing(v, { toValue: 1, duration: 1800, easing: Easing.out(Easing.quad), useNativeDriver: !web }));
+    loop.start();
+    return () => loop.stop();
+  }, [v, still]);
+  const scale = v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.9] });
+  const opacity = still ? 0.25 : v.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0] });
+  return <Animated.View pointerEvents="none" style={[s.halo, { backgroundColor: color, opacity, transform: [{ scale: still ? 1.35 : scale }] }]} />;
+}
+
 function Rise({ delay, children, style }: { delay: number; children: React.ReactNode; style?: object }) {
   const v = useAppear(delay);
   return (
@@ -85,7 +101,16 @@ export function WeekReview({
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(setReduce).catch(() => undefined);
   }, []);
-  const flower = Math.min(width * 0.8, height * 0.6, 560);
+  // On a phone the art is bigger than the screen is wide (it may run off the sides, never over the
+  // text): the frames have empty margins around the shape.
+  const phone = width < 600;
+  const flower = phone ? Math.min(width * 1.4, height * 0.52) : Math.min(width * 0.8, height * 0.6, 560);
+  // Once the animation has played (it then holds on its full last frame), the arrow lights up.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setReady(true), reduce ? 400 : ART_MS);
+    return () => clearTimeout(t);
+  }, [reduce]);
   const count = useCountUp(summary.done, reduce ? 0 : 900);
   const line = useAppear(0, reduce ? 1 : MOMENT_MS);
   const next = nextWeekEmpty ? onPlanNext : onClose;
@@ -122,14 +147,21 @@ export function WeekReview({
           <View style={s.rule} />
           <Rise delay={reduce ? 0 : 1500} style={s.footer}>
             <Text style={s.line}>Look how far you&apos;ve come.</Text>
+            <View style={s.arrowWrap}>
+            {ready ? <Halo color={scene.accent} still={reduce} /> : null}
             <Pressable
               onPress={next}
               accessibilityRole="button"
               accessibilityLabel={nextWeekEmpty ? "Plan next week" : "Back to my week"}
-              style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.arrow, (hovered || pressed) && s.arrowOn]}
+              style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+                s.arrow,
+                ready && { backgroundColor: scene.accent, borderColor: scene.accent },
+                (hovered || pressed) && s.arrowOn,
+              ]}
             >
-              <Text style={s.arrowText}>↗</Text>
+              <Text style={[s.arrowText, ready && { color: "#fff" }]}>↗</Text>
             </Pressable>
+            </View>
           </Rise>
         </View>
 
@@ -167,8 +199,10 @@ const s = StyleSheet.create({
     borderColor: "rgba(47,38,34,0.35)",
     alignItems: "center",
     justifyContent: "center",
-    ...(web ? ({ outlineStyle: "none", transitionDuration: "200ms", transitionProperty: "background-color, transform" } as object) : null),
+    ...(web ? ({ outlineStyle: "none", transitionDuration: "400ms", transitionProperty: "background-color, border-color, transform" } as object) : null),
   },
+  arrowWrap: { width: 46, height: 46, alignItems: "center", justifyContent: "center" },
+  halo: { position: "absolute", width: 46, height: 46, borderRadius: 23 },
   arrowOn: { backgroundColor: "rgba(47,38,34,0.06)", transform: [{ scale: 1.05 }] },
   arrowText: { fontSize: 20, color: INK },
   progress: { position: "absolute", left: 0, bottom: 0, height: 2 },
