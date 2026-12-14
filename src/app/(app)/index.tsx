@@ -75,10 +75,14 @@ export default function WeekScreen() {
   const resolved = useRef(false);
   useEffect(() => {
     if (resolved.current || settingsLoading || lastWeek.loading || lastTasks.pending) return;
+    const today = toISO(new Date());
+    const goBack = openOnLastWeek(lastWeek.doc.reviewSeen, lastTasks.tasks.some((t) => t.text.trim()), readShownOn(), today);
+    // Going back needs the server's answer: the copy saved on this device can be from before the
+    // week was completed somewhere else (e.g. on the phone).
+    if (goBack && !lastWeek.fresh) return;
     resolved.current = true;
     if (!claimLaunchOpening()) return;
-    const today = toISO(new Date());
-    if (openOnLastWeek(lastWeek.doc.reviewSeen, lastTasks.tasks.some((t) => t.text.trim()), readShownOn(), today)) {
+    if (goBack) {
       writeShownOn(today);
       // A one-time launch decision that waits for last week's data, so it can't be set up front.
       // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -86,7 +90,7 @@ export default function WeekScreen() {
       return;
     }
     if (launchDestination(settings.showDaily, wide) === "today") router.replace("/today");
-  }, [settingsLoading, settings.showDaily, wide, router, lastWeek.loading, lastWeek.doc.reviewSeen, lastTasks.pending, lastTasks.tasks, lastKey]);
+  }, [settingsLoading, settings.showDaily, wide, router, lastWeek.loading, lastWeek.fresh, lastWeek.doc.reviewSeen, lastTasks.pending, lastTasks.tasks, lastKey]);
 
   // Otherwise: today's box is in view straight away, without scrolling for it.
   const todayBox = useRef<ComponentRef<typeof View>>(null);
@@ -476,9 +480,10 @@ const s = StyleSheet.create({
   reopen: { alignSelf: "flex-end", paddingVertical: 6, paddingHorizontal: 2, opacity: 0.7 },
   reopenText: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },
   // Right edge lined up with the day boxes below.
-  complete: { alignSelf: "flex-end", borderWidth: 1, borderColor: colors.wineLine, borderRadius: 6, paddingVertical: 6, paddingHorizontal: 14 },
-  completeOn: { backgroundColor: colors.wineFill },
-  completeText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: colors.wineText },
+  // Neutral like the other buttons; burgundy and filled only when it's time (Sunday, or last week left open).
+  complete: { alignSelf: "flex-end", borderWidth: 1, borderColor: colors.rule, borderRadius: 6, paddingVertical: 6, paddingHorizontal: 14 },
+  completeOn: { backgroundColor: colors.wineFill, borderColor: colors.wineLine },
+  completeText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: colors.ink },
   completeTextOn: { color: colors.onWine },
   themeReminder: { borderLeftWidth: 2, borderLeftColor: colors.gold, paddingLeft: space.md, paddingVertical: 2, gap: 2 },
   themeReminderLabel: { fontFamily: fonts.sans, fontSize: 9, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },

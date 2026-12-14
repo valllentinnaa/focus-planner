@@ -128,6 +128,8 @@ export function useDocument<T extends DocTable, Doc extends object>(opts: {
     // isPending, not isLoading: while cached data is being restored at launch the query hasn't
     // started fetching, so isLoading is false even though nothing has loaded yet.
     loading: query.isPending,
+    /** Loaded from the server since this screen opened (not only the copy saved on the device). */
+    fresh: query.isFetchedAfterMount,
     error: query.error ?? save.error,
     saving: save.isPending || dirty,
     refetch: query.refetch,
