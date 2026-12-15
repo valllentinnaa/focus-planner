@@ -8,7 +8,7 @@ import { useMeals } from "@/data/food";
 import { asAgendaMeal, dayAgenda, isAgendaMeal } from "@/lib/task-time";
 import { MealRow } from "@/components/meal-row";
 import { BUILTIN_FIELDS, isShown, pairRows, type BuiltinKey, type CustomField } from "@/lib/daily-layout";
-import { useDayTasks, useTaskOps } from "@/data/tasks";
+import { useDayTasks, useTaskOps, useWeekTasks } from "@/data/tasks";
 import { fromISO, isISODate, mondayOf, toISO } from "@/lib/dates";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { Columns, Column, PageTitle, Screen, useIsWide } from "@/components/screen";
@@ -113,6 +113,10 @@ export default function TodayScreen() {
   const configHabit = configuring?.kind === "habit" ? habits.find((h) => h.id === configuring.id) : undefined;
   const configVitamin = configuring?.kind === "vitamin" ? vitamins.routines.find((r) => r.id === configuring.id) : undefined;
   const meals = useMeals(toISO(monday), settings.showFood);
+  // A day's copy of an item planned on several days keeps no area of its own (so the Week's lists
+  // don't show it twice): it takes its weekly item's, for the colour.
+  const weekTasks = useWeekTasks(toISO(monday)).tasks;
+  const areaOf = (t: TaskRow) => t.area ?? (t.parent_id ? (weekTasks.find((w) => w.id === t.parent_id)?.area ?? null) : null);
   const layout = settings.dailyLayout;
   const show = (key: BuiltinKey) => isShown(layout, key);
   const field = (key: TextKey, label: string, lines = 1) => (
@@ -285,7 +289,7 @@ export default function TodayScreen() {
                             tint={coloursOn ? areaTint(settings.areaColors, "personal") : undefined}
                           />
                         ) : (
-                          <TaskItem key={it.task.id} task={it.task} ops={ops} draggable tint={coloursOn ? areaTint(settings.areaColors, it.task.area) : undefined} />
+                          <TaskItem key={it.task.id} task={it.task} ops={ops} draggable tint={coloursOn ? areaTint(settings.areaColors, areaOf(it.task)) : undefined} />
                         ),
                       )}
                       {hidden ? (
