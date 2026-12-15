@@ -40,6 +40,9 @@ export function useMeals(weekStart: string, enabled = true) {
     byDay,
     setDone: (id: string, done: boolean) => update(id, { done }),
     setTime: (id: string, time: string | null) => update(id, { cook_time: time }),
+    setText: (id: string, text: string) => update(id, { text }),
+    /** Off this day (and its time); it stays on the cooking list. */
+    unplan: (id: string) => update(id, { cook_date: null, cook_time: null }),
   };
 }
 

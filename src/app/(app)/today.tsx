@@ -28,7 +28,7 @@ import { hasAreaColors } from "@/lib/area-colors";
 import { Palette, Settings2 } from "lucide-react-native";
 import { dueOn, scheduleLabel } from "@/lib/habits";
 import { ChecklistField, draggedLine, withLine, withoutLine, type HabitLine } from "@/components/checklist-field";
-import { DropZone } from "@/components/drag";
+import { DropZone, GripSpace } from "@/components/drag";
 
 type TextKey = Exclude<keyof DailyDoc, "custom" | "focusDone" | "focusTaskId">;
 
@@ -279,6 +279,10 @@ export default function TodayScreen() {
                             meal={it.task}
                             onDone={(done) => meals.setDone(it.task.id, done)}
                             onTime={(t) => meals.setTime(it.task.id, t)}
+                            onText={(t) => meals.setText(it.task.id, t)}
+                            onRemove={() => meals.unplan(it.task.id)}
+                            lead={<GripSpace />}
+                            tint={coloursOn ? areaTint(settings.areaColors, "personal") : undefined}
                           />
                         ) : (
                           <TaskItem key={it.task.id} task={it.task} ops={ops} draggable tint={coloursOn ? areaTint(settings.areaColors, it.task.area) : undefined} />
@@ -301,7 +305,7 @@ export default function TodayScreen() {
               {show("tasks") ? (
                 <>
                   {/* Write straight into the empty line (an empty item is never made). */}
-                  <BlankRows count={1} startOnType onWrite={(text, focus) => ops.add({ kind: "day", date: iso }, toISO(monday), text, tasks.length, { focus })} />
+                  <BlankRows count={1} startOnType lead={<GripSpace />} onWrite={(text, focus) => ops.add({ kind: "day", date: iso }, toISO(monday), text, tasks.length, { focus })} />
                   <View style={s.addRow}>
                     <FromMyWeek iso={iso} weekStart={toISO(monday)} ops={ops} />
                   </View>
