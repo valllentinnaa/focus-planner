@@ -267,6 +267,9 @@ export type RoutineRow = {
   kind: "vitamin";
   text: string;
   habit_days?: number | null;
+  /** "A number of times": how many, and over a week (null) or a month. */
+  habit_per_week?: number | null;
+  habit_period?: "week" | "month" | null;
   position: number;
   archived_at?: string | null;
 } & Timestamps;
