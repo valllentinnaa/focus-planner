@@ -194,6 +194,8 @@ export type ClipboardAttachmentRow = {
 } & Timestamps;
 
 export type ClipboardItemRow = {
+  /** Moved into Ideas / a dump with its images or voice notes: off the Clipboard, media kept. */
+  filed_at?: string | null;
   id: string;
   user_id: string;
   text: string;

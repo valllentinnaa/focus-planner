@@ -321,10 +321,9 @@ export default function ClipboardScreen() {
                         key={o.key}
                         style={s.chip}
                         onPress={() => {
-                          const item = filing;
                           setFiling(null);
                           o.go()
-                            .then(() => setNotice(item.audio_path || item.image_path || attachmentsOf(item.id).length ? `Added to ${o.done}. The original stays here on your Clipboard.` : `Moved to ${o.done}.`))
+                            .then(() => setNotice(`Moved to ${o.done}.`))
                             .catch(() => setNotice("Couldn't move it — please try again."));
                         }}
                       >

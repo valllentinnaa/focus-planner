@@ -1,6 +1,7 @@
 // Ideas (a bucket per life area, plus "food" = the Food dump) and the 12W dump (goals parked
 // without a cycle). Lines move between them and into the planner; each move saves the new row
 // first and only then removes the old one, so a failed save never loses a line.
+import { purgeClipItem } from "./clipboard";
 import { useQueryClient } from "@tanstack/react-query";
 import { addWeeks } from "date-fns";
 import type { GoalDumpRow, IdeaArea, IdeaRow, TaskArea } from "@/lib/database.types";
@@ -55,7 +56,14 @@ export function useIdeas() {
     await refresh();
   };
 
-  return { ...list, ideas: list.items, nextPos: (area: IdeaArea) => nextPos(list.items, area), toWeek, toFood, toDump };
+  /** Delete: with the images / voice notes it was filed with. */
+  const remove = async (id: string) => {
+    const idea = list.items.find((i) => i.id === id);
+    if (idea?.clip_item_id) await purgeClipItem(idea.clip_item_id);
+    list.remove(id);
+  };
+
+  return { ...list, remove, ideas: list.items, nextPos: (area: IdeaArea) => nextPos(list.items, area), toWeek, toFood, toDump };
 }
 
 export function useGoalDump() {
@@ -85,5 +93,12 @@ export function useGoalDump() {
     if (error) throw error;
   };
 
-  return { ...list, dump: list.items, bringIn, toWeek, dumpGoal };
+  /** Delete: with the images / voice notes it was filed with. */
+  const remove = async (id: string) => {
+    const row = list.items.find((r) => r.id === id);
+    if (row?.clip_item_id) await purgeClipItem(row.clip_item_id);
+    list.remove(id);
+  };
+
+  return { ...list, remove, dump: list.items, bringIn, toWeek, dumpGoal };
 }

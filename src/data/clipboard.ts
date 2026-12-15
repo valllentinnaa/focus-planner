@@ -50,6 +50,9 @@ const toDataUrl = (b: Blob) =>
     r.readAsDataURL(b);
   });
 
+/** Lines being moved right now (shared by every screen using the Clipboard). */
+const moving = new Set<string>();
+
 export function useClipboard() {
   const userId = useUserId();
   const list = useItems({
@@ -78,22 +81,45 @@ export function useClipboard() {
     await qc.invalidateQueries({ queryKey: ["tasks"] });
   };
 
-  /** File the line in Ideas (a life area, or food). Like a date: the recording/image stays here. */
+  /**
+   * Off the Clipboard once filed. A line with images / voice notes is only marked filed: the line
+   * it went into shows them (it comes back here if that line goes away).
+   */
+  const leave = (item: ClipboardItemRow) => (hasMedia(item) ? list.update(item.id, { filed_at: new Date().toISOString() }) : list.remove(item.id));
+  // A second tap (or a phone's repeated tap) while a line is already being moved does nothing,
+  // so it can't be filed twice.
+  const startMove = (id: string) => {
+    if (moving.has(id)) return false;
+    moving.add(id);
+    return true;
+  };
+
+  /** File the line in Ideas (a life area, or food); it leaves the Clipboard. */
   const moveToIdeas = async (item: ClipboardItemRow, area: IdeaArea) => {
     const text = item.text.trim() || (item.audio_path ? "Voice note" : item.image_path ? "Image" : "");
     // Images / voice notes stay on this line; the idea links to it so they show there too.
-    const { error } = await rawDb.from("ideas").insert({ id: newId(), area, text: text.slice(0, 500), position: 999, clip_item_id: hasMedia(item) ? item.id : null });
-    if (error) throw error;
-    if (!hasMedia(item)) list.remove(item.id);
+    if (!startMove(item.id)) return;
+    try {
+      const { error } = await rawDb.from("ideas").insert({ id: newId(), area, text: text.slice(0, 500), position: 999, clip_item_id: hasMedia(item) ? item.id : null });
+      if (error) throw error;
+      leave(item);
+    } finally {
+      moving.delete(item.id);
+    }
     await qc.invalidateQueries({ queryKey: ["ideas"] });
   };
 
   /** Park the line in the 12W dump (an area, or habits). Media lines stay here too. */
   const moveToDump = async (item: ClipboardItemRow, area: GoalDumpRow["area"]) => {
     const text = item.text.trim() || (item.audio_path ? "Voice note" : item.image_path ? "Image" : "");
-    const { error } = await rawDb.from("goal_dump").insert({ id: newId(), area, text: text.slice(0, 500), position: 999, clip_item_id: hasMedia(item) ? item.id : null });
-    if (error) throw error;
-    if (!hasMedia(item)) list.remove(item.id);
+    if (!startMove(item.id)) return;
+    try {
+      const { error } = await rawDb.from("goal_dump").insert({ id: newId(), area, text: text.slice(0, 500), position: 999, clip_item_id: hasMedia(item) ? item.id : null });
+      if (error) throw error;
+      leave(item);
+    } finally {
+      moving.delete(item.id);
+    }
     await qc.invalidateQueries({ queryKey: ["goal_dump"] });
   };
 
@@ -239,7 +265,7 @@ export function useClipboard() {
     return rows.length;
   };
 
-  return { ...list, attachments: atts.items, attachmentsOf, moveToDay, moveToIdeas, moveToDump, addVoice, addShared, attachVoice, attachImages, removeAttachment, removeItem, savingVoice: saving > 0 };
+  return { ...list, items: list.items.filter((i) => !i.filed_at), attachments: atts.items, attachmentsOf, moveToDay, moveToIdeas, moveToDump, addVoice, addShared, attachVoice, attachImages, removeAttachment, removeItem, savingVoice: saving > 0 };
 }
 
 let importing: Promise<number> | null = null;
@@ -312,4 +338,23 @@ function useSignedUrls(bucket: string, paths: (string | null | undefined)[]) {
   const urls: Record<string, string> = { ...(q.data ?? {}) };
   for (const p of all) if (p.startsWith(DEMO_PREFIX)) urls[p] = p.slice(DEMO_PREFIX.length);
   return urls;
+}
+
+/**
+ * Delete a filed Clipboard line for good, with its recordings and images (when the Ideas / dump
+ * line showing them is deleted): the row goes, then its files.
+ */
+export async function purgeClipItem(id: string) {
+  const { data: item } = await rawDb.from("clipboard_items").select("id, audio_path, image_path").eq("id", id).maybeSingle();
+  if (!item) return;
+  const { data: atts } = await rawDb.from("clipboard_attachments").select("kind, path").eq("item_id", id);
+  const { error } = await rawDb.from("clipboard_items").delete().eq("id", id);
+  if (error) throw error;
+  const real = (p: string | null | undefined): p is string => !!p && !p.startsWith(DEMO_PREFIX);
+  const rows = (atts ?? []) as { kind: string; path: string }[];
+  const row = item as { audio_path?: string | null; image_path?: string | null };
+  const voice = [...rows.filter((a) => a.kind === "voice").map((a) => a.path), row.audio_path].filter(real);
+  const images = [...rows.filter((a) => a.kind === "image").map((a) => a.path), row.image_path].filter(real);
+  if (voice.length) await supabase.storage.from(BUCKET).remove(voice);
+  if (images.length) await supabase.storage.from(IMG_BUCKET).remove(images);
 }
