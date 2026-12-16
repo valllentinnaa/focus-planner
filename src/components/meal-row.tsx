@@ -54,6 +54,8 @@ export function MealRow({
           onChangeText={onText}
           autoGrow
           blurOnSubmit
+          // Needed on the web for Enter to finish (not start a new line).
+          onSubmitEditing={() => undefined}
           accessibilityLabel="Edit meal"
           style={[{ flex: 1, fontSize: compact ? 13 : 14 }, meal.done && s.done, tint ? { color: tint } : null, tint && meal.done ? { opacity: 0.65 } : null]}
         />

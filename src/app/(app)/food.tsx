@@ -239,7 +239,14 @@ export default function FoodScreen() {
               <Text style={s.dayLong}>{DAY_NAMES[i]}</Text>
               <View style={{ flex: 1 }}>
                 {meals.map((m) => (
-                  <MealRow key={m.id} meal={m} onDone={(done) => update(m.id, { done })} />
+                  <MealRow
+                    key={m.id}
+                    meal={m}
+                    onDone={(done) => update(m.id, { done })}
+                    onText={(text) => update(m.id, { text })}
+                    onTime={(cook_time) => update(m.id, { cook_time })}
+                    onRemove={() => update(m.id, { cook_date: null, cook_time: null })}
+                  />
                 ))}
                 <BlankRows count={1} ruleless onWrite={(text) => addMeal(i, text)} placeholder={meals.length ? "Anything else…" : "What's cooking…"} />
               </View>
