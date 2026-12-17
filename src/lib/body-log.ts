@@ -10,7 +10,7 @@ export const MAX_GLASSES = 60;
 export const MAX_BOWEL = 30;
 /** How many empty icons a fresh day shows. */
 export const WATER_ICONS = 8;
-export const BOWEL_ICONS = 3;
+export const BOWEL_ICONS = 5;
 const ML_PER_OZ = 29.5735; // US fluid ounce
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
