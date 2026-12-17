@@ -229,7 +229,7 @@ export default function Welcome() {
                 <Hero icon={CalendarDays} />
                 <Eyebrow>Calendar</Eyebrow>
                 <Display italic style={s.title}>Do you use Google Calendar?</Display>
-                <Text style={s.lead}>Your events show up in your planner by themselves. We only read them, never change them.</Text>
+                <Text style={s.lead}>Your events show up in your planner by themselves. We only read them, unless you allow more in Settings.</Text>
                 {error ? <Text style={s.error}>{error}</Text> : null}
                 <Gold disabled={saving} onPress={connectCalendar}>{saving ? "Opening Google…" : "Connect it now"}</Gold>
                 <GhostButton
