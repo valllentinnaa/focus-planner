@@ -1,6 +1,7 @@
-// Google Calendar (read-only). Talks to the `google-calendar` edge function, which holds the Google
-// tokens; the client only ever sees event data. "Remove" hides an event in the planner — Google is
-// never changed. Not available in demo mode (there is no backend to hold the tokens).
+// Google Calendar. Talks to the `google-calendar` edge function, which holds the Google tokens; the
+// client only ever sees event data. "Hide" takes an event off the planner only. Adding and deleting
+// events in Google works once the user allows it for an account (asked for then, not before).
+// Not available in demo mode (there is no backend to hold the tokens).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
@@ -23,8 +24,12 @@ const FRESH_MS = 30 * 60_000;
 
 export const calendarAvailable = !env.demo;
 
-export type CalendarSource = { id: string; connection_id: string; calendar_id: string; summary: string; color: string; enabled: boolean };
-export type CalendarAccount = { id: string; email: string; calendars: CalendarSource[] };
+export type CalendarSource = { id: string; connection_id: string; calendar_id: string; summary: string; color: string; enabled: boolean; writable?: boolean };
+export type CalendarAccount = { id: string; email: string; canWrite?: boolean; calendars: CalendarSource[] };
+/** A calendar new events can go to: on, writable, on an account that allowed edits. */
+export type WritableCalendar = CalendarSource & { email: string };
+export const writableCalendars = (accounts: CalendarAccount[]): WritableCalendar[] =>
+  accounts.flatMap((a) => (a.canWrite ? a.calendars.filter((c) => c.enabled && c.writable).map((c) => ({ ...c, email: a.email })) : []));
 /** reconnect: the sign-in stopped working; gone: a calendar no longer exists (it's been switched off); failed: try again later. */
 type AccountError = { account: string; error: "reconnect" | "failed" | "gone"; calendar?: string };
 
@@ -126,6 +131,30 @@ export function useCalendarOps() {
     onSettled: refreshAll,
   });
 
+  const eventsKey = ["gcal", userId, "events"];
+  /** Add an event in Google; it shows in the planner right away. */
+  const createEvent = useMutation({
+    mutationFn: (input: { calendarSourceId: string; title: string; date: string; allDay: boolean; time?: string | null; minutes?: number | null }) =>
+      call<{ event: CalendarEvent }>("create", { ...input, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+    onSuccess: ({ event }) => {
+      // Into every cached range (the screens recalc days from it); a refetch confirms.
+      qc.setQueriesData<{ events: CalendarEvent[]; errors: AccountError[] }>({ queryKey: eventsKey }, (cur) => cur && { ...cur, events: [...cur.events, event] });
+      void qc.invalidateQueries({ queryKey: eventsKey });
+    },
+  });
+  /** Delete (cancel) an event in Google. Gone from the planner at once; back if it fails. */
+  const deleteEvent = useMutation({
+    mutationFn: (key: string) => call("delete", { key }),
+    onMutate: async (key) => {
+      await qc.cancelQueries({ queryKey: eventsKey });
+      const before = qc.getQueriesData<{ events: CalendarEvent[]; errors: AccountError[] }>({ queryKey: eventsKey });
+      qc.setQueriesData<{ events: CalendarEvent[]; errors: AccountError[] }>({ queryKey: eventsKey }, (cur) => cur && { ...cur, events: cur.events.filter((e) => e.key !== key) });
+      return { before };
+    },
+    onError: (_e, _k, ctx) => ctx?.before.forEach(([k, v]) => qc.setQueryData(k, v)),
+    onSettled: () => qc.invalidateQueries({ queryKey: eventsKey }),
+  });
+
   const disconnect = useMutation({ mutationFn: (connectionId: string) => call("disconnect", { connectionId }), onSettled: refreshAll });
   const resync = useMutation({ mutationFn: () => call("refresh"), onSettled: refreshAll });
 
@@ -133,10 +162,10 @@ export function useCalendarOps() {
    * Send the user to Google to connect an account. Web: full-page redirect back to `path`.
    * `contacts` also asks for read-only contacts (Presents import).
    */
-  const connect = useCallback(async (opts?: { contacts?: boolean; path?: "settings" | "presents" }) => {
+  const connect = useCallback(async (opts?: { contacts?: boolean; path?: "settings" | "presents" | "today"; write?: boolean; email?: string }) => {
     const path = opts?.path ?? "settings";
     const returnTo = Platform.OS === "web" ? `${window.location.origin}/${path}` : Linking.createURL(path);
-    const { url } = await call<{ url: string }>("auth-url", { returnTo, contacts: !!opts?.contacts });
+    const { url } = await call<{ url: string }>("auth-url", { returnTo, contacts: !!opts?.contacts, write: !!opts?.write, loginHint: opts?.email });
     if (Platform.OS === "web") {
       window.location.assign(url);
       return;
@@ -154,6 +183,10 @@ export function useCalendarOps() {
     /** Re-read the calendars; onDone(ok) so the screen can say what happened. */
     resync: (onDone?: (ok: boolean) => void) => resync.mutate(undefined, { onSuccess: () => onDone?.(true), onError: () => onDone?.(false) }),
     refreshAll,
+    /** Resolves with the new event; rejects with the reason (see writeError). */
+    createEvent: (input: Parameters<typeof createEvent.mutateAsync>[0]) => createEvent.mutateAsync(input).then((r) => r.event),
+    deleteEvent: (key: string) => deleteEvent.mutateAsync(key),
+    creating: createEvent.isPending,
     busy: disconnect.isPending || resync.isPending,
   };
 }
@@ -237,4 +270,14 @@ export function useCalendarAreas() {
     setCalendarArea: (id: string, area: EventArea | null) => setCalendarArea.mutate({ id, area }),
     setEventArea: (key: string, area: EventArea | null) => setEventArea.mutate({ key, area }),
   };
+}
+
+/** What went wrong adding / deleting, in plain words. */
+export async function writeError(e: unknown): Promise<string> {
+  // supabase-js FunctionsHttpError: the function's JSON is on .context (a Response).
+  const ctx = (e as { context?: Response } | null)?.context;
+  const body = ctx && typeof ctx.json === "function" ? ((await ctx.json().catch(() => ({}))) as { error?: string }) : {};
+  if (body.error === "not_allowed") return "Google says you can't change this calendar.";
+  if (body.error === "google_token_error" || ctx?.status === 409) return "Google needs you to sign in again — reconnect the account in Settings.";
+  return "Couldn't reach Google Calendar — please try again.";
 }

@@ -15,6 +15,12 @@ export type CalendarEvent = {
   link: string | null;
   /** In-app route to open instead of `link` (e.g. a birthday opens Presents). */
   appHref?: string;
+  /** The Google account it's from. */
+  account?: string;
+  /** Can be deleted in Google from here (the account allowed edits; you can write to the calendar). */
+  canEdit?: boolean;
+  /** You made it (false: you're a guest — deleting takes it off your calendar only). */
+  organizer?: boolean;
 };
 
 export type DayEvent = CalendarEvent & { /** "All day", "10:00", or "10:00 →" for one that continues. */ label: string };
