@@ -163,7 +163,7 @@ export type ShareTokenRow = { user_id: string; created_at: string; last_used_at:
 export type EntitlementRow = { user_id: string; plan: "free" | "pro"; comped: boolean; updated_at: string };
 
 /** An idea in the Ideas bucket, filed under a life area — or "food" / "presents" (the Food and Presents dumps). */
-export type IdeaArea = "personal" | "work" | "development" | "food" | "presents";
+export type IdeaArea = "personal" | "work" | "development" | "food" | "presents" | "family";
 export type IdeaRow = {
   id: string;
   user_id: string;
