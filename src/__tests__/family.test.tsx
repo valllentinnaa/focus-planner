@@ -11,6 +11,8 @@ jest.mock("@/data/family", () => ({
 }));
 jest.mock("@/data/profile", () => ({ useSettings: () => ({ settings: { ownerName: "Val" } }) }));
 jest.mock("@/components/share-profile", () => ({ ShareProfileSection: () => null }));
+jest.mock("@/components/family-shopping", () => ({ FamilyShopping: () => null }));
+jest.mock("@/data/ideas", () => ({ useIdeas: () => ({ ideas: [], add: jest.fn(), update: jest.fn(), remove: jest.fn(), toFamily: jest.fn() }) }));
 
 const create = jest.fn().mockResolvedValue("f1");
 const update = jest.fn();
@@ -80,4 +82,10 @@ describe("Family", () => {
     await renderScreen(<FamilyScreen />);
     expect(screen.getByText("In Ana’s week")).toBeTruthy();
   });
+});
+
+test("the Family ideas box sits at the bottom", async () => {
+  (useFamily as jest.Mock).mockReturnValue(famHook({ family }));
+  await renderScreen(<FamilyScreen />);
+  expect(screen.getByText("Family ideas")).toBeTruthy();
 });

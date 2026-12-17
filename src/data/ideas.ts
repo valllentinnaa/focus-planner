@@ -1,4 +1,4 @@
-// Ideas (a bucket per life area, plus "food" = the Food dump, "presents" = the Presents dump) and the 12W dump (goals parked
+// Ideas (a bucket per life area, plus "food" / "presents" / "family" = the Ideas boxes on those pages) and the 12W dump (goals parked
 // without a cycle). Lines move between them and into the planner; each move saves the new row
 // first and only then removes the old one, so a failed save never loses a line.
 import { purgeClipItem } from "./clipboard";
@@ -10,8 +10,8 @@ import { rawDb } from "@/lib/supabase";
 import { newId, useItems } from "./items";
 import { splitLink } from "@/lib/birthday-input";
 
-/** Not a life area: the Food / Presents dumps can't go to a week's list or the 12W dump. */
-const isDumpOnly = (area: IdeaArea) => area === "food" || area === "presents";
+/** Not a life area: Food / Presents / Family ideas can't go to a week's life-area list or the 12W dump. */
+const isDumpOnly = (area: IdeaArea) => area === "food" || area === "presents" || area === "family";
 
 /** Monday of this week (0) or next week (1). */
 export const weekStartIn = (weeks: 0 | 1) => toISO(addWeeks(mondayOf(new Date()), weeks));
@@ -85,7 +85,15 @@ export function useIdeas() {
     list.remove(id);
   };
 
-  return { ...list, remove, ideas: list.items, nextPos: (area: IdeaArea) => nextPos(list.items, area), toWeek, toFood, toDump, toWishlist, toGiftIdea };
+  /** Family ideas → the shared family to-do list. */
+  const toFamily = async (idea: IdeaRow, familyId: string) => {
+    const { error } = await rawDb.from("family_tasks").insert({ id: newId(), family_id: familyId, text: idea.text.trim().slice(0, 500), position: 9999 });
+    if (error) throw error;
+    list.remove(idea.id);
+    await qc.invalidateQueries({ queryKey: ["family_tasks"] });
+  };
+
+  return { ...list, remove, ideas: list.items, nextPos: (area: IdeaArea) => nextPos(list.items, area), toWeek, toFood, toDump, toWishlist, toGiftIdea, toFamily };
 }
 
 export function useGoalDump() {

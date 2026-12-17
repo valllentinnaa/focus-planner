@@ -10,10 +10,13 @@ import type { FamilyTaskRow } from "@/lib/database.types";
 import { dayChipLabel, fromISO, toISO } from "@/lib/dates";
 import { alpha, colors, fonts, radius, space } from "@/theme/tokens";
 import { Hint, PageTitle, Screen } from "@/components/screen";
-import { CheckBox, RemoveButton, RuleInput, SectionLabel } from "@/components/ui";
+import { CheckBox, GhostButton, RemoveButton, RuleInput, SectionLabel } from "@/components/ui";
 import { CustomDate } from "@/components/custom-date";
 import { PickFamily } from "@/components/family-circle";
 import { Link } from "expo-router";
+import { FamilyShopping } from "@/components/family-shopping";
+import { IdeaList } from "@/components/idea-list";
+import { useIdeas } from "@/data/ideas";
 
 export default function FamilyScreen() {
   const fam = useFamily();
@@ -86,6 +89,40 @@ function FamilyHome({ family }: { family: Family }) {
             <Text style={s.doneToggle}>{showDone ? "▾" : "▸"} Done · {done.length}</Text>
           </Pressable>
           {showDone ? done.map((t) => <FamilyRow key={t.id} task={t} family={family} names={names} list={list} />) : null}
+        </View>
+      ) : null}
+
+      <View style={{ marginTop: space.xxl }}>
+        <FamilyShopping members={family.members} />
+      </View>
+
+      <FamilyIdeas familyId={family.id} />
+    </View>
+  );
+}
+
+/** Family ideas (bottom of the page, like Food / Presents ideas): folded; → puts a line on the to-do list. */
+function FamilyIdeas({ familyId }: { familyId: string }) {
+  const ideas = useIdeas();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const n = ideas.ideas.filter((i) => i.area === "family").length;
+  return (
+    <View style={{ marginTop: space.xl }}>
+      <SectionLabel large right={<GhostButton onPress={() => setOpen(!open)}>{open ? "Hide" : n ? `Show ${n}` : "Open"}</GhostButton>}>Family ideas</SectionLabel>
+      {open ? (
+        <View style={{ marginTop: space.sm, gap: space.sm }}>
+          {error ? <Hint>{error}</Hint> : null}
+          <IdeaList
+            area="family"
+            ideas={ideas.ideas}
+            placeholder="a family idea…"
+            onAdd={(text) => ideas.add({ area: "family", text, position: n })}
+            onEdit={(id, text) => ideas.update(id, { text })}
+            onRemove={(id) => ideas.remove(id)}
+            onError={setError}
+            moveTo={(idea) => [{ title: "Family", options: [{ label: "To-do list", go: () => ideas.toFamily(idea, familyId) }] }]}
+          />
         </View>
       ) : null}
     </View>
