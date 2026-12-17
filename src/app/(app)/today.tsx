@@ -18,8 +18,8 @@ import { FromMyWeek } from "@/components/from-my-week";
 import { DateNav } from "@/components/date-nav";
 import { BlankRows, RuledArea, SectionLabel } from "@/components/ui";
 import { TaskItem } from "@/components/task-item";
-import { CalendarEventRow, EventsLoading } from "@/components/calendar-event";
-import { useCalendarEvents, useCalendarOps } from "@/data/calendar";
+import { CalendarEventRow, EventAreaSheet, EventsLoading } from "@/components/calendar-event";
+import { useCalendarAreas, useCalendarEvents, useCalendarOps } from "@/data/calendar";
 import { useHabitChecks, useHabits } from "@/data/habits";
 import { useRoutineChecks, useRoutines } from "@/data/routines";
 import { HabitScheduleSheet } from "@/components/habit-schedule";
@@ -63,6 +63,9 @@ export default function TodayScreen() {
   const { tasks } = useDayTasks(iso);
   const calendar = useCalendarEvents(iso, iso);
   const calendarOps = useCalendarOps();
+  // Calendar events in their life area's colour; any one can be filed under another area.
+  const calAreas = useCalendarAreas();
+  const [areaFor, setAreaFor] = useState<{ key: string; title: string } | null>(null);
   const dayEvents = calendar.byDay[iso] ?? [];
   const ops = useTaskOps();
 
@@ -272,7 +275,15 @@ export default function TodayScreen() {
                     <>
                       {(showAllDay ? ordered : ordered.filter((it, i) => i < DAY_VISIBLE || (it.kind !== "event" && ops.recent.has(it.task.id)))).map((it) =>
                         it.kind === "event" ? (
-                          <CalendarEventRow key={it.event.key} event={it.event} day={iso} onRemove={calendarOps.hide} inList />
+                          <CalendarEventRow
+                            key={it.event.key}
+                            event={it.event}
+                            day={iso}
+                            onRemove={calendarOps.hide}
+                            inList
+                            tint={coloursOn ? areaTint(settings.areaColors, calAreas.areaOf(it.event.key)) : undefined}
+                            onArea={coloursOn && calAreas.calendarDefault(it.event.key) ? () => setAreaFor(it.event) : undefined}
+                          />
                         ) : isAgendaMeal(it.task) ? (
                           <MealRow
                             key={it.task.id}
@@ -343,6 +354,19 @@ export default function TodayScreen() {
           value={configHabit}
           onSave={(next) => goalOps.update(configHabit.id, next)}
           onClose={() => setConfiguring(null)}
+        />
+      ) : null}
+      {areaFor ? (
+        <EventAreaSheet
+          title={areaFor.title}
+          current={calAreas.areaOf(areaFor.key)}
+          calendarDefault={calAreas.calendarDefault(areaFor.key)}
+          own={calAreas.hasOwnArea(areaFor.key)}
+          onPick={(area) => {
+            calAreas.setEventArea(areaFor.key, area);
+            setAreaFor(null);
+          }}
+          onClose={() => setAreaFor(null)}
         />
       ) : null}
       {configVitamin ? (
