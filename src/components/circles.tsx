@@ -1,3 +1,4 @@
+import { Link } from "expo-router";
 // Circles section for Presents, and a circle-mate's wishlist (with "I'm getting this").
 import { Check, ChevronDown, ChevronUp, Link2, LogOut, Plus, RefreshCw, Send, Trash2, X } from "lucide-react-native";
 import { useState } from "react";
@@ -197,7 +198,10 @@ function CircleCard({ circle, ops }: { circle: Circle; ops: ReturnType<typeof us
     <View style={[s.panel, s.circle]}>
       <View style={s.friendHead}>
         <Text style={s.circleName}>{circle.name}</Text>
-        {confirm ? (
+        {circle.is_family ? (
+          // The family circle's people are managed in Settings → Family (it also holds the family list).
+          <Link href="/settings" style={s.meta}>Family · edit in Settings ›</Link>
+        ) : confirm ? (
           <View style={s.row}>
             <Text style={s.meta}>{circle.is_owner ? "Delete circle?" : "Leave?"}</Text>
             <GhostButton onPress={() => setConfirm(false)}>No</GhostButton>

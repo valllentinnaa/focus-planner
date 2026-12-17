@@ -17,6 +17,7 @@ import { getThemePref, setThemePref, type ThemePref } from "@/theme/theme";
 import { GENDERS } from "@/lib/onboarding";
 import { Column, Columns, Hint, PageTitle, Screen } from "@/components/screen";
 import { ShareProfileSection } from "@/components/share-profile";
+import { FamilyCircleSettings } from "@/components/family-circle";
 import { MyBirthdaySection } from "@/components/my-birthday";
 import { Body, GhostButton, OutlineButton, RuleInput, SectionLabel } from "@/components/ui";
 import { shareInUrl, shareKeyAvailable, useShareKey } from "@/data/share-key";
@@ -90,6 +91,7 @@ export default function SettingsScreen() {
         </View>
 
         <PagesSection />
+        {settings.showFamily ? <FamilyCircleSettings ownerName={name} /> : null}
         <Link href="/daily-settings" asChild>
           <Pressable style={s.navRow} accessibilityRole="link">
             <View style={{ flex: 1 }}>
@@ -232,7 +234,7 @@ function PagesSection() {
   const { settings, update } = useSettings();
   const inMenu = new Set(settings.menuPages);
   const place = (key: MenuPage): Place => {
-    if ((key === "food" && !settings.showFood) || (key === "presents" && !settings.showPresents) || (key === "clipboard" && !settings.showClipboard)) return "off";
+    if ((key === "food" && !settings.showFood) || (key === "presents" && !settings.showPresents) || (key === "family" && !settings.showFamily) || (key === "clipboard" && !settings.showClipboard)) return "off";
     return inMenu.has(key) ? "menu" : "more";
   };
   const setPlace = (key: MenuPage, next: Place) => {
@@ -241,6 +243,7 @@ function PagesSection() {
       menuPages,
       ...(key === "food" ? { showFood: next !== "off" } : {}),
       ...(key === "presents" ? { showPresents: next !== "off" } : {}),
+      ...(key === "family" ? { showFamily: next !== "off" } : {}),
       ...(key === "clipboard" ? { showClipboard: next !== "off" } : {}),
     });
   };
@@ -265,7 +268,7 @@ function PagesSection() {
           />
         </View>
         {rows.map((p) => {
-          const canHide = p.key === "food" || p.key === "presents" || p.key === "clipboard";
+          const canHide = p.key === "food" || p.key === "presents" || p.key === "family" || p.key === "clipboard";
           // Clipboard "in the menu" is a + button in the header, not a tab.
           const menuLabel = "Menu";
           return (
