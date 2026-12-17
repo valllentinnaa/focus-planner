@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { X } from "lucide-react-native";
 import { newId } from "@/data/items";
+import { useResizeTodaysGlasses } from "@/data/body-log";
 import { useSettings } from "@/data/profile";
 import { AreaColorsPicker } from "@/components/area-colors";
 import { hasAreaColors } from "@/lib/area-colors";
@@ -19,6 +20,7 @@ import {
   type DailyLayout,
   type FieldSize,
 } from "@/lib/daily-layout";
+import { glassValue, parseGlass, type WaterUnit } from "@/lib/body-log";
 import { colors, fonts, space } from "@/theme/tokens";
 import { PageTitle, Screen } from "@/components/screen";
 import { GhostButton, OutlineButton, RuleInput, SectionLabel } from "@/components/ui";
@@ -67,6 +69,16 @@ export default function DailySettingsScreen() {
         </View>
 
         <View>
+          <SectionLabel>Body</SectionLabel>
+          <Text style={s.hint}>Tap the icons on Today to fill them in. Your 12W adds them up. Only you can see this.</Text>
+          <View style={{ marginTop: space.sm }}>
+            <SwitchRow label="Water" value={settings.trackWater} onChange={(trackWater) => update({ trackWater })} />
+            {settings.trackWater ? <GlassSize ml={settings.glassMl} unit={settings.waterUnit} onChange={update} /> : null}
+            <SwitchRow label="Bowel movements" value={settings.trackBowel} onChange={(trackBowel) => update({ trackBowel })} />
+          </View>
+        </View>
+
+        <View>
           <SectionLabel>Colours</SectionLabel>
           <Text style={s.hint}>Colour the tasks in your day by life area. The palette button on Today turns them on and off.</Text>
           <Pressable style={[s.row, { marginTop: space.sm }]} onPress={() => update({ showAreaColors: !settings.showAreaColors })}>
@@ -89,7 +101,7 @@ export default function DailySettingsScreen() {
 
         <View>
           <SectionLabel>Your own fields</SectionLabel>
-          <Text style={s.hint}>Anything you want to track each day — mood, water, a question to answer.</Text>
+          <Text style={s.hint}>Anything you want to track each day — mood, energy, a question to answer.</Text>
           <View style={{ marginTop: space.sm, gap: space.sm }}>
             {layout.custom.map((f) => (
               <View key={f.id} style={s.custom}>
@@ -134,13 +146,70 @@ export default function DailySettingsScreen() {
   );
 }
 
+function SwitchRow({ label, value, onChange }: { label: string; value: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <Pressable style={s.row} onPress={() => onChange(!value)}>
+      <Text style={s.rowLabel}>{label}</Text>
+      <Switch
+        accessibilityLabel={label}
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ true: colors.gold, false: colors.rule }}
+        thumbColor={colors.paper}
+        {...({ activeThumbColor: colors.paper } as object)}
+      />
+    </Pressable>
+  );
+}
+
+/** How much one glass holds, in ml or ounces. Saved when you leave the field. */
+function GlassSize({ ml, unit, onChange }: { ml: number; unit: WaterUnit; onChange: (v: { glassMl?: number; waterUnit?: WaterUnit }) => void }) {
+  const resizeToday = useResizeTodaysGlasses();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [bad, setBad] = useState(false);
+  const commit = () => {
+    if (draft === null) return;
+    const next = parseGlass(draft, unit);
+    setBad(next === null);
+    setDraft(null);
+    if (next === null || draft.trim() === glassValue(ml, unit)) return;
+    onChange({ glassMl: next });
+    void resizeToday(next);
+  };
+  return (
+    <View style={{ paddingBottom: space.sm }}>
+      <View style={s.row}>
+        <Text style={[s.rowLabel, { color: colors.mutedForeground }]}>One glass is</Text>
+        <View style={s.glass}>
+          <RuleInput
+            value={draft ?? glassValue(ml, unit)}
+            onChangeText={setDraft}
+            onBlur={commit}
+            onSubmitEditing={commit}
+            keyboardType="decimal-pad"
+            maxLength={6}
+            accessibilityLabel="Glass size"
+            style={{ width: 64, textAlign: "right" }}
+          />
+          <Segments options={["ml", "oz"]} value={unit} onChange={(waterUnit) => onChange({ waterUnit })} />
+        </View>
+      </View>
+      {bad ? <Text style={s.error}>{unit === "oz" ? "Pick a size between 2 and 67 oz." : "Pick a size between 50 and 2000 ml."}</Text> : null}
+    </View>
+  );
+}
+
 /** Short = one line; Long = a few lines. */
 function SizePicker({ value, onChange }: { value: FieldSize; onChange: (v: FieldSize) => void }) {
+  return <Segments options={["short", "long"]} value={value} onChange={onChange} />;
+}
+
+function Segments<T extends string>({ options, value, onChange }: { options: readonly T[]; value: T; onChange: (v: T) => void }) {
   return (
     <View style={s.seg}>
-      {(["short", "long"] as const).map((v) => (
-        <Pressable key={v} onPress={() => onChange(v)} style={[s.segItem, value === v && s.segItemOn]} accessibilityState={{ selected: value === v }}>
-          <Text style={[s.segText, value === v && s.segTextOn]}>{v === "short" ? "Short" : "Long"}</Text>
+      {options.map((v) => (
+        <Pressable key={v} onPress={() => onChange(v)} style={[s.segItem, value === v && s.segItemOn]} accessibilityRole="button" accessibilityState={{ selected: value === v }}>
+          <Text style={[s.segText, value === v && s.segTextOn]}>{v}</Text>
         </Pressable>
       ))}
     </View>
@@ -152,6 +221,7 @@ const s = StyleSheet.create({
   hint: { fontFamily: fonts.sans, fontSize: 12, color: colors.mutedForeground },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 6 },
   rowLabel: { fontFamily: fonts.sans, fontSize: 14, color: colors.ink },
+  glass: { flexDirection: "row", alignItems: "center", gap: space.md },
   custom: { flexDirection: "row", alignItems: "center", gap: space.md },
   addRow: { flexDirection: "row", alignItems: "center", gap: space.md, marginTop: space.lg },
   remove: { width: 28, height: 28, borderRadius: 6, alignItems: "center", justifyContent: "center" },

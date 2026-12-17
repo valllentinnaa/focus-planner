@@ -25,6 +25,9 @@ import { DateNav } from "@/components/date-nav";
 import { BlankRows, Body, CheckBox, GhostButton, OutlineButton, RuleInput, RuledArea, SectionLabel, SolidButton, RemoveButton } from "@/components/ui";
 import { useDocument } from "@/data/document";
 import { useCheckinsBetween } from "@/data/checkins";
+import { useBodyTotals } from "@/data/body-log";
+import { useSettings } from "@/data/profile";
+import { bowelLabel, waterLabel } from "@/lib/body-log";
 import { monthKey } from "@/lib/checkin";
 
 export default function QuarterScreen() {
@@ -192,6 +195,8 @@ export default function QuarterScreen() {
       </View>
 
       {quarter && !planning ? <MonthlyThreads start={start} end={end} /> : null}
+
+      {quarter && !planning ? <BodyTotals start={quarter.start_date} /> : null}
 
       {quarter ? <VisionBoard quarterId={quarter.id} /> : null}
 
@@ -550,6 +555,23 @@ function MonthlyThreads({ start, end }: { start: Date; end: Date }) {
             {c.try_next.trim()}
           </Text>
         ))}
+      </View>
+    </View>
+  );
+}
+
+/** Water and bowel movements so far in these 12 weeks (only what's turned on in Settings). */
+function BodyTotals({ start }: { start: string }) {
+  const { settings } = useSettings();
+  const on = settings.trackWater || settings.trackBowel;
+  const t = useBodyTotals(start, on);
+  if (!on || !t.ready) return null;
+  return (
+    <View style={{ maxWidth: 640, marginBottom: space.xl }}>
+      <SectionLabel>Your body, these 12 weeks</SectionLabel>
+      <View style={{ gap: 6 }}>
+        {settings.trackWater ? <Text style={s.thread}>You drank {waterLabel(t.waterMl, settings.waterUnit)} of water.</Text> : null}
+        {settings.trackBowel ? <Text style={s.thread}>You had {bowelLabel(t.bowel)}.</Text> : null}
       </View>
     </View>
   );

@@ -12,7 +12,7 @@ export const DEMO_USER_ID = "00000000-0000-4000-8000-000000000001";
 const PREFIX = "fp.demo.";
 
 const defaultsFor: Record<string, () => Row> = {
-  profiles: () => ({ display_name: "", gender: null, onboarded_at: null, show_daily: true, show_food: true, show_presents: true, menu_pages: ["quarter", "clipboard"], show_clipboard: true, daily_layout: {}, birth_month: null, birth_day: null, birth_year: null, share_birth_year: false, dismissed_prompts: [], area_colors: {}, show_area_colors: false, weekly_planning: true, weekly_planning_through: null }),
+  profiles: () => ({ display_name: "", gender: null, onboarded_at: null, show_daily: true, show_food: true, show_presents: true, menu_pages: ["quarter", "clipboard"], show_clipboard: true, daily_layout: {}, birth_month: null, birth_day: null, birth_year: null, share_birth_year: false, dismissed_prompts: [], area_colors: {}, show_area_colors: false, weekly_planning: true, weekly_planning_through: null, track_water: false, track_bowel: false, glass_ml: 300, water_unit: "ml" }),
   weeks: () => ({ focus: "", notes: "", prompt_dismissed: false, review_seen: false, focus_task_id: null, focus_done: false }),
   daily_entries: () => ({
     focus_task_id: null,
@@ -28,6 +28,7 @@ const defaultsFor: Record<string, () => Row> = {
     custom: {},
     focus_done: false,
   }),
+  body_logs: () => ({ water_glasses: 0, glass_ml: 300, bowel_movements: 0 }),
   tasks: () => ({ text: "", done: false, area: null, task_date: null, task_time: null, habit_id: null, was_focus: false, parent_id: null, position: 0 }),
   food_weeks: () => ({ notes: "", schedule: ["", "", "", "", "", "", ""] }),
   food_items: () => ({ done: false, position: 0, cook_date: null, cook_time: null }),
