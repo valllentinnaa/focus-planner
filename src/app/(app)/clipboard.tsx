@@ -30,9 +30,11 @@ const IDEA_BUCKETS: [IdeaArea, string][] = [
   ["development", "Personal development"],
   ["food", "Food"],
 ];
+/** Not Ideas-page buckets: each has its own place in the Move sheet. */
+const DUMPS: IdeaArea[] = ["food", "presents"];
 
 export default function ClipboardScreen() {
-  const { items, attachments, attachmentsOf, attachVoice, attachImages, removeAttachment, add, update, removeItem, moveToDay, moveToIdeas, moveToDump, addVoice, addShared, savingVoice, saveError } = useClipboard();
+  const { items, attachments, attachmentsOf, attachVoice, attachImages, removeAttachment, add, update, removeItem, moveToDay, moveToIdeas, moveToDump, moveToWishlist, addVoice, addShared, savingVoice, saveError } = useClipboard();
   const voiceUrls = useClipboardVoiceUrls([...items.map((i) => i.audio_path), ...attachments.filter((a) => a.kind === "voice").map((a) => a.path)]);
   const imageUrls = useClipboardImageUrls([...items.map((i) => i.image_path), ...attachments.filter((a) => a.kind === "image").map((a) => a.path)]);
   // Lines opened to show their full text, voice notes and images.
@@ -218,7 +220,7 @@ export default function ClipboardScreen() {
                 <GhostButton accessibilityLabel="Give it a date" onPress={() => setDating(it)}>
                   <CalendarPlus size={15} color={colors.gold} strokeWidth={1.7} />
                 </GhostButton>
-                <GhostButton accessibilityLabel="Move to Ideas, the Food dump or the 12W dump" onPress={() => setFiling(it)}>
+                <GhostButton accessibilityLabel="Move to Ideas, a dump or My wishlist" onPress={() => setFiling(it)}>
                   <Lightbulb size={15} color={colors.gold} strokeWidth={1.7} />
                 </GhostButton>
                 </>}
@@ -308,8 +310,12 @@ export default function ClipboardScreen() {
               <Display italic style={{ fontSize: 28, lineHeight: 32 }}>Move to…</Display>
               {(
                 [
-                  ["Ideas", IDEA_BUCKETS.filter(([a]) => a !== "food").map(([a, label]) => ({ key: `idea-${a}`, label, go: () => moveToIdeas(filing, a), done: `${label} ideas` }))],
+                  ["Ideas", IDEA_BUCKETS.filter(([a]) => !DUMPS.includes(a)).map(([a, label]) => ({ key: `idea-${a}`, label, go: () => moveToIdeas(filing, a), done: `${label} ideas` }))],
                   ["Food dump", [{ key: "food", label: "Food dump", go: () => moveToIdeas(filing, "food"), done: "the Food dump" }]],
+                  ["Presents", [
+                    { key: "wishlist", label: "My wishlist", go: () => moveToWishlist(filing), done: "My wishlist" },
+                    { key: "presents", label: "Presents dump", go: () => moveToIdeas(filing, "presents"), done: "the Presents dump" },
+                  ]],
                   ["12W dump", DUMP_AREAS.map(([a, label]) => ({ key: `dump-${a}`, label, go: () => moveToDump(filing, a), done: `the 12W dump (${label})` }))],
                 ] as const
               ).map(([title, options]) => (
@@ -323,7 +329,8 @@ export default function ClipboardScreen() {
                         onPress={() => {
                           setFiling(null);
                           o.go()
-                            .then(() => setNotice(`Moved to ${o.done}.`))
+                            // true: added, but the line stays here (it has images / voice notes).
+                            .then((kept) => setNotice(kept === true ? `Added to ${o.done} — the line stays here for its images and voice notes.` : `Moved to ${o.done}.`))
                             .catch(() => setNotice("Couldn't move it — please try again."));
                         }}
                       >

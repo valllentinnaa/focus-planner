@@ -3,6 +3,7 @@
 // sharing from another app (Android share menu / iPhone Shortcut).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { splitLink } from "@/lib/birthday-input";
 import { sharedLine, taskFromClipboard } from "@/lib/clipboard";
 import type { ClipboardAttachmentRow, ClipboardItemRow, GoalDumpRow, IdeaArea, TaskArea } from "@/lib/database.types";
 import { env } from "@/lib/env";
@@ -107,6 +108,25 @@ export function useClipboard() {
       moving.delete(item.id);
     }
     await qc.invalidateQueries({ queryKey: ["ideas"] });
+  };
+
+  /**
+   * To My wishlist (a link in the line becomes its link). A wishlist is shared with friends and
+   * can't show your images / voice notes, so a line with those stays here too. Returns whether it stayed.
+   */
+  const moveToWishlist = async (item: ClipboardItemRow) => {
+    const { text, link } = splitLink(item.text.trim());
+    if (!startMove(item.id)) return false;
+    const keep = hasMedia(item);
+    try {
+      const { error } = await rawDb.from("wishlist_items").insert({ id: newId(), text: (text || (item.image_path ? "Image" : "Gift")).slice(0, 500), link, position: 999 });
+      if (error) throw error;
+      if (!keep) list.remove(item.id);
+    } finally {
+      moving.delete(item.id);
+    }
+    await qc.invalidateQueries({ queryKey: ["wishlist_items"] });
+    return keep;
   };
 
   /** Park the line in the 12W dump (an area, or habits). Media lines stay here too. */
@@ -265,7 +285,7 @@ export function useClipboard() {
     return rows.length;
   };
 
-  return { ...list, items: list.items.filter((i) => !i.filed_at), attachments: atts.items, attachmentsOf, moveToDay, moveToIdeas, moveToDump, addVoice, addShared, attachVoice, attachImages, removeAttachment, removeItem, savingVoice: saving > 0 };
+  return { ...list, items: list.items.filter((i) => !i.filed_at), attachments: atts.items, attachmentsOf, moveToDay, moveToIdeas, moveToDump, moveToWishlist, addVoice, addShared, attachVoice, attachImages, removeAttachment, removeItem, savingVoice: saving > 0 };
 }
 
 let importing: Promise<number> | null = null;

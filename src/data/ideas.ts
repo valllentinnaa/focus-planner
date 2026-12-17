@@ -1,4 +1,4 @@
-// Ideas (a bucket per life area, plus "food" = the Food dump) and the 12W dump (goals parked
+// Ideas (a bucket per life area, plus "food" = the Food dump, "presents" = the Presents dump) and the 12W dump (goals parked
 // without a cycle). Lines move between them and into the planner; each move saves the new row
 // first and only then removes the old one, so a failed save never loses a line.
 import { purgeClipItem } from "./clipboard";
@@ -8,6 +8,10 @@ import type { GoalDumpRow, IdeaArea, IdeaRow, TaskArea } from "@/lib/database.ty
 import { mondayOf, toISO } from "@/lib/dates";
 import { rawDb } from "@/lib/supabase";
 import { newId, useItems } from "./items";
+import { splitLink } from "@/lib/birthday-input";
+
+/** Not a life area: the Food / Presents dumps can't go to a week's list or the 12W dump. */
+const isDumpOnly = (area: IdeaArea) => area === "food" || area === "presents";
 
 /** Monday of this week (0) or next week (1). */
 export const weekStartIn = (weeks: 0 | 1) => toISO(addWeeks(mondayOf(new Date()), weeks));
@@ -28,13 +32,13 @@ export function useIdeas() {
   const list = useItems({ table: "ideas", filters: {}, orderBy: ["position", "created_at"] });
   const qc = useQueryClient();
   const refresh = async () => {
-    for (const k of ["ideas", "goal_dump", "tasks", "food_items"]) await qc.invalidateQueries({ queryKey: [k] });
+    for (const k of ["ideas", "goal_dump", "tasks", "food_items", "wishlist_items", "gift_ideas"]) await qc.invalidateQueries({ queryKey: [k] });
   };
   const nextPos = (rows: { area: string }[], area: string) => rows.filter((r) => r.area === area).length;
 
   /** Into this or next week's life-area list, as a task. */
   const toWeek = async (idea: IdeaRow, weeks: 0 | 1 = 0) => {
-    if (idea.area === "food") return;
+    if (isDumpOnly(idea.area)) return;
     await addTask(idea.text, idea.area, weekStartIn(weeks));
     list.remove(idea.id);
     await refresh();
@@ -49,8 +53,26 @@ export function useIdeas() {
 
   /** Park it in the 12W dump (same life area). */
   const toDump = async (idea: IdeaRow) => {
-    if (idea.area === "food") return;
+    if (isDumpOnly(idea.area)) return;
     const { error } = await rawDb.from("goal_dump").insert({ id: newId(), area: idea.area, text: idea.text.trim(), position: 999, clip_item_id: idea.clip_item_id ?? null });
+    if (error) throw error;
+    list.remove(idea.id);
+    await refresh();
+  };
+
+  /** Presents dump → My wishlist (a link in the line becomes the item's link). */
+  const toWishlist = async (idea: IdeaRow) => {
+    const { text, link } = splitLink(idea.text);
+    const { error } = await rawDb.from("wishlist_items").insert({ id: newId(), text: (text || "Gift").slice(0, 500), link, position: 999 });
+    if (error) throw error;
+    list.remove(idea.id);
+    await refresh();
+  };
+
+  /** Presents dump → a gift idea for someone. */
+  const toGiftIdea = async (idea: IdeaRow, personId: string) => {
+    const { text, link } = splitLink(idea.text);
+    const { error } = await rawDb.from("gift_ideas").insert({ id: newId(), person_id: personId, text: (text || "Gift").slice(0, 1000), link, position: 999 });
     if (error) throw error;
     list.remove(idea.id);
     await refresh();
@@ -63,7 +85,7 @@ export function useIdeas() {
     list.remove(id);
   };
 
-  return { ...list, remove, ideas: list.items, nextPos: (area: IdeaArea) => nextPos(list.items, area), toWeek, toFood, toDump };
+  return { ...list, remove, ideas: list.items, nextPos: (area: IdeaArea) => nextPos(list.items, area), toWeek, toFood, toDump, toWishlist, toGiftIdea };
 }
 
 export function useGoalDump() {

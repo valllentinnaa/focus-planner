@@ -25,6 +25,9 @@ import { formatBirthday, formatBirthdayInput, parseBirthday, splitLink } from "@
 import type { GiftIdeaRow, PersonRow } from "@/lib/database.types";
 import { alpha, colors, fonts, radius, space } from "@/theme/tokens";
 import { Hint, PageTitle, Screen } from "@/components/screen";
+import { IdeaList } from "@/components/idea-list";
+import type { MoveGroup } from "@/components/move-sheet";
+import { useIdeas } from "@/data/ideas";
 import { Body, Card, CheckBox, GhostButton, OutlineButton, RuleInput, RuledArea, SectionLabel, SolidButton, RemoveButton } from "@/components/ui";
 
 const SOON_DAYS = 30;
@@ -142,7 +145,45 @@ export default function PresentsScreen() {
       </View>
       </View>
       )}
+
+      {/* At the very bottom, on every tab: the Presents dump. */}
+      <PresentsDump people={people.items} />
     </Screen>
+  );
+}
+
+/**
+ * Presents dump (bottom of the Presents page): gift thoughts not yet for anyone — like the Food
+ * dump. Folded; → sends a line to My wishlist or to someone's gift ideas.
+ */
+function PresentsDump({ people }: { people: PersonRow[] }) {
+  const ideas = useIdeas();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const n = ideas.ideas.filter((i) => i.area === "presents").length;
+  const byName = [...people].sort((a, b) => a.name.localeCompare(b.name));
+  return (
+    <View style={{ marginTop: space.xl, maxWidth: 760 }}>
+      <SectionLabel large right={<GhostButton onPress={() => setOpen(!open)}>{open ? "Hide" : n ? `Show ${n}` : "Open"}</GhostButton>}>Presents dump</SectionLabel>
+      {open ? (
+        <View style={{ marginTop: space.sm, gap: space.sm }}>
+          {error ? <Body muted>{error}</Body> : null}
+          <IdeaList
+            area="presents"
+            ideas={ideas.ideas}
+            placeholder="a gift idea, for anyone…"
+            onAdd={(text) => ideas.add({ area: "presents", text, position: n })}
+            onEdit={(id, text) => ideas.update(id, { text })}
+            onRemove={(id) => ideas.remove(id)}
+            onError={setError}
+            moveTo={(idea): MoveGroup[] => [
+              { title: "Mine", options: [{ label: "My wishlist", go: () => ideas.toWishlist(idea) }] },
+              ...(byName.length ? [{ title: "Gift idea for", options: byName.map((p) => ({ label: p.name, go: () => ideas.toGiftIdea(idea, p.id) })) }] : []),
+            ]}
+          />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
