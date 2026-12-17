@@ -174,6 +174,14 @@ function MealMoveSheet({ meal, onClose, onPick, onOff }: { meal: FoodItemRow; on
               <Text style={s.chipText}>Not scheduled</Text>
             </Pressable>
           ) : null}
+          {/* Meals always count as personal life (colour and area); shown so it's clear. */}
+          <Text style={s.group}>Life area</Text>
+          <View style={s.groupRow}>
+            <View style={[s.chip, s.chipActive]}>
+              <Text style={[s.chipText, s.chipTextActive]}>Personal life</Text>
+            </View>
+            <Text style={s.what}>Food always counts here.</Text>
+          </View>
         </Pressable>
       </Pressable>
     </Modal>
