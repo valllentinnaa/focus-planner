@@ -348,7 +348,7 @@ function GoogleCalendarSection() {
   return (
     <View>
       <SectionLabel>Google Calendar</SectionLabel>
-      <Hint>Read-only. Events show in your Week and Month. ✕ on an event removes it from the planner only — Google stays as it is.</Hint>
+      <Hint>Events show in your Day, Week and Month. ✕ on an event asks first: delete it in Google (once you allow edits for that account) or only hide it in the planner.</Hint>
 
       {accounts.map((a) => (
         <View key={a.id} style={s.account}>
@@ -362,6 +362,13 @@ function GoogleCalendarSection() {
           {needsReconnect.has(a.email) ? (
             <Text style={s.reconnectNote}>Google stopped letting the planner read this calendar. Reconnect and sign in with {a.email || "this account"} again — your settings stay.</Text>
           ) : null}
+          {a.canWrite ? (
+            <Text style={s.reconnectNote}>Can add and delete events.</Text>
+          ) : (
+            <GhostButton onPress={() => ops.connect({ write: true, email: a.email }).catch(() => setMessage(CONNECT_RESULT.error!))} style={{ alignSelf: "flex-start" }}>
+              Allow adding & deleting events →
+            </GhostButton>
+          )}
           {a.calendars.map((c) => (
             <View key={c.id}>
               <Toggle label={c.summary || c.calendar_id} color={c.color} value={c.enabled} onChange={(v) => ops.setEnabled(c.id, v)} />

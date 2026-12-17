@@ -1,0 +1,271 @@
+// Changing Google Calendar from the planner: deleting an event (× asks first: delete in Google, or
+// only hide it here) and adding one (pick the calendar when there's more than one). Both need the
+// account to have allowed edits; until then they offer to ask Google for it.
+import { addDays, format } from "date-fns";
+import { useState } from "react";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { X } from "lucide-react-native";
+import { calendarAvailable, useCalendarOps, useCalendarStatus, writableCalendars, writeError } from "@/data/calendar";
+import type { DayEvent } from "@/lib/calendar-events";
+import { dayChipLabel, fromISO, toISO } from "@/lib/dates";
+import { parseHM } from "@/lib/task-time";
+import { colors, fonts, radius, space } from "@/theme/tokens";
+import { GhostButton, RuleInput } from "./ui";
+
+/** A repeating event's one occurrence (Google instance ids end in _YYYYMMDD or _YYYYMMDDTHHMMSSZ). */
+const isOccurrence = (key: string) => /_\d{8}(T\d{6}Z?)?$/.test(key);
+
+/** × on a calendar event: delete it in Google (if allowed), or only take it off the planner. */
+export function RemoveEventDialog({ event, onHide, onClose }: { event: DayEvent; onHide: () => void; onClose: () => void }) {
+  const ops = useCalendarOps();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fromGoogle = !!event.account;
+  const del = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await ops.deleteEvent(event.key);
+      onClose();
+    } catch (e) {
+      setError(await writeError(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <Sheet title={event.title} onClose={onClose}>
+      {event.canEdit ? (
+        <Text style={s.hint}>
+          {event.organizer === false
+            ? "Delete it from your Google Calendar? You're a guest, so it stays on the organiser's calendar."
+            : "Delete it from Google Calendar? Anyone invited is told it's cancelled."}
+          {isOccurrence(event.key) ? " Only this time — the rest of the series stays." : ""}
+        </Text>
+      ) : (
+        <Text style={s.hint}>Take it off the planner? It stays in {fromGoogle ? "Google Calendar" : "Presents"}.</Text>
+      )}
+      {error ? <Text style={s.error}>{error}</Text> : null}
+      <View style={s.buttons}>
+        {event.canEdit ? (
+          <Pressable disabled={busy} onPress={del} accessibilityRole="button" style={({ pressed }) => [s.danger, (pressed || busy) && { opacity: 0.6 }]}>
+            <Text style={s.dangerText}>{busy ? "Deleting…" : "Delete in Google Calendar"}</Text>
+          </Pressable>
+        ) : null}
+        <Pressable
+          disabled={busy}
+          onPress={() => {
+            onHide();
+            onClose();
+          }}
+          accessibilityRole="button"
+          style={({ pressed }) => [s.plain, pressed && { opacity: 0.6 }]}
+        >
+          <Text style={s.plainText}>{event.canEdit ? "Only hide it in the planner" : "Take it off the planner"}</Text>
+        </Pressable>
+        <GhostButton onPress={onClose} style={{ alignSelf: "center" }}>Keep it</GhostButton>
+      </View>
+      {fromGoogle && !event.canEdit ? <AllowEdits emails={[event.account!]} note="To delete events in Google from here too:" /> : null}
+    </Sheet>
+  );
+}
+
+const LENGTHS: [number, string][] = [
+  [30, "30 min"],
+  [60, "1 h"],
+  [90, "1 h 30"],
+  [120, "2 h"],
+];
+
+/** Add an event to Google Calendar (optionally from a task: its text, day and time). */
+export function AddEventSheet({
+  initial,
+  onClose,
+  onAdded,
+}: {
+  initial: { title?: string; date: string; time?: string | null };
+  onClose: () => void;
+  /** After it's in Google (e.g. offer to drop the task it came from). */
+  onAdded?: () => void;
+}) {
+  const ops = useCalendarOps();
+  const status = useCalendarStatus();
+  const cals = writableCalendars(status.accounts);
+  // The account's own (primary) calendar first: its id is the address.
+  const sorted = [...cals].sort((a, b) => Number(b.calendar_id === b.email) - Number(a.calendar_id === a.email));
+  const [title, setTitle] = useState(initial.title ?? "");
+  const [date, setDate] = useState(initial.date);
+  const [allDay, setAllDay] = useState(!initial.time);
+  const [timeText, setTimeText] = useState(initial.time ? initial.time.slice(0, 5) : "");
+  const [minutes, setMinutes] = useState(60);
+  const [calId, setCalId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const chosen = sorted.find((c) => c.id === calId) ?? sorted[0];
+  const time = parseHM(timeText);
+  const ready = !!title.trim() && !!chosen && (allDay || !!time) && !busy;
+  const days = Array.from({ length: 7 }, (_, i) => addDays(fromISO(initial.date), i));
+
+  const add = async () => {
+    if (!ready || !chosen) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await ops.createEvent({ calendarSourceId: chosen.id, title: title.trim(), date, allDay, time: allDay ? null : time, minutes: allDay ? null : minutes });
+      onAdded?.();
+      onClose();
+    } catch (e) {
+      setError(await writeError(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet title="Add to Google Calendar" onClose={onClose}>
+      {!status.loading && !cals.length ? (
+        status.accounts.length ? (
+          <AllowEdits emails={status.accounts.map((a) => a.email)} note="First, let the planner add events to your calendar:" />
+        ) : (
+          <Text style={s.hint}>Connect a Google account in Settings first.</Text>
+        )
+      ) : (
+        <>
+          <RuleInput value={title} onChangeText={setTitle} placeholder="What…" accessibilityLabel="Event title" style={{ fontSize: 16 }} autoFocus={!initial.title} />
+          <Text style={s.group}>Day</Text>
+          <View style={s.chips}>
+            {days.map((d) => {
+              const iso = toISO(d);
+              return <Chip key={iso} on={date === iso} label={dayChipLabel(d)} onPress={() => setDate(iso)} />;
+            })}
+          </View>
+          {!days.some((d) => toISO(d) === date) ? <Text style={s.hint}>{format(fromISO(date), "EEEE d MMMM")}</Text> : null}
+          <Text style={s.group}>Time</Text>
+          <View style={[s.chips, { alignItems: "center" }]}>
+            <Chip on={allDay} label="All day" onPress={() => setAllDay(true)} />
+            <Chip on={!allDay} label="At a time" onPress={() => setAllDay(false)} />
+            {!allDay ? (
+              <RuleInput
+                value={timeText}
+                onChangeText={setTimeText}
+                placeholder="10:00"
+                accessibilityLabel="Start time"
+                inputMode="numeric"
+                style={[s.time, timeText && !time ? { color: colors.wineText } : null]}
+              />
+            ) : null}
+          </View>
+          {!allDay ? (
+            <View style={s.chips}>
+              {LENGTHS.map(([m, label]) => (
+                <Chip key={m} on={minutes === m} label={label} onPress={() => setMinutes(m)} />
+              ))}
+            </View>
+          ) : null}
+          {sorted.length > 1 ? (
+            <>
+              <Text style={s.group}>Calendar</Text>
+              <View style={s.chips}>
+                {sorted.map((c) => (
+                  <Chip key={c.id} on={chosen?.id === c.id} label={c.summary || c.email} dot={c.color} onPress={() => setCalId(c.id)} />
+                ))}
+              </View>
+            </>
+          ) : chosen ? (
+            <Text style={s.hint}>Goes to {chosen.summary || chosen.email}.</Text>
+          ) : null}
+          {error ? <Text style={s.error}>{error}</Text> : null}
+          <View style={s.buttons}>
+            <Pressable disabled={!ready} onPress={add} accessibilityRole="button" style={({ pressed }) => [s.primary, (!ready || pressed) && { opacity: 0.5 }]}>
+              <Text style={s.primaryText}>{busy ? "Adding…" : "Add to Google Calendar"}</Text>
+            </Pressable>
+            <GhostButton onPress={onClose} style={{ alignSelf: "center" }}>Cancel</GhostButton>
+          </View>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+/** Accounts that haven't allowed edits yet: one button each (Google asks, on that account). */
+function AllowEdits({ emails, note }: { emails: string[]; note: string }) {
+  const ops = useCalendarOps();
+  const status = useCalendarStatus();
+  const need = emails.filter((e) => !status.accounts.find((a) => a.email === e)?.canWrite);
+  if (!need.length) return null;
+  return (
+    <View style={s.allow}>
+      <Text style={s.hint}>{note}</Text>
+      {need.map((email) => (
+        <GhostButton key={email} onPress={() => void ops.connect({ write: true, email, path: "today" })} style={{ alignSelf: "flex-start" }}>
+          <Text style={s.link}>Allow edits for {email} →</Text>
+        </GhostButton>
+      ))}
+    </View>
+  );
+}
+
+function Chip({ on, label, onPress, dot }: { on: boolean; label: string; onPress: () => void; dot?: string }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[s.chip, on && s.chipOn]}>
+      {dot ? <View style={[s.dot, { backgroundColor: dot }]} /> : null}
+      <Text style={[s.chipText, on && s.chipTextOn]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={s.backdrop} onPress={onClose}>
+        <Pressable style={s.sheet}>
+          <View style={s.head}>
+            <Text style={s.title} numberOfLines={2}>{title}</Text>
+            <Pressable accessibilityLabel="Close" hitSlop={10} onPress={onClose} style={({ pressed }) => [s.close, pressed && { opacity: 0.6 }]}>
+              <X size={18} color={colors.mutedForeground} strokeWidth={1.75} />
+            </Pressable>
+          </View>
+          {children}
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+const s = StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.3)", alignItems: "center", justifyContent: "center", padding: space.lg },
+  sheet: { width: "100%", maxWidth: 440, backgroundColor: colors.paper, borderRadius: 10, borderWidth: 1, borderColor: colors.rule, padding: space.lg, gap: space.sm },
+  head: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
+  title: { flex: 1, fontFamily: fonts.displayItalic, fontSize: 24, color: colors.gold },
+  close: { width: 32, height: 32, alignItems: "center", justifyContent: "center", marginRight: -6 },
+  hint: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.mutedForeground },
+  error: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.wineText },
+  group: { fontFamily: fonts.sans, fontSize: 10, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground, marginTop: space.sm },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: colors.rule, borderRadius: 6, paddingVertical: 6, paddingHorizontal: 12 },
+  chipOn: { borderColor: colors.gold, backgroundColor: colors.muted },
+  chipText: { fontFamily: fonts.sansMedium, fontSize: 12, color: colors.ink },
+  chipTextOn: { color: colors.gold },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  time: { width: 70, fontSize: 15, fontVariant: ["tabular-nums"] },
+  buttons: { gap: space.sm, marginTop: space.md },
+  danger: { backgroundColor: colors.wineFill, borderRadius: radius.pill, paddingVertical: 11, alignItems: "center" },
+  dangerText: { fontFamily: fonts.sansMedium, fontSize: 13, letterSpacing: 1, textTransform: "uppercase", color: colors.onWine },
+  primary: { backgroundColor: colors.ink, borderRadius: radius.pill, paddingVertical: 11, alignItems: "center" },
+  primaryText: { fontFamily: fonts.sansMedium, fontSize: 13, letterSpacing: 1, textTransform: "uppercase", color: colors.paper },
+  plain: { borderWidth: 1, borderColor: colors.rule, borderRadius: radius.pill, paddingVertical: 10, alignItems: "center" },
+  plainText: { fontFamily: fonts.sansMedium, fontSize: 13, letterSpacing: 1, textTransform: "uppercase", color: colors.ink },
+  allow: { gap: 2, marginTop: space.sm, borderTopWidth: 1, borderTopColor: colors.rule, paddingTop: space.sm },
+  link: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.gold },
+});
+
+/** "+ Calendar event" (Today, under the day's list): only once a Google account is connected. */
+export function AddEventButton({ date }: { date: string }) {
+  const status = useCalendarStatus();
+  const [open, setOpen] = useState(false);
+  if (!calendarAvailable || !status.accounts.length) return null;
+  return (
+    <>
+      <GhostButton onPress={() => setOpen(true)}>+ Calendar event</GhostButton>
+      {open ? <AddEventSheet initial={{ date }} onClose={() => setOpen(false)} /> : null}
+    </>
+  );
+}

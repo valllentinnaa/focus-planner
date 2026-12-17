@@ -1,19 +1,24 @@
-// Google Calendar (read-only) for Focus Planner.
+// Google Calendar for Focus Planner: read events; add / delete them once the user allows it.
 //
-//   POST /google-calendar/auth-url    { returnTo }            → { url }   start connecting an account
+//   POST /google-calendar/auth-url    { returnTo, write?, loginHint? } → { url }   connect an account (write: also add/delete events)
 //   GET  /google-calendar/callback    ?code&state             → 302 back to the app
 //   POST /google-calendar/status                              → { accounts }
 //   POST /google-calendar/refresh                             → re-sync each account's calendar list
 //   POST /google-calendar/events      { timeMin, timeMax }    → { events, errors }
+//   POST /google-calendar/create      { calendarSourceId, title, date, allDay, time?, minutes?, timeZone? } → { event }
+//   POST /google-calendar/delete      { key }                 → { ok }   delete (cancel) an event in Google
 //   POST /google-calendar/disconnect  { connectionId }        → revoke at Google + forget
 //   POST /google-calendar/contacts                            → { contacts, needsAccess }  for Presents
 //
 // Security: every API action requires the user's Supabase access token. Google refresh tokens are
 // stored AES-256-GCM encrypted in a table the client cannot reach; access tokens are never stored
 // and never leave this function. Scopes are read-only (calendar.readonly, and contacts.readonly only
-// if the user asks to import contacts) — the planner can't change Google data. Contacts are passed
+// if the user asks to import contacts) unless the user turns on adding/deleting events for an account
+// (calendar.events, asked for only then). Writes go only to that user's own calendars where they are
+// owner or writer, checked here against the stored list — never trusting ids from the app. Contacts are passed
 // through to the user's own device and never stored here; the app saves only the ones they pick.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { WRITE_SCOPE, hasWriteScope, isWritableRole, newEventBody, splitEventKey } from "../_shared/calendar-write.ts";
 
 const GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
@@ -141,20 +146,24 @@ async function googleToken(params: Record<string, string>) {
   });
   const body = await res.json();
   if (!res.ok) throw new HttpError(res.status === 400 ? 409 : 502, body.error ?? "google_token_error");
-  return body as { access_token: string; refresh_token?: string; id_token?: string; expires_in: number };
+  return body as { access_token: string; refresh_token?: string; id_token?: string; expires_in: number; scope?: string };
 }
 
-type Connection = { id: string; user_id: string; email: string; refresh_token_enc: string };
+type Connection = { id: string; user_id: string; email: string; refresh_token_enc: string; can_write: boolean };
 
 async function accessTokenFor(c: Connection) {
   const t = await googleToken({ grant_type: "refresh_token", refresh_token: await decrypt(c.refresh_token_enc) });
   return t.access_token;
 }
 
-async function gcal<T>(token: string, path: string) {
-  const res = await fetch(`${GCAL}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+async function gcal<T>(token: string, path: string, init?: { method: "POST" | "DELETE"; body?: unknown }) {
+  const res = await fetch(`${GCAL}${path}`, {
+    method: init?.method ?? "GET",
+    headers: { Authorization: `Bearer ${token}`, ...(init?.body ? { "Content-Type": "application/json" } : {}) },
+    body: init?.body ? JSON.stringify(init.body) : undefined,
+  });
   if (!res.ok) throw new HttpError(res.status === 401 ? 409 : 502, `google_calendar_${res.status}`);
-  return (await res.json()) as T;
+  return (res.status === 204 ? null : await res.json()) as T;
 }
 
 type GCalendar = { id: string; summary: string; summaryOverride?: string; backgroundColor?: string; primary?: boolean; selected?: boolean; accessRole: string };
@@ -171,6 +180,7 @@ async function syncCalendars(db: SupabaseClient, c: Connection, token?: string) 
     calendar_id: cal.id,
     summary: (cal.summaryOverride ?? cal.summary ?? "").slice(0, 200),
     color: cal.backgroundColor ?? "",
+    writable: isWritableRole(cal.accessRole),
   });
   // Known calendars: refresh name/colour, keep the user's on/off choice.
   const existingRows = list.items.filter((cal) => known.has(cal.id)).map(row);
@@ -197,7 +207,27 @@ type GEvent = {
   end?: { date?: string; dateTime?: string };
   transparency?: string;
   attendees?: { self?: boolean; responseStatus?: string }[];
+  organizer?: { self?: boolean };
 };
+
+/** An event in the app's shape. */
+function toAppEvent(ev: GEvent, cal: { calendar_id: string; summary: string; color: string }, account: string, canEdit: boolean) {
+  const allDay = !!ev.start?.date;
+  return {
+    key: `${cal.calendar_id}|${ev.id}`,
+    title: (ev.summary ?? "(busy)").slice(0, 300),
+    start: allDay ? ev.start!.date : ev.start?.dateTime,
+    end: allDay ? ev.end?.date : ev.end?.dateTime,
+    allDay,
+    calendar: cal.summary,
+    color: cal.color,
+    link: ev.htmlLink ?? null,
+    account,
+    canEdit,
+    // Someone else's event (you're a guest): deleting takes it off your calendar only.
+    organizer: ev.organizer?.self !== false,
+  };
+}
 
 // ---------- actions ----------
 async function handle(req: Request, action: string) {
@@ -212,16 +242,18 @@ async function handle(req: Request, action: string) {
     if (!code) return back("cancelled");
     try {
       const t = await googleToken({ grant_type: "authorization_code", code, redirect_uri: callbackUrl() });
+      // Granted scopes (include_granted_scopes: everything this account allowed so far).
+      const canWrite = hasWriteScope(t.scope);
       if (!t.refresh_token || !t.id_token) return back("error");
       // id_token comes straight from Google's token endpoint over TLS, so its claims can be read as-is.
       const claims = JSON.parse(dec.decode(unb64url(t.id_token.split(".")[1]!))) as { sub: string; email?: string };
       const { data: conn, error } = await db
         .from("google_connections")
         .upsert(
-          { user_id: state.u, google_sub: claims.sub, email: claims.email ?? "", refresh_token_enc: await encrypt(t.refresh_token) },
+          { user_id: state.u, google_sub: claims.sub, email: claims.email ?? "", refresh_token_enc: await encrypt(t.refresh_token), can_write: canWrite },
           { onConflict: "user_id,google_sub" },
         )
-        .select("id, user_id, email, refresh_token_enc")
+        .select("id, user_id, email, refresh_token_enc, can_write")
         .single();
       if (error) throw error;
       await syncCalendars(db, conn as Connection, t.access_token);
@@ -237,7 +269,7 @@ async function handle(req: Request, action: string) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
 
   const connections = async () => {
-    const { data, error } = await db.from("google_connections").select("id, user_id, email, refresh_token_enc").eq("user_id", userId);
+    const { data, error } = await db.from("google_connections").select("id, user_id, email, refresh_token_enc, can_write").eq("user_id", userId);
     if (error) throw error;
     return (data ?? []) as Connection[];
   };
@@ -250,12 +282,14 @@ async function handle(req: Request, action: string) {
         client_id: env("GOOGLE_CLIENT_ID"),
         redirect_uri: callbackUrl(),
         response_type: "code",
-        scope: [...SCOPES, ...(body.contacts === true ? [CONTACTS_SCOPE] : [])].join(" "),
+        scope: [...SCOPES, ...(body.contacts === true ? [CONTACTS_SCOPE] : []), ...(body.write === true ? [WRITE_SCOPE] : [])].join(" "),
         access_type: "offline",
         prompt: "consent select_account",
         include_granted_scopes: "true",
         state,
       });
+      // Allowing edits for an account already connected: open Google on that account.
+      if (typeof body.loginHint === "string" && body.loginHint.length <= 320 && body.loginHint.includes("@")) params.set("login_hint", body.loginHint);
       return json({ url: `${GOOGLE_AUTH}?${params}` });
     }
 
@@ -263,11 +297,11 @@ async function handle(req: Request, action: string) {
       const conns = await connections();
       const { data: cals } = await db
         .from("calendar_sources")
-        .select("id, connection_id, calendar_id, summary, color, enabled")
+        .select("id, connection_id, calendar_id, summary, color, enabled, writable")
         .eq("user_id", userId)
         .order("summary");
       return json({
-        accounts: conns.map((c) => ({ id: c.id, email: c.email, calendars: (cals ?? []).filter((k) => k.connection_id === c.id) })),
+        accounts: conns.map((c) => ({ id: c.id, email: c.email, canWrite: c.can_write, calendars: (cals ?? []).filter((k) => k.connection_id === c.id) })),
       });
     }
 
@@ -289,7 +323,7 @@ async function handle(req: Request, action: string) {
       if (Number.isNaN(min.getTime()) || Number.isNaN(max.getTime()) || max <= min || max.getTime() - min.getTime() > MAX_RANGE_DAYS * 864e5)
         throw new HttpError(400, "Bad range");
       const conns = await connections();
-      const { data: cals } = await db.from("calendar_sources").select("connection_id, calendar_id, summary, color").eq("user_id", userId).eq("enabled", true);
+      const { data: cals } = await db.from("calendar_sources").select("connection_id, calendar_id, summary, color, writable").eq("user_id", userId).eq("enabled", true);
       const events: unknown[] = [];
       const errors: { account: string; error: string; calendar?: string }[] = [];
       await Promise.all(
@@ -308,23 +342,13 @@ async function handle(req: Request, action: string) {
                     singleEvents: "true",
                     orderBy: "startTime",
                     maxResults: "250",
-                    fields: "items(id,status,summary,htmlLink,start,end,transparency,attendees(self,responseStatus))",
+                    fields: "items(id,status,summary,htmlLink,start,end,transparency,attendees(self,responseStatus),organizer(self))",
                   });
                   const res = await gcal<{ items?: GEvent[] }>(token, `/calendars/${encodeURIComponent(cal.calendar_id)}/events?${q}`);
                   for (const ev of res.items ?? []) {
                     if (ev.status === "cancelled") continue;
                     if (ev.attendees?.some((a) => a.self && a.responseStatus === "declined")) continue;
-                    const allDay = !!ev.start?.date;
-                    events.push({
-                      key: `${cal.calendar_id}|${ev.id}`,
-                      title: (ev.summary ?? "(busy)").slice(0, 300),
-                      start: allDay ? ev.start!.date : ev.start?.dateTime,
-                      end: allDay ? ev.end?.date : ev.end?.dateTime,
-                      allDay,
-                      calendar: cal.summary,
-                      color: cal.color,
-                      link: ev.htmlLink ?? null,
-                    });
+                    events.push(toAppEvent(ev, cal, c.email, c.can_write && cal.writable));
                   }
                 } catch (e) {
                   const msg = e instanceof HttpError ? e.message : String(e);
@@ -404,6 +428,60 @@ async function handle(req: Request, action: string) {
         }
       }
       return json({ connected: conns.length > 0, accounts: conns.map((c) => c.email), contacts, needsAccess, errors });
+    }
+
+    case "create": {
+      const made = newEventBody({
+        title: body.title as string,
+        date: body.date as string,
+        allDay: body.allDay === true,
+        time: body.time as string | null,
+        minutes: body.minutes as number | null,
+        timeZone: body.timeZone as string | null,
+      });
+      if ("error" in made) throw new HttpError(400, made.error);
+      if (typeof body.calendarSourceId !== "string") throw new HttpError(400, "Pick a calendar");
+      // The calendar must be this user's, writable, on an account that allowed edits.
+      const { data: cal } = await db
+        .from("calendar_sources")
+        .select("connection_id, calendar_id, summary, color, writable")
+        .eq("user_id", userId)
+        .eq("id", body.calendarSourceId)
+        .maybeSingle();
+      const c = cal && (await connections()).find((k) => k.id === cal.connection_id);
+      if (!cal || !c) throw new HttpError(404, "Calendar not found");
+      if (!c.can_write || !cal.writable) throw new HttpError(403, "not_allowed");
+      const token = await accessTokenFor(c);
+      const ev = await gcal<GEvent>(token, `/calendars/${encodeURIComponent(cal.calendar_id)}/events`, { method: "POST", body: made.body }).catch((e) => {
+        throw e instanceof HttpError && /_403$/.test(e.message) ? new HttpError(403, "not_allowed") : e;
+      });
+      return json({ event: toAppEvent(ev, cal, c.email, true) });
+    }
+
+    case "delete": {
+      const parts = splitEventKey(body.key);
+      if (!parts) throw new HttpError(400, "Bad event");
+      // Any of this user's writable copies of that calendar (a shared calendar can be in two accounts).
+      const conns = (await connections()).filter((k) => k.can_write);
+      const { data: cals } = await db
+        .from("calendar_sources")
+        .select("connection_id, calendar_id")
+        .eq("user_id", userId)
+        .eq("calendar_id", parts.calendarId)
+        .eq("writable", true);
+      const c = conns.find((k) => (cals ?? []).some((cal) => cal.connection_id === k.id));
+      if (!c) throw new HttpError(403, "not_allowed");
+      const token = await accessTokenFor(c);
+      try {
+        // sendUpdates=all: guests are told it's cancelled (as Google does when you delete there).
+        await gcal(token, `/calendars/${encodeURIComponent(parts.calendarId)}/events/${encodeURIComponent(parts.eventId)}?sendUpdates=all`, { method: "DELETE" });
+      } catch (e) {
+        const msg = e instanceof HttpError ? e.message : "";
+        if (/_(404|410)$/.test(msg)) return json({ ok: true }); // already gone
+        if (/_403$/.test(msg)) throw new HttpError(403, "not_allowed");
+        throw e;
+      }
+      return json({ ok: true });
     }
 
     case "disconnect": {

@@ -8,12 +8,14 @@ import { fromISO } from "@/lib/dates";
 import { colors, fonts, space } from "@/theme/tokens";
 import { Tag } from "lucide-react-native";
 import { GhostButton, RemoveButton } from "./ui";
+import { RemoveEventDialog } from "./calendar-write";
 
 const dayLabel = (iso: string) => format(fromISO(iso), "EEE d").toUpperCase();
 
 /**
- * Shell for a read-only Google event line. ✕ (remove from the planner, not from Google) stays out
- * of the way: it shows on hover (desktop) or after a long-press (touch). Tapping opens the event.
+ * Shell for a Google event line. ✕ stays out of the way: it shows on hover (desktop) or after a
+ * long-press (touch), and asks first — delete it in Google (if allowed) or only hide it here.
+ * Tapping opens the event.
  */
 function EventLine({
   event,
@@ -32,8 +34,10 @@ function EventLine({
 }) {
   const [hover, setHover] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  const [asking, setAsking] = useState(false);
   const showX = hover || revealed;
   return (
+    <>
     <Pressable
       style={s.row}
       onHoverIn={() => setHover(true)}
@@ -46,8 +50,8 @@ function EventLine({
       }}
       accessibilityLabel={`${event.title}, ${event.label}, from ${event.calendar}`}
       accessibilityHint="Long-press to show remove"
-      accessibilityActions={[{ name: "remove", label: "Remove from planner" }]}
-      onAccessibilityAction={(e) => e.nativeEvent.actionName === "remove" && onRemove(event.key)}
+      accessibilityActions={[{ name: "remove", label: "Remove…" }]}
+      onAccessibilityAction={(e) => e.nativeEvent.actionName === "remove" && setAsking(true)}
     >
       {inList ? (
         // Same slots as a task row: an (invisible) drag grip, then the dot where the checkbox sits.
@@ -67,9 +71,12 @@ function EventLine({
             <Tag size={13} color={colors.mutedForeground} strokeWidth={1.75} />
           </Pressable>
         ) : null}
-        <RemoveButton accessibilityLabel={`Remove ${event.title} from the planner`} onPress={() => onRemove(event.key)} />
+        <RemoveButton accessibilityLabel={`Remove ${event.title}…`} onPress={() => setAsking(true)} />
       </View>
     </Pressable>
+    {/* Outside the row: taps in the dialog must not reach the row (which opens the event). */}
+    {asking ? <RemoveEventDialog event={event} onHide={() => onRemove(event.key)} onClose={() => setAsking(false)} /> : null}
+    </>
   );
 }
 
