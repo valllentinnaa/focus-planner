@@ -29,6 +29,9 @@ import { hasAreaColors } from "@/lib/area-colors";
 import { Palette, Settings2 } from "lucide-react-native";
 import { dueOn, scheduleLabel } from "@/lib/habits";
 import { ChecklistField, draggedLine, withLine, withoutLine, type HabitLine } from "@/components/checklist-field";
+import { BowelTracker, WaterTracker } from "@/components/body-trackers";
+import { useBodyLog } from "@/data/body-log";
+import { waterLabel } from "@/lib/body-log";
 import { DropZone, GripSpace } from "@/components/drag";
 
 type TextKey = Exclude<keyof DailyDoc, "custom" | "focusDone" | "focusTaskId">;
@@ -116,6 +119,8 @@ export default function TodayScreen() {
     }));
   const configHabit = configuring?.kind === "habit" ? habits.find((h) => h.id === configuring.id) : undefined;
   const configVitamin = configuring?.kind === "vitamin" ? vitamins.routines.find((r) => r.id === configuring.id) : undefined;
+  // Water and bowel movements (off until turned on in Settings → Daily journal).
+  const body = useBodyLog(iso, settings.glassMl, settings.trackWater || settings.trackBowel);
   const meals = useMeals(toISO(monday), settings.showFood);
   // A day's copy of an item planned on several days keeps no area of its own (so the Week's lists
   // don't show it twice): it takes its weekly item's, for the colour.
@@ -171,6 +176,10 @@ export default function TodayScreen() {
           );
         return { key: k, long: false, node };
       }),
+    ...(settings.trackWater
+      ? [{ key: "water", long: false, node: <WaterTracker key="water" glasses={body.glasses} amount={waterLabel(body.waterMl, settings.waterUnit)} onChange={body.setGlasses} /> }]
+      : []),
+    ...(settings.trackBowel ? [{ key: "bowel", long: false, node: <BowelTracker key="bowel" count={body.bowel} onChange={body.setBowel} /> }] : []),
     ...layout.custom.map((f) => ({ key: f.id, long: f.size === "long", node: customField(f) })),
   ];
 

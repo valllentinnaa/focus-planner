@@ -7,7 +7,7 @@ import type { Database } from "@/lib/database.types";
 import { useUserId } from "./auth";
 
 type Tables = Database["public"]["Tables"];
-type DocTable = "weeks" | "daily_entries" | "food_weeks" | "profiles" | "quarters" | "month_checkins";
+type DocTable = "weeks" | "daily_entries" | "food_weeks" | "profiles" | "quarters" | "month_checkins" | "body_logs";
 
 const SAVE_DELAY_MS = 600;
 
@@ -86,7 +86,11 @@ export function useDocument<T extends DocTable, Doc extends object>(opts: {
         updateOnly: opts.updateOnly,
       })) as unknown as Tables[T]["Row"];
     },
-    onSuccess: (row, { key }) => qc.setQueryData([opts.table, userId, key], row),
+    onSuccess: (row, { key }) => {
+      qc.setQueryData([opts.table, userId, key], row);
+      // Totals over many days (body_logs) include this one.
+      void qc.invalidateQueries({ queryKey: [opts.table, userId, "range"] });
+    },
     onSettled: () => setDirty(false),
   });
 
