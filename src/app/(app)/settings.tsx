@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { useAuth } from "@/data/auth";
 import { addDays } from "date-fns";
-import { calendarAvailable, useCalendarEvents, useCalendarOps, useCalendarStatus } from "@/data/calendar";
+import { calendarAvailable, useCalendarAreas, useCalendarEvents, useCalendarOps, useCalendarStatus } from "@/data/calendar";
+import { AREA_NAMES } from "@/components/calendar-event";
 import { mondayOf, toISO } from "@/lib/dates";
 import { useRestartOnboarding, useSettings } from "@/data/profile";
 import { env } from "@/lib/env";
@@ -316,6 +317,7 @@ function GoogleCalendarSection() {
   const { calendar: result } = useLocalSearchParams<{ calendar?: string }>();
   const { accounts, loading } = useCalendarStatus();
   const ops = useCalendarOps();
+  const calAreas = useCalendarAreas();
   // Which accounts Google stopped accepting (they need signing in again), from this week's events.
   const monday = mondayOf(new Date());
   const { errors } = useCalendarEvents(toISO(monday), toISO(addDays(monday, 6)));
@@ -358,7 +360,10 @@ function GoogleCalendarSection() {
             <Text style={s.reconnectNote}>Google stopped letting the planner read this calendar. Reconnect and sign in with {a.email || "this account"} again — your settings stay.</Text>
           ) : null}
           {a.calendars.map((c) => (
-            <Toggle key={c.id} label={c.summary || c.calendar_id} color={c.color} value={c.enabled} onChange={(v) => ops.setEnabled(c.id, v)} />
+            <View key={c.id}>
+              <Toggle label={c.summary || c.calendar_id} color={c.color} value={c.enabled} onChange={(v) => ops.setEnabled(c.id, v)} />
+              {c.enabled ? <CalendarAreaPicker sourceId={c.id} calendarId={c.calendar_id} areas={calAreas} /> : null}
+            </View>
           ))}
         </View>
       ))}
@@ -392,6 +397,31 @@ function GoogleCalendarSection() {
   );
 }
 
+/**
+ * Which life area a calendar's events count as (for the area colours in Today). Not set: a guess
+ * from the account — gmail.com reads as personal life, a company address as work life.
+ */
+function CalendarAreaPicker({ sourceId, calendarId, areas }: { sourceId: string; calendarId: string; areas: ReturnType<typeof useCalendarAreas> }) {
+  const { set, guess } = areas.calendarArea(calendarId);
+  const shown = set ?? guess;
+  return (
+    <View style={s.calArea}>
+      <Text style={s.calAreaLabel}>Counts as{set ? "" : " (guessed)"}</Text>
+      {(["personal", "work", "development"] as const).map((a) => (
+        <Pressable
+          key={a}
+          onPress={() => areas.setCalendarArea(sourceId, set === a ? null : a)}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: shown === a }}
+          style={[s.calAreaChip, shown === a && s.calAreaChipOn]}
+        >
+          <Text style={[s.calAreaText, shown === a && s.calAreaTextOn]}>{AREA_NAMES[a]}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 function Toggle({ label, value, onChange, color }: { label: string; value: boolean; onChange: (v: boolean) => void; color?: string }) {
   return (
     <Pressable onPress={() => onChange(!value)} style={s.toggle}>
@@ -413,6 +443,12 @@ const s = StyleSheet.create({
   navHint: { fontFamily: fonts.sans, fontSize: 12, color: colors.mutedForeground, marginTop: -2 },
   navArrow: { fontFamily: fonts.sans, fontSize: 22, color: colors.gold },
   toggle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 6 },
+  calArea: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, paddingLeft: 18, paddingBottom: 8 },
+  calAreaLabel: { fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground, marginRight: 2 },
+  calAreaChip: { borderWidth: 1, borderColor: colors.rule, borderRadius: 6, paddingVertical: 3, paddingHorizontal: 8 },
+  calAreaChipOn: { borderColor: colors.gold, backgroundColor: colors.muted },
+  calAreaText: { fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground },
+  calAreaTextOn: { color: colors.ink },
   error: { fontFamily: fonts.sans, fontSize: 13, color: colors.destructive },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: space.sm },
   chip: { borderWidth: 1, borderColor: colors.rule, borderRadius: 6, paddingVertical: 6, paddingHorizontal: 12 },

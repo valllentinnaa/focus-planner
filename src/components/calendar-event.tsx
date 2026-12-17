@@ -1,10 +1,12 @@
 import { format } from "date-fns";
 import { router, type Href } from "expo-router";
 import { useEffect, useState } from "react";
-import { Animated, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Linking, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import type { EventArea } from "@/lib/calendar-areas";
 import { isPast, type AgendaItem, type DayEvent } from "@/lib/calendar-events";
 import { fromISO } from "@/lib/dates";
 import { colors, fonts, space } from "@/theme/tokens";
+import { Tag } from "lucide-react-native";
 import { GhostButton, RemoveButton } from "./ui";
 
 const dayLabel = (iso: string) => format(fromISO(iso), "EEE d").toUpperCase();
@@ -13,7 +15,21 @@ const dayLabel = (iso: string) => format(fromISO(iso), "EEE d").toUpperCase();
  * Shell for a read-only Google event line. ✕ (remove from the planner, not from Google) stays out
  * of the way: it shows on hover (desktop) or after a long-press (touch). Tapping opens the event.
  */
-function EventLine({ event, onRemove, children, inList }: { event: DayEvent; onRemove: (key: string) => void; children: React.ReactNode; /** Today's list: line up with task rows. */ inList?: boolean }) {
+function EventLine({
+  event,
+  onRemove,
+  children,
+  inList,
+  tint,
+  onArea,
+}: {
+  event: DayEvent;
+  onRemove: (key: string) => void;
+  children: React.ReactNode;
+  /** Today's list: line up with task rows. */ inList?: boolean;
+  /** Its life area's colour (area colours on). */ tint?: string | null;
+  /** Change which life area it counts as. */ onArea?: () => void;
+}) {
   const [hover, setHover] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const showX = hover || revealed;
@@ -38,7 +54,7 @@ function EventLine({ event, onRemove, children, inList }: { event: DayEvent; onR
         <>
           <Text style={s.gripSpace} aria-hidden>⠿</Text>
           <View style={s.boxSlot}>
-            <View style={[s.dot, { backgroundColor: event.color || colors.gold, marginLeft: 0 }]} />
+            <View style={[s.dot, { backgroundColor: tint || event.color || colors.gold, marginLeft: 0 }]} />
           </View>
         </>
       ) : (
@@ -46,6 +62,11 @@ function EventLine({ event, onRemove, children, inList }: { event: DayEvent; onR
       )}
       <View style={s.body}>{children}</View>
       <View style={[s.xWrap, !showX && s.hidden]} pointerEvents={showX ? "auto" : "none"}>
+        {onArea ? (
+          <Pressable onPress={onArea} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Life area of ${event.title}`} style={s.areaBtn}>
+            <Tag size={13} color={colors.mutedForeground} strokeWidth={1.75} />
+          </Pressable>
+        ) : null}
         <RemoveButton accessibilityLabel={`Remove ${event.title} from the planner`} onPress={() => onRemove(event.key)} />
       </View>
     </Pressable>
@@ -84,7 +105,13 @@ export function CalendarEventRow({
   onRemove,
   hideTime,
   inList,
+  tint,
+  onArea,
 }: {
+  /** Its life area's colour (area colours on). */
+  tint?: string | null;
+  /** Change which life area it counts as. */
+  onArea?: () => void;
   event: DayEvent;
   /** The day box it sits in. */ day?: string;
   onRemove: (key: string) => void;
@@ -94,10 +121,10 @@ export function CalendarEventRow({
   const past = isPast(event, undefined, day);
   if (inList)
     return (
-      <EventLine event={event} onRemove={onRemove} inList>
+      <EventLine event={event} onRemove={onRemove} inList tint={tint} onArea={onArea}>
         <View style={s.listLine}>
           {event.allDay || hideTime ? null : <Text style={[s.listTime, past && s.past]}>{event.label}</Text>}
-          <Text style={[s.listText, past && s.past]} numberOfLines={2}>
+          <Text style={[s.listText, tint ? { color: tint } : null, past && s.past]} numberOfLines={2}>
             {event.title}
           </Text>
         </View>
@@ -183,7 +210,8 @@ const s = StyleSheet.create({
   // Over: struck through and faded, like a ticked-off task.
   past: { textDecorationLine: "line-through", opacity: 0.55 },
   when: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 1, color: colors.gold },
-  xWrap: { marginLeft: 2 },
+  xWrap: { marginLeft: 2, flexDirection: "row", alignItems: "center", gap: 4 },
+  areaBtn: { padding: 4 },
   hidden: { opacity: 0 },
   x: { fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground },
   agenda: { gap: 1, marginBottom: space.sm },
@@ -192,4 +220,57 @@ const s = StyleSheet.create({
   dayCol: { width: 46, fontFamily: fonts.sansMedium, fontSize: 9, letterSpacing: 1.2, color: colors.mutedForeground },
   more: { alignSelf: "flex-start", marginLeft: 52, marginTop: 2 },
   moreText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 0.5, color: colors.gold },
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.3)", alignItems: "center", justifyContent: "center", padding: space.lg },
+  sheet: { width: "100%", maxWidth: 420, backgroundColor: colors.paper, borderRadius: 10, borderWidth: 1, borderColor: colors.rule, padding: space.lg, gap: space.md },
+  sheetTitle: { fontFamily: fonts.displayItalic, fontSize: 24, color: colors.gold },
+  sheetHint: { fontFamily: fonts.sans, fontSize: 13, color: colors.mutedForeground },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: { borderWidth: 1, borderColor: colors.rule, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 14 },
+  chipOn: { borderColor: colors.gold, backgroundColor: colors.muted },
+  chipText: { fontFamily: fonts.sans, fontSize: 14, color: colors.ink },
+  chipTextOn: { fontFamily: fonts.sansMedium },
 });
+
+/** "Counts as": file a calendar event under a life area, or back to its calendar's. */
+export function EventAreaSheet({
+  title,
+  current,
+  calendarDefault,
+  own,
+  onPick,
+  onClose,
+}: {
+  title: string;
+  current: EventArea | null;
+  /** Its calendar's area (or the guess). */
+  calendarDefault: EventArea | null;
+  /** It has its own area now (not its calendar's). */
+  own: boolean;
+  onPick: (area: EventArea | null) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={s.backdrop} onPress={onClose}>
+        <Pressable style={s.sheet}>
+          <Text style={s.sheetTitle} numberOfLines={2}>{title}</Text>
+          <Text style={s.sheetHint}>Counts as — for its colour. A repeating event changes every time it repeats.</Text>
+          <View style={s.chips}>
+            {(["personal", "work", "development"] as const).map((a) => (
+              <Pressable key={a} onPress={() => onPick(a)} accessibilityRole="radio" accessibilityState={{ selected: current === a }} style={[s.chip, current === a && s.chipOn]}>
+                <Text style={[s.chipText, current === a && s.chipTextOn]}>{AREA_NAMES[a]}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {own ? (
+            <GhostButton onPress={() => onPick(null)} style={{ alignSelf: "flex-start" }}>
+              <Text style={s.moreText}>{calendarDefault ? `Back to its calendar's (${AREA_NAMES[calendarDefault]})` : "Back to its calendar's"}</Text>
+            </GhostButton>
+          ) : null}
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+export const AREA_NAMES: Record<EventArea, string> = { personal: "Personal life", work: "Work life", development: "Personal development" };
