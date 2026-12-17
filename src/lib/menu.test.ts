@@ -42,3 +42,12 @@ describe("splitMenu · clipboard", () => {
     expect(keys(r.more)).not.toContain("clipboard");
   });
 });
+
+describe("splitMenu · family", () => {
+  const base = { showFood: true, showPresents: true, menuPages: ["quarter"] };
+  it("is off by default", () => expect(keys(splitMenu(base, false).more)).not.toContain("family"));
+  it("switched on, it sits under More (or in the menu if chosen)", () => {
+    expect(keys(splitMenu({ ...base, showFamily: true }, false).more)).toContain("family");
+    expect(keys(splitMenu({ ...base, showFamily: true, menuPages: ["quarter", "family"] }, false).primary)).toContain("family");
+  });
+});
