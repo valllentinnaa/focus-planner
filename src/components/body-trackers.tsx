@@ -1,4 +1,5 @@
-// Water and bowel movements on Today: a row of outlined icons that fill in as you tap them.
+// Water and bowel movements on Today: a row of outlined icons that fill in as you tap them,
+// in the text colour.
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { BOWEL_ICONS, iconCount, MAX_BOWEL, MAX_GLASSES, tapIcon, WATER_ICONS } from "@/lib/body-log";
@@ -8,11 +9,10 @@ import { SectionLabel } from "@/components/ui";
 const SIZE = 26;
 
 function GlassIcon({ filled }: { filled: boolean }) {
-  const line = filled ? colors.sky : colors.mutedForeground;
   return (
     <Svg width={SIZE} height={SIZE} viewBox="0 0 24 24" fill="none">
-      {filled ? <Path d="M5.6 7.5h12.8l-1.1 12a1.7 1.7 0 0 1-1.7 1.5H8.4a1.7 1.7 0 0 1-1.7-1.5z" fill={colors.sky} /> : null}
-      <Path d="M5 3h14l-1.6 16.4A1.8 1.8 0 0 1 15.6 21H8.4a1.8 1.8 0 0 1-1.8-1.6z" stroke={line} strokeWidth={1.4} strokeLinejoin="round" />
+      {filled ? <Path d="M5.6 7.5h12.8l-1.1 12a1.7 1.7 0 0 1-1.7 1.5H8.4a1.7 1.7 0 0 1-1.7-1.5z" fill={colors.ink} /> : null}
+      <Path d="M5 3h14l-1.6 16.4A1.8 1.8 0 0 1 15.6 21H8.4a1.8 1.8 0 0 1-1.8-1.6z" stroke={colors.ink} strokeWidth={1.4} strokeLinejoin="round" />
     </Svg>
   );
 }
@@ -22,13 +22,13 @@ function PoopIcon({ filled }: { filled: boolean }) {
     <Svg width={SIZE} height={SIZE} viewBox="0 0 24 24" fill="none">
       <Path
         d="M11.3 2.8c3 .5 4.9 2.4 4.3 4.9 2 .5 3 2.4 2.2 4.4 2.3.4 3.7 2 3.7 4.1 0 2.6-2 4.3-4.7 4.3H7.2c-2.7 0-4.7-1.7-4.7-4.3 0-2.1 1.4-3.7 3.7-4.1-.8-2 .2-3.9 2.3-4.4 2.2-.5 3.5-2.3 2.8-4.9z"
-        fill={filled ? colors.terracotta : "none"}
-        stroke={filled ? colors.terracotta : colors.mutedForeground}
+        fill={filled ? colors.ink : "none"}
+        stroke={colors.ink}
         strokeWidth={1.4}
         strokeLinejoin="round"
       />
       {/* The folds: cut into the filled shape, drawn on the empty one. */}
-      <Path d="M9 7.9c2 .7 4.3.6 6.3-.1M6.6 12.2c3.3 1 7.5 1 10.8 0" stroke={filled ? colors.paper : colors.mutedForeground} strokeWidth={1.2} strokeLinecap="round" />
+      <Path d="M9 7.9c2 .7 4.3.6 6.3-.1M6.6 12.2c3.3 1 7.5 1 10.8 0" stroke={filled ? colors.paper : colors.ink} strokeWidth={1.2} strokeLinecap="round" />
     </Svg>
   );
 }
