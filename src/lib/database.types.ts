@@ -17,6 +17,8 @@ export type ProfileRow = {
   show_daily: boolean;
   show_food: boolean;
   show_presents: boolean;
+  /** Family page (off by default). */
+  show_family?: boolean;
   menu_pages: string[];
   gender: string | null;
   onboarded_at: string | null;
@@ -106,6 +108,8 @@ export type TaskRow = {
   parent_id?: string | null;
   /** Was the day's focus, finished; shown crossed out in the focus box. */
   was_focus?: boolean;
+  /** The copy of a family to-do in its assignee's week (kept in sync by the database). */
+  family_task_id?: string | null;
   position: number;
 } & Timestamps;
 
@@ -173,7 +177,7 @@ export type ShareTokenRow = { user_id: string; created_at: string; last_used_at:
 export type EntitlementRow = { user_id: string; plan: "free" | "pro"; comped: boolean; updated_at: string };
 
 /** An idea in the Ideas bucket, filed under a life area — or "food" / "presents" (the Food and Presents dumps). */
-export type IdeaArea = "personal" | "work" | "development" | "food" | "presents";
+export type IdeaArea = "personal" | "work" | "development" | "food" | "presents" | "family";
 export type IdeaRow = {
   id: string;
   user_id: string;
@@ -319,6 +323,19 @@ export type MonthCheckinRow = {
   done_at: string | null;
 } & Timestamps;
 
+export type FamilyTaskRow = {
+  id: string;
+  family_id: string;
+  text: string;
+  done: boolean;
+  assignee_id: string | null;
+  due_date: string | null;
+  /** Monday of the assignee's week it sits in — set by the database sync, never by the app. */
+  week_start: string | null;
+  position: number;
+  created_by: string | null;
+} & Timestamps;
+
 export type Database = {
   public: {
     Tables: {
@@ -347,6 +364,7 @@ export type Database = {
       entitlements: Table<EntitlementRow, "user_id" | "plan", "updated_at" | "comped">;
       vision_items: Table<VisionItemRow, "quarter_id" | "kind">;
       month_checkins: Table<MonthCheckinRow, "month">;
+      family_tasks: Table<FamilyTaskRow, "family_id" | "text", "week_start" | "created_by" | "created_at" | "updated_at">;
     };
     Views: Record<string, never>;
     Functions: {
