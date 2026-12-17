@@ -51,6 +51,8 @@ export function useItems<T extends ListTable>(opts: {
     },
   });
 
+  const leavesList = (change: Record<string, unknown>) =>
+    Object.entries(opts.filters).some(([col, val]) => val !== undefined && col in change && change[col] !== val);
   const setLocal = (fn: (cur: Row<T>[]) => Row<T>[]) => qc.setQueryData<Row<T>[]>(queryKey, (cur) => fn(cur ?? []));
   const invalidate = () => qc.invalidateQueries({ queryKey });
 
@@ -75,9 +77,14 @@ export function useItems<T extends ListTable>(opts: {
     },
     onMutate: async ({ id, ...change }) => {
       await qc.cancelQueries({ queryKey });
-      setLocal((cur) => cur.map((r) => (r.id === id ? { ...r, ...change } : r)));
+      // Moved out of this list (e.g. a meal to another week): drop it here at once.
+      setLocal((cur) => cur.map((r) => (r.id === id ? { ...r, ...change } : r)).filter((r) => r.id !== id || !leavesList(change)));
     },
     onError: invalidate,
+    // The list it moved into may be cached too (e.g. next week was opened before).
+    onSettled: (_d, _e, { id: _id, ...change }) => {
+      if (leavesList(change)) qc.invalidateQueries({ queryKey: [opts.table, userId] });
+    },
   });
 
   const remove = useMutation({

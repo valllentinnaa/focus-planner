@@ -2,6 +2,7 @@ import { parseSchedule } from "@/lib/shapes";
 import { useDocument } from "./document";
 import { shoppingChanges, shoppingSummary } from "@/lib/shopping";
 import { useItems } from "./items";
+import { mealMove } from "@/lib/food";
 import type { FoodItemRow } from "@/lib/database.types";
 
 export type FoodDoc = { notes: string; schedule: string[] };
@@ -43,6 +44,8 @@ export function useMeals(weekStart: string, enabled = true) {
     setText: (id: string, text: string) => update(id, { text }),
     /** Off this day (and its time); it stays on the cooking list. */
     unplan: (id: string) => update(id, { cook_date: null, cook_time: null }),
+    /** To another day — in another week too (it then sits on that week's cooking list). */
+    moveTo: (id: string, date: string) => update(id, mealMove(date)),
   };
 }
 

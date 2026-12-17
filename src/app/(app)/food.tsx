@@ -10,7 +10,7 @@ import { ShoppingShareSheet } from "@/components/shopping-share";
 import { fromISO, mondayOf, toISO, weekKey, dayChipLabel } from "@/lib/dates";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { Columns, Column, PageTitle, Screen, useIsWide } from "@/components/screen";
-import { orderFoodList } from "@/lib/food";
+import { mealMove, orderFoodList } from "@/lib/food";
 import { IdeaList } from "@/components/idea-list";
 import { useIdeas } from "@/data/ideas";
 import { DateNav } from "@/components/date-nav";
@@ -246,6 +246,7 @@ export default function FoodScreen() {
                     onText={(text) => update(m.id, { text })}
                     onTime={(cook_time) => update(m.id, { cook_time })}
                     onRemove={() => update(m.id, { cook_date: null, cook_time: null })}
+                    onMove={(d) => update(m.id, mealMove(d))}
                   />
                 ))}
                 <BlankRows count={1} ruleless onWrite={(text) => addMeal(i, text)} placeholder={meals.length ? "Anything else…" : "What's cooking…"} />

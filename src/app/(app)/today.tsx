@@ -297,6 +297,7 @@ export default function TodayScreen() {
                             onTime={(t) => meals.setTime(it.task.id, t)}
                             onText={(t) => meals.setText(it.task.id, t)}
                             onRemove={() => meals.unplan(it.task.id)}
+                            onMove={(d) => meals.moveTo(it.task.id, d)}
                             lead={<GripSpace />}
                             tint={coloursOn ? areaTint(settings.areaColors, "personal") : undefined}
                           />

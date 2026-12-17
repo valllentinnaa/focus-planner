@@ -1,4 +1,4 @@
-import { orderFoodList } from "./food";
+import { mealMove, orderFoodList } from "./food";
 
 const r = (id: string, done = false, cook_date: string | null = null) => ({ id, done, cook_date });
 
@@ -9,5 +9,15 @@ describe("orderFoodList", () => {
   });
   it("shopping (no days): open then done", () => {
     expect(orderFoodList([r("a", true), r("b"), r("c")]).map((x) => x.id)).toEqual(["b", "c", "a"]);
+  });
+});
+
+describe("mealMove", () => {
+  it("keeps the week when the day is in it", () => {
+    expect(mealMove("2026-12-18")).toEqual({ cook_date: "2026-12-18", week_start: "2026-12-14" });
+  });
+  it("moves to the next week (Monday start)", () => {
+    expect(mealMove("2026-12-21")).toEqual({ cook_date: "2026-12-21", week_start: "2026-12-21" });
+    expect(mealMove("2026-12-27")).toEqual({ cook_date: "2026-12-27", week_start: "2026-12-21" });
   });
 });

@@ -324,6 +324,7 @@ export default function WeekScreen() {
                   onMealTime={meals.setTime}
                   onMealText={meals.setText}
                   onMealOff={meals.unplan}
+                  onMealMove={meals.moveTo}
                   journalReady={dailyWeek.loaded}
                   ops={ops}
                   weekStart={key}
@@ -366,7 +367,7 @@ function RevealOnce({ target, when }: { target: React.RefObject<ComponentRef<typ
   return null;
 }
 
-function DayBox({ label, iso, isToday, markRef, tasks, events, eventsLoading, onRemoveEvent, meals, onMealDone, onMealTime, onMealText, onMealOff, journalReady, ops, weekStart, wide, onOpen }: {
+function DayBox({ label, iso, isToday, markRef, tasks, events, eventsLoading, onRemoveEvent, meals, onMealDone, onMealTime, onMealText, onMealOff, onMealMove, journalReady, ops, weekStart, wide, onOpen }: {
   label: string;
   iso: string;
   isToday: boolean;
@@ -383,6 +384,7 @@ function DayBox({ label, iso, isToday, markRef, tasks, events, eventsLoading, on
   onMealText: (id: string, text: string) => void;
   /** Take a meal off this day (it stays on the cooking list). */
   onMealOff: (id: string) => void;
+  onMealMove: (id: string, date: string) => void;
   /** The week's journal entries are in the cache (useDailyWeek). */
   journalReady: boolean;
   ops: TaskOps;
@@ -430,6 +432,7 @@ function DayBox({ label, iso, isToday, markRef, tasks, events, eventsLoading, on
               onTime={(t) => onMealTime(item.task.id, t)}
               onText={(t) => onMealText(item.task.id, t)}
               onRemove={() => onMealOff(item.task.id)}
+              onMove={(d) => onMealMove(item.task.id, d)}
               hideTime={!wide}
               lead={<GripSpace />}
             />
