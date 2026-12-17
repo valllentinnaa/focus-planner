@@ -58,7 +58,8 @@ export function hasOpenGoals(goals: GoalWithSteps[]) {
 /**
  * The new-week prompt only opens while you are looking at the Week page. The Week page stays
  * mounted in the background, so without `focused` it popped up over 12W the moment the first
- * goal was typed there.
+ * goal was typed there. Habits that go into every week by themselves leave nothing to pick, so
+ * a 12W with only those (e.g. ticked during first-run setup) doesn't open it.
  */
 export function newWeekPromptOpen(o: {
   enabled: boolean;
@@ -67,6 +68,9 @@ export function newWeekPromptOpen(o: {
   hasQuarter: boolean;
   goals: GoalWithSteps[];
   dismissed: boolean;
+  /** Settings → habits go into every week automatically. */
+  habitsAuto?: boolean;
 }) {
-  return o.enabled && o.focused && !o.loading && o.hasQuarter && !o.dismissed && hasOpenGoals(o.goals);
+  const toPick = o.habitsAuto ? o.goals.filter((g) => g.area !== "habits" || g.habit_quiet) : o.goals;
+  return o.enabled && o.focused && !o.loading && o.hasQuarter && !o.dismissed && hasOpenGoals(toPick);
 }

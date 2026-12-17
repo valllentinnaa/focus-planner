@@ -1,36 +1,39 @@
-// First-run setup: quick, tappable, one idea per screen. Picking an answer moves on by itself.
-// Today, Week and 12W are always on; Food and Presents are pitched in three short lines each.
+// First-run setup, "All about you": quick, tappable, one question per screen. The answers decide
+// which parts of the planner are on (see lib/onboarding); anything skipped stays off.
 import { useRouter } from "expo-router";
-import { CakeSlice, Check, Gift, Lightbulb, ListChecks, ShoppingBasket, Sparkles, UtensilsCrossed, type LucideIcon } from "lucide-react-native";
+import { CakeSlice, CalendarDays, Check, Gift, Leaf, Lightbulb, ListChecks, ShoppingBasket, Sparkles, Users, UtensilsCrossed, type LucideIcon } from "lucide-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AreaColorsPicker } from "@/components/area-colors";
+import { shareInvite } from "@/components/share-profile";
+import { calendarAvailable, useCalendarOps } from "@/data/calendar";
+import { circlesAvailable } from "@/data/circles";
+import { sharingErrorText, useProfileLink, profileUrl } from "@/data/connections";
 import { useFinishOnboarding } from "@/data/profile";
-import { defaultTheme, GENDERS, type Answers, type Gender } from "@/lib/onboarding";
-import { setThemePref } from "@/theme/theme";
+import { chosenHabits, HABIT_IDEAS, MAX_HABITS, NO_ANSWERS, onboardingSetup, setupPages, stepsFor, type Answers, type Step } from "@/lib/onboarding";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
-import { Display, Eyebrow, GhostButton, GoldButton, RuleInput } from "@/components/ui";
-
-type Step = "name" | "gender" | "food" | "presents" | "done";
-const STEPS: Step[] = ["name", "gender", "food", "presents", "done"];
-const AUTO_ADVANCE_MS = 280;
+import { CheckBox, Display, Eyebrow, GhostButton, GoldButton, OutlineButton, RuleInput } from "@/components/ui";
 
 export default function Welcome() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const finish = useFinishOnboarding();
-  const [step, setStep] = useState<Step>("name");
-  const [answers, setAnswers] = useState<Answers>({ name: "", gender: null, food: true, presents: true });
+  const calendar = useCalendarOps();
+  const [step, setStep] = useState<Step>("food");
+  const [answers, setAnswers] = useState<Answers>(NO_ANSWERS);
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [own, setOwn] = useState<string[]>([""]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const i = STEPS.indexOf(step);
-  const go = (to: number) => setStep(STEPS[Math.max(0, Math.min(STEPS.length - 1, to))]!);
-  const next = () => go(i + 1);
-  const back = () => go(i - 1);
-  // Tap an answer → it lights up → the next screen slides in.
-  const pick = (change: Partial<Answers>) => {
-    setAnswers((a) => ({ ...a, ...change }));
-    setTimeout(next, AUTO_ADVANCE_MS);
+  const steps = stepsFor(answers, calendarAvailable);
+  const i = steps.indexOf(step);
+  const back = () => setStep(steps[Math.max(0, i - 1)]!);
+  const answer = (change: Partial<Answers> = {}) => {
+    const next = { ...answers, ...change };
+    const list = stepsFor(next, calendarAvailable);
+    setAnswers(next);
+    setStep(list[Math.min(list.length - 1, list.indexOf(step) + 1)]!);
   };
 
   // Each screen fades + slides in.
@@ -40,28 +43,45 @@ export default function Welcome() {
     Animated.timing(anim, { toValue: 1, duration: 320, useNativeDriver: true }).start();
   }, [step, anim]);
 
-  const start = async () => {
+  const save = async () => {
     setSaving(true);
     setError(null);
     try {
       await finish(answers);
-      await setThemePref(defaultTheme(answers.gender)).catch(() => undefined);
-      router.replace("/");
+      return true;
     } catch (e) {
       setError((e as { message?: string }).message ?? "Couldn't save. Please try again.");
       setSaving(false);
+      return false;
+    }
+  };
+  const start = async () => {
+    if (await save()) router.replace("/");
+  };
+  // Google's sign-in leaves the app on web, so everything is saved first. It comes back to Settings.
+  const connectCalendar = async () => {
+    if (!(await save())) return;
+    try {
+      await calendar.connect();
+      if (Platform.OS !== "web") router.replace("/");
+    } catch {
+      setSaving(false);
+      setError("Couldn't open Google. You can connect it later in Settings.");
     }
   };
 
   const name = answers.name.trim();
+  const setup = onboardingSetup(answers);
+  const habits = chosenHabits(ticked, own);
+  const sharing = answers.shareShopping || answers.shareFamily;
 
   return (
     <KeyboardAvoidingView style={s.root} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView contentContainerStyle={[s.page, { paddingTop: insets.top + space.xxl, paddingBottom: insets.bottom + space.xxl }]} keyboardShouldPersistTaps="handled">
         <View style={s.inner}>
           <View style={s.topRow}>
-            <View style={s.progress} accessibilityLabel={`Step ${i + 1} of ${STEPS.length}`}>
-              {STEPS.map((k, j) => (
+            <View style={s.progress} accessibilityLabel={`Step ${i + 1} of ${steps.length}`}>
+              {steps.map((k, j) => (
                 <View key={k} style={[s.dot, j <= i && s.dotOn]} />
               ))}
             </View>
@@ -69,49 +89,18 @@ export default function Welcome() {
           </View>
 
           <Animated.View style={{ opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }], gap: space.md }}>
-            {step === "name" ? (
-              <>
-                <Eyebrow>Welcome</Eyebrow>
-                <Display italic style={s.title}>Let’s make it yours.</Display>
-                <Text style={s.lead}>What should we call you?</Text>
-                <RuleInput autoFocus value={answers.name} onChangeText={(v) => setAnswers((a) => ({ ...a, name: v }))} placeholder="Your name" onSubmitEditing={next} returnKeyType="next" style={{ fontSize: 20 }} />
-                {/* Live preview of their planner's name */}
-                <View style={s.preview}>
-                  <Text style={s.previewName}>{name ? `${name}'s` : "Your"}</Text>
-                  <Text style={s.previewSub}> planner</Text>
-                </View>
-                <Gold onPress={next}>{name ? "That's me" : "Skip"}</Gold>
-              </>
-            ) : null}
-
-            {step === "gender" ? (
-              <>
-                <Eyebrow>Optional</Eyebrow>
-                <Display italic style={s.title}>A little about you</Display>
-                <Text style={s.lead}>Only you see this. It sets your starting look — light or dark.</Text>
-                <View style={s.choices}>
-                  {GENDERS.map((g) => (
-                    <Choice key={g.value} selected={answers.gender === g.value} onPress={() => pick({ gender: g.value as Gender })}>
-                      {g.label}
-                    </Choice>
-                  ))}
-                </View>
-                <GhostButton style={s.skip} onPress={() => pick({ gender: null })}>Skip</GhostButton>
-              </>
-            ) : null}
-
             {step === "food" ? (
               <Feature
                 icon={UtensilsCrossed}
-                eyebrow="Food"
-                title="Dinner, sorted."
+                eyebrow="All about you"
+                title="Want help with meals and shopping?"
                 points={[
                   [ShoppingBasket, "One shopping list for the whole week"],
                   [UtensilsCrossed, "Know what you’re cooking, every day"],
                   [ListChecks, "Ticks off right inside your Week"],
                 ]}
-                yes="Add Food"
-                onPick={(food) => pick({ food })}
+                yes="Yes, please"
+                onPick={(food) => answer({ food })}
               />
             ) : null}
 
@@ -119,33 +108,157 @@ export default function Welcome() {
               <Feature
                 icon={Gift}
                 eyebrow="Presents"
-                title="Be the friend who never forgets."
-                badge="Free for early members"
+                title="Do you like planning gifts and remembering birthdays?"
+                badge="Free for the first 100 members"
                 points={[
                   [CakeSlice, "Every birthday on your radar"],
                   [Lightbulb, "Save gift ideas the second they strike"],
                   [Gift, "Share your wishlist — no more doubles", "Always free"],
                 ]}
-                yes="Add Presents"
-                onPick={(presents) => pick({ presents })}
+                yes="Yes, I do"
+                onPick={(presents) => answer({ presents })}
               />
+            ) : null}
+
+            {step === "name" ? (
+              <>
+                <Eyebrow>Your name</Eyebrow>
+                <Display italic style={s.title}>What should we call you?</Display>
+                <RuleInput autoFocus value={answers.name} onChangeText={(v) => setAnswers((a) => ({ ...a, name: v }))} placeholder="Your name" onSubmitEditing={() => answer()} returnKeyType="next" style={{ fontSize: 20 }} />
+                {/* Live preview of their planner's name */}
+                <View style={s.preview}>
+                  <Text style={s.previewName}>{name ? `${name}'s` : "Your"}</Text>
+                  <Text style={s.previewSub}> planner</Text>
+                </View>
+                <Gold onPress={() => answer()}>{name ? "That's me" : "Skip"}</Gold>
+              </>
+            ) : null}
+
+            {step === "habits" ? (
+              <>
+                <Eyebrow>Habits</Eyebrow>
+                <Display italic style={s.title}>Any habits you want to track?</Display>
+                <Text style={s.lead}>Tick a few or write your own. You’ll tick them off each day in Today.</Text>
+                <View style={s.list}>
+                  {HABIT_IDEAS.map((h) => {
+                    const on = ticked.has(h);
+                    const flip = () => setTicked((t) => new Set(on ? [...t].filter((x) => x !== h) : [...t, h]));
+                    return (
+                      <Tick key={h} checked={on} onPress={flip} label={h} />
+                    );
+                  })}
+                  {own.map((t, j) => (
+                    <View key={j} style={s.tickRow}>
+                      <View style={!t.trim() && { opacity: 0.35 }}>
+                        <CheckBox checked={!!t.trim()} />
+                      </View>
+                      <RuleInput
+                        value={t}
+                        maxLength={120}
+                        placeholder={j === own.length - 1 ? "Write your own…" : undefined}
+                        accessibilityLabel="Your own habit"
+                        onChangeText={(v) =>
+                          setOwn((o) => {
+                            const n = o.map((x, k) => (k === j ? v : x));
+                            // Always one empty line to write on.
+                            return n[n.length - 1]!.trim() && n.length < MAX_HABITS - HABIT_IDEAS.length ? [...n, ""] : n;
+                          })
+                        }
+                        style={{ flex: 1, fontSize: 16 }}
+                      />
+                    </View>
+                  ))}
+                </View>
+                {habits.length ? <Gold onPress={() => answer({ habits })}>{habits.length === 1 ? "Track 1 habit" : `Track ${habits.length} habits`}</Gold> : null}
+                <GhostButton
+                  style={s.skip}
+                  onPress={() => {
+                    setTicked(new Set());
+                    setOwn([""]);
+                    answer({ habits: [] });
+                  }}
+                >
+                  Not now
+                </GhostButton>
+              </>
+            ) : null}
+
+            {step === "calm" ? (
+              <>
+                <Hero icon={Leaf} />
+                <Eyebrow>Your pace</Eyebrow>
+                <Display italic style={s.title}>Does getting organised ever feel like too much?</Display>
+                <Text style={s.lead}>We can keep things calm: fewer menus, a shorter Today and soft colours you pick.</Text>
+                <Gold onPress={() => answer({ calm: true })}>Yes, keep it calm</Gold>
+                <GhostButton style={s.skip} onPress={() => answer({ calm: false })}>No, show me everything</GhostButton>
+                <Text style={[s.small, { textAlign: "center" }]}>We only remember that you like it calm.</Text>
+              </>
+            ) : null}
+
+            {step === "colors" ? (
+              <>
+                <Eyebrow>Your colours</Eyebrow>
+                <Display italic style={s.title}>Pick your colours.</Display>
+                <Text style={s.lead}>Each part of life gets one, so you can see your day at a glance.</Text>
+                <View style={{ marginVertical: space.sm }}>
+                  <AreaColorsPicker value={answers.colors} onChange={(c) => setAnswers((a) => ({ ...a, colors: c }))} />
+                </View>
+                <Gold onPress={() => answer()}>Looks good</Gold>
+                <GhostButton style={s.skip} onPress={() => answer({ colors: {} })}>No colours</GhostButton>
+              </>
+            ) : null}
+
+            {step === "shared" ? (
+              <>
+                <Hero icon={Users} />
+                <Eyebrow>Better together</Eyebrow>
+                <Display italic style={s.title}>Share the boring stuff?</Display>
+                <Text style={s.lead}>Shared lists take the everyday chores off one person’s plate. Pick what you’d share with your partner or family.</Text>
+                <View style={s.list}>
+                  <Tick checked={answers.shareShopping} onPress={() => setAnswers((a) => ({ ...a, shareShopping: !a.shareShopping }))} label="Shopping list" note="Either of you adds, either of you ticks off" />
+                  <Tick checked={answers.shareFamily} onPress={() => setAnswers((a) => ({ ...a, shareFamily: !a.shareFamily }))} label="Family to-dos" note="Give a task to someone and it lands in their week" />
+                </View>
+                {sharing && circlesAvailable ? <Invite name={name} /> : null}
+                {sharing ? <Gold onPress={() => answer()}>Continue</Gold> : null}
+                <GhostButton style={s.skip} onPress={() => answer({ shareShopping: false, shareFamily: false })}>Just me for now</GhostButton>
+              </>
+            ) : null}
+
+            {step === "calendar" ? (
+              <>
+                <Hero icon={CalendarDays} />
+                <Eyebrow>Calendar</Eyebrow>
+                <Display italic style={s.title}>Do you use Google Calendar?</Display>
+                <Text style={s.lead}>Your events show up in your planner by themselves. We only read them, never change them.</Text>
+                {error ? <Text style={s.error}>{error}</Text> : null}
+                <Gold disabled={saving} onPress={connectCalendar}>{saving ? "Opening Google…" : "Connect it now"}</Gold>
+                <GhostButton
+                  style={s.skip}
+                  disabled={saving}
+                  onPress={() => {
+                    setError(null);
+                    answer();
+                  }}
+                >
+                  Not now
+                </GhostButton>
+              </>
             ) : null}
 
             {step === "done" ? (
               <>
-                <View style={s.hero}>
-                  <Sparkles size={28} color={colors.gold} strokeWidth={1.5} />
-                </View>
+                <Hero icon={Sparkles} />
                 <Display italic style={s.title}>{name ? `You’re all set, ${name}.` : "You’re all set."}</Display>
                 <Text style={s.lead}>Here’s your planner:</Text>
                 <View style={s.tags}>
-                  {["Today", "Week", "12 weeks", ...(answers.food ? ["Food"] : []), ...(answers.presents ? ["Presents"] : [])].map((t) => (
+                  {setupPages(setup).map((t) => (
                     <View key={t} style={s.tag}>
                       <Check size={12} color={colors.gold} strokeWidth={2.2} />
                       <Text style={s.tagText}>{t}</Text>
                     </View>
                   ))}
                 </View>
+                {setup.calm ? <Text style={s.small}>Kept calm: Week and Today up front, the rest under More.</Text> : null}
                 <Text style={s.small}>Change anything later in Settings.</Text>
                 {error ? <Text style={s.error}>{error}</Text> : null}
                 <Gold disabled={saving} onPress={start}>{saving ? "Setting up…" : "Start planning"}</Gold>
@@ -173,9 +286,7 @@ function Feature({ icon: Icon, eyebrow, title, badge, points, yes, onPick }: {
 }) {
   return (
     <>
-      <View style={s.hero}>
-        <Icon size={28} color={colors.gold} strokeWidth={1.5} />
-      </View>
+      <Hero icon={Icon} />
       <View style={s.eyebrowRow}>
         <Eyebrow>{eyebrow}</Eyebrow>
         {badge ? (
@@ -213,25 +324,49 @@ function Gold({ children, onPress, disabled }: { children: ReactNode; onPress: (
   );
 }
 
-function Choice({ children, selected, onPress }: { children: ReactNode; selected: boolean; onPress: () => void }) {
-  const [scale] = useState(() => new Animated.Value(1));
+function Hero({ icon: Icon }: { icon: LucideIcon }) {
   return (
-    <Pressable
-      onPress={() => {
-        Animated.sequence([
-          Animated.timing(scale, { toValue: 0.97, duration: 80, useNativeDriver: true }),
-          Animated.timing(scale, { toValue: 1, duration: 120, useNativeDriver: true }),
-        ]).start();
-        onPress();
-      }}
-      accessibilityRole="radio"
-      accessibilityState={{ selected }}
-    >
-      <Animated.View style={[s.choice, selected && s.choiceOn, { transform: [{ scale }] }]}>
-        <Text style={[s.choiceText, selected && s.choiceTextOn]}>{children}</Text>
-        {selected ? <Check size={16} color={colors.paper} strokeWidth={2.2} /> : null}
-      </Animated.View>
+    <View style={s.hero}>
+      <Icon size={28} color={colors.gold} strokeWidth={1.5} />
+    </View>
+  );
+}
+
+/** A row to tick: the whole line is tappable. */
+function Tick({ checked, onPress, label, note }: { checked: boolean; onPress: () => void; label: string; note?: string }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked }} style={s.tickRow}>
+      <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
+        <CheckBox checked={checked} />
+      </View>
+      <View style={s.tickText}>
+        <Text style={s.tickLabel}>{label}</Text>
+        {note ? <Text style={s.small}>{note}</Text> : null}
+      </View>
     </Pressable>
+  );
+}
+
+/** Make the invite link, then send it. Two taps: browsers only open the share sheet straight from a tap. */
+function Invite({ name }: { name: string }) {
+  const link = useProfileLink();
+  const [copied, setCopied] = useState(false);
+  const share = async () => {
+    const url = link.token ? profileUrl(link.token) : null;
+    if (!url) return link.create();
+    try {
+      if ((await shareInvite(url, name, "share our shopping list and to-dos")) === "copied") setCopied(true);
+    } catch {
+      /* closed the share sheet */
+    }
+  };
+  return (
+    <View style={{ gap: space.xs, alignItems: "flex-start" }}>
+      <OutlineButton gold disabled={link.busy || link.loading} onPress={share}>
+        {copied ? "Link copied" : link.token ? "Send the invite link" : "Invite someone"}
+      </OutlineButton>
+      {link.error ? <Text style={s.error}>{sharingErrorText(link.error)}</Text> : <Text style={s.small}>Once they join, pick them in the list you share.</Text>}
+    </View>
   );
 }
 
@@ -259,11 +394,10 @@ const s = StyleSheet.create({
   // A label, not a button: no fill or border, just a sparkle and gold italic text.
   badge: { flexDirection: "row", alignItems: "center", gap: 4 },
   badgeText: { fontFamily: fonts.displayItalic, fontSize: 17, color: colors.gold },
-  choices: { gap: space.sm, marginTop: space.xs },
-  choice: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1, borderColor: colors.rule, borderRadius: 6, paddingVertical: 16, paddingHorizontal: space.lg, backgroundColor: alpha("card", "80") },
-  choiceOn: { borderColor: colors.gold, backgroundColor: colors.gold },
-  choiceText: { fontFamily: fonts.sansMedium, fontSize: 16, color: colors.ink },
-  choiceTextOn: { color: colors.paper },
+  list: { marginVertical: space.xs },
+  tickRow: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44 },
+  tickText: { flex: 1, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.rule, borderStyle: "dashed" },
+  tickLabel: { fontFamily: fonts.sans, fontSize: 16, color: colors.ink },
   tags: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   tag: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: colors.gold, borderRadius: 6, paddingVertical: 6, paddingHorizontal: 12 },
   tagText: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 1.5, textTransform: "uppercase", color: colors.ink },

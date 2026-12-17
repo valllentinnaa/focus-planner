@@ -1,4 +1,7 @@
-// First-run setup. Today, Week and 12W are always on; the rest is the user's choice.
+// First-run setup ("All about you"): what each answer switches on. Today, Week and 12W always
+// exist; Food, Presents and Family are off unless asked for.
+import { SUGGESTED, hasAreaColors, type AreaColors } from "./area-colors";
+import { parseLayout, type BuiltinKey, type DailyLayout } from "./daily-layout";
 import { DEFAULT_MENU, type MenuPage } from "./menu";
 
 export type Gender = "woman" | "man" | "undisclosed";
@@ -8,23 +11,78 @@ export const GENDERS: { value: Gender; label: string }[] = [
   { value: "undisclosed", label: "Prefer not to say" },
 ];
 
-/** Starting theme: dark for men, light otherwise (incl. not answered). Changeable in Settings. */
-export const defaultTheme = (gender: Gender | null): "dark" | "light" => (gender === "man" ? "dark" : "light");
+export type Step = "food" | "presents" | "name" | "habits" | "calm" | "colors" | "shared" | "calendar" | "done";
 
-export type Answers = { name: string; gender: Gender | null; food: boolean; presents: boolean };
+export type Answers = {
+  food: boolean;
+  presents: boolean;
+  name: string;
+  habits: string[];
+  /** Prefers a calmer planner: fewer menus, a shorter Today, soft colours. Never a health question. */
+  calm: boolean;
+  colors: AreaColors;
+  /** Shared lists: the shopping list (lives in Food) and the family to-dos (the Family page). */
+  shareShopping: boolean;
+  shareFamily: boolean;
+};
 
-/** Profile columns to save when setup finishes. Chosen extras go straight into the main menu. */
-export function onboardingProfile(a: Answers, now: Date = new Date()) {
-  const menu: MenuPage[] = [...DEFAULT_MENU];
-  if (a.food) menu.push("food");
-  if (a.presents) menu.push("presents");
+export const NO_ANSWERS: Answers = {
+  food: false, presents: false, name: "", habits: [], calm: false, colors: SUGGESTED, shareShopping: false, shareFamily: false,
+};
+
+/** Colours come only after "keep it calm"; the calendar question only where it can be connected. */
+export function stepsFor(a: Pick<Answers, "calm">, calendar: boolean): Step[] {
+  return [
+    "food", "presents", "name", "habits", "calm",
+    ...(a.calm ? (["colors"] as const) : []),
+    "shared",
+    ...(calendar ? (["calendar"] as const) : []),
+    "done",
+  ];
+}
+
+export const HABIT_IDEAS = ["Move my body", "Drink enough water", "Read", "Walk outside", "Meditate", "Stretch", "Sleep on time"];
+export const MAX_HABITS = 20;
+
+/** Ticked ideas, then your own lines: trimmed, no blanks, no repeats. */
+export function chosenHabits(ticked: ReadonlySet<string>, own: readonly string[]): string[] {
+  const seen = new Set<string>();
+  return [...HABIT_IDEAS.filter((h) => ticked.has(h)), ...own.map((t) => t.trim())]
+    .filter((t) => {
+      const k = t.toLowerCase();
+      return t && !seen.has(k) && !!seen.add(k);
+    })
+    .slice(0, MAX_HABITS);
+}
+
+/** What a calm Today leaves out: just gratitude, calendar and tasks (and Practices, with habits). */
+const CALM_HIDDEN: BuiltinKey[] = ["start", "sleep", "vitamins", "screenTime", "steps", "notes"];
+
+/** What to save when setup finishes. `current` matters when setup is run again. */
+export function onboardingSetup(a: Answers, current: { calm: boolean; layout: DailyLayout } = { calm: false, layout: parseLayout(null) }) {
+  const food = a.food || a.shareShopping;
+  // Calm: everything but Week, Today and the + button sits under "More".
+  const menu: MenuPage[] = a.calm ? ["clipboard"] : [...DEFAULT_MENU, ...(food ? (["food"] as const) : []), ...(a.presents ? (["presents"] as const) : [])];
+  // Their own journal fields always stay. Leaving calm brings the hidden sections back.
+  const layout: DailyLayout = a.calm
+    ? { ...current.layout, hidden: [...CALM_HIDDEN, ...(a.habits.length ? [] : (["practices"] as const))] }
+    : current.calm ? { ...current.layout, hidden: [] } : current.layout;
   return {
-    display_name: a.name.trim().slice(0, 80),
-    gender: a.gender,
-    show_daily: true,
-    show_food: a.food,
-    show_presents: a.presents,
-    menu_pages: menu,
-    onboarded_at: now.toISOString(),
+    name: a.name.trim().slice(0, 80),
+    food,
+    presents: a.presents,
+    family: a.shareFamily,
+    calm: a.calm,
+    menu,
+    layout,
+    habits: a.habits,
+    /** null: not asked, so leave their colours alone. */
+    colors: a.calm ? { value: a.colors, on: hasAreaColors(a.colors) } : null,
   };
 }
+export type Setup = ReturnType<typeof onboardingSetup>;
+
+/** The pages to list on the last screen. */
+export const setupPages = (x: Pick<Setup, "food" | "presents" | "family">) => [
+  "Today", "Week", "12 weeks", ...(x.food ? ["Food"] : []), ...(x.presents ? ["Presents"] : []), ...(x.family ? ["Family"] : []),
+];

@@ -52,7 +52,7 @@ export function NewWeekDialog({
   const habitsChanged = !settings.habitsAuto && [...habitPicks].sort().join(",") !== [...week.doc.habitsPicked].sort().join(",");
 
   const focused = useIsFocused();
-  const open = manual ? focused && !loading && !!quarter : newWeekPromptOpen({ enabled, focused, loading, hasQuarter: !!quarter, goals, dismissed });
+  const open = manual ? focused && !loading && !!quarter : newWeekPromptOpen({ enabled, focused, loading, hasQuarter: !!quarter, goals, dismissed, habitsAuto: settings.habitsAuto });
   const promptOpen = open && !manual && !!quarter;
   useEffect(() => onOpenChange?.(promptOpen), [promptOpen, onOpenChange]);
   // Taps are ignored for a moment after it opens: on a phone the tap that opened it (e.g. the

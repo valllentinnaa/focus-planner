@@ -12,7 +12,7 @@ export const DEMO_USER_ID = "00000000-0000-4000-8000-000000000001";
 const PREFIX = "fp.demo.";
 
 const defaultsFor: Record<string, () => Row> = {
-  profiles: () => ({ display_name: "", gender: null, onboarded_at: null, show_daily: true, show_food: true, show_presents: true, menu_pages: ["quarter", "clipboard"], show_clipboard: true, daily_layout: {}, birth_month: null, birth_day: null, birth_year: null, share_birth_year: false, dismissed_prompts: [], area_colors: {}, show_area_colors: false, weekly_planning: true, weekly_planning_through: null }),
+  profiles: () => ({ display_name: "", gender: null, onboarded_at: null, show_daily: true, show_food: true, show_presents: true, menu_pages: ["quarter", "clipboard"], show_clipboard: true, show_family: false, calm_mode: false, daily_layout: {}, birth_month: null, birth_day: null, birth_year: null, share_birth_year: false, dismissed_prompts: [], area_colors: {}, show_area_colors: false, weekly_planning: true, weekly_planning_through: null }),
   weeks: () => ({ focus: "", notes: "", prompt_dismissed: false, review_seen: false, focus_task_id: null, focus_done: false }),
   daily_entries: () => ({
     focus_task_id: null,
@@ -210,6 +210,28 @@ async function rpc(fn: string, args: Record<string, unknown>): Promise<Result<un
     }
     await save();
     return { data: next, error: null };
+  }
+
+  if (fn === "finish_onboarding") {
+    const profiles = await load("profiles");
+    let me = profiles.find((p) => p.id === DEMO_USER_ID);
+    if (!me) profiles.push((me = stamp("profiles", { id: DEMO_USER_ID })));
+    Object.assign(me, {
+      display_name: args.p_name, show_daily: true, show_food: args.p_show_food, show_presents: args.p_show_presents,
+      show_family: args.p_show_family, calm_mode: args.p_calm, menu_pages: args.p_menu_pages, daily_layout: args.p_daily_layout,
+      area_colors: args.p_area_colors, show_area_colors: args.p_show_area_colors, onboarded_at: new Date().toISOString(),
+    });
+    const habits = args.p_habits as string[];
+    if (habits.length) {
+      let q = current;
+      if (!q) quarters.push((q = stamp("quarters", { start_date: args.p_week, planned: false })));
+      const mine = () => goals.filter((x) => x.quarter_id === q!.id && x.area === "habits" && !x.archived);
+      for (const text of habits)
+        if (!mine().some((x) => norm(x.text) === norm(text))) goals.push(stamp("goals", { quarter_id: q.id, area: "habits", text, position: mine().length }));
+      await save();
+    }
+    await store("profiles", profiles);
+    return { data: me, error: null };
   }
 
   const g = goals.find((x) => x.id === args.p_goal);

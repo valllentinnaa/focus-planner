@@ -11,8 +11,8 @@ import { Hint } from "./screen";
 import { OutlineButton, SectionLabel } from "./ui";
 
 /** Share sheet where there is one (phones, phone browsers); otherwise copy the link. */
-export async function shareInvite(url: string, name: string): Promise<"shared" | "copied"> {
-  const message = `${name || "I"} invited you to connect on Focus Planner — see each other's wishlists: ${url}`;
+export async function shareInvite(url: string, name: string, why = "see each other's wishlists"): Promise<"shared" | "copied"> {
+  const message = `${name || "I"} invited you to connect on Focus Planner — ${why}: ${url}`;
   if (Platform.OS === "web" && typeof navigator !== "undefined") {
     if (typeof navigator.share === "function") {
       try {

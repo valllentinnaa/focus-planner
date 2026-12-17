@@ -19,6 +19,8 @@ export type ProfileRow = {
   show_presents: boolean;
   /** Family page (off by default). */
   show_family?: boolean;
+  /** Prefers a calmer planner: new features should start hidden or under "More". Not health data. */
+  calm_mode?: boolean;
   menu_pages: string[];
   gender: string | null;
   onboarded_at: string | null;
