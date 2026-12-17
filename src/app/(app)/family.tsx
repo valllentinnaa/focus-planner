@@ -10,9 +10,10 @@ import type { FamilyTaskRow } from "@/lib/database.types";
 import { dayChipLabel, fromISO, toISO } from "@/lib/dates";
 import { alpha, colors, fonts, radius, space } from "@/theme/tokens";
 import { Hint, PageTitle, Screen } from "@/components/screen";
-import { CheckBox, GhostButton, OutlineButton, RemoveButton, RuleInput, SectionLabel } from "@/components/ui";
+import { CheckBox, RemoveButton, RuleInput, SectionLabel } from "@/components/ui";
 import { CustomDate } from "@/components/custom-date";
-import { ShareProfileSection } from "@/components/share-profile";
+import { PickFamily } from "@/components/family-circle";
+import { Link } from "expo-router";
 
 export default function FamilyScreen() {
   const fam = useFamily();
@@ -28,80 +29,19 @@ export default function FamilyScreen() {
       ) : fam.error ? (
         <Hint>{familyErrorText(fam.error)}</Hint>
       ) : fam.family ? (
-        <FamilyHome family={fam.family} fam={fam} />
+        <FamilyHome family={fam.family} />
       ) : (
-        <StartFamily fam={fam} ownerName={settings.ownerName} />
+        <View style={s.col}>
+          <Text style={s.lede}>A shared to-do list for the people at home. Give a to-do a person and a day, and it shows up in their week.</Text>
+          <PickFamily fam={fam} ownerName={settings.ownerName} />
+        </View>
       )}
     </Screen>
   );
 }
 
-type Fam = ReturnType<typeof useFamily>;
-
-// ---------- no family yet ----------
-function StartFamily({ fam, ownerName }: { fam: Fam; ownerName: string }) {
-  const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [error, setError] = useState<string | null>(null);
-  const free = fam.candidates.filter((c) => !c.in_a_family);
-  const toggle = (id: string) => setPicked((cur) => {
-    const next = new Set(cur);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    return next;
-  });
-
-  return (
-    <View style={s.col}>
-      <Text style={s.lede}>A shared to-do list for the people at home. Give a to-do a person and a day, and it shows up in their week.</Text>
-      {!fam.candidates.length ? (
-        <>
-          <Hint>Your family circle is made from people you’re connected with. Connect first — send them your link.</Hint>
-          <View style={{ marginTop: space.lg }}>
-            <ShareProfileSection name={ownerName} />
-          </View>
-        </>
-      ) : (
-        <>
-          <SectionLabel>Who’s in your family?</SectionLabel>
-          {fam.candidates.map((c) => (
-            <Pressable
-              key={c.user_id}
-              disabled={c.in_a_family}
-              onPress={() => toggle(c.user_id)}
-              style={[s.pickRow, c.in_a_family && { opacity: 0.45 }]}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: picked.has(c.user_id), disabled: c.in_a_family }}
-            >
-              <CheckBox checked={picked.has(c.user_id)} onChange={c.in_a_family ? undefined : () => toggle(c.user_id)} />
-              <Text style={s.name}>{c.name}</Text>
-              {c.in_a_family ? <Text style={s.meta}>already in a family</Text> : null}
-            </Pressable>
-          ))}
-          {!free.length ? <Hint>Everyone you’re connected with is already in a family.</Hint> : null}
-          <OutlineButton
-            gold
-            disabled={!picked.size || fam.busy}
-            style={[{ marginTop: space.lg, alignSelf: "flex-start" }, !picked.size && { opacity: 0.5 }]}
-            onPress={async () => {
-              setError(null);
-              try {
-                await fam.create([...picked]);
-              } catch (e) {
-                setError(familyErrorText(e));
-              }
-            }}
-          >
-            Make our family
-          </OutlineButton>
-          {error ? <Hint>{error}</Hint> : null}
-        </>
-      )}
-    </View>
-  );
-}
-
 // ---------- the family ----------
-function FamilyHome({ family, fam }: { family: Family; fam: Fam }) {
+function FamilyHome({ family }: { family: Family }) {
   const list = useFamilyTasks(family.id);
   const [draft, setDraft] = useState("");
   const [showDone, setShowDone] = useState(false);
@@ -111,7 +51,7 @@ function FamilyHome({ family, fam }: { family: Family; fam: Fam }) {
 
   return (
     <View style={s.col}>
-      <Members family={family} fam={fam} />
+      <MembersStrip family={family} />
 
       <View style={{ marginTop: space.xl }}>
         <SectionLabel>To do</SectionLabel>
@@ -152,54 +92,16 @@ function FamilyHome({ family, fam }: { family: Family; fam: Fam }) {
   );
 }
 
-function Members({ family, fam }: { family: Family; fam: Fam }) {
-  const [adding, setAdding] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const addable = fam.candidates.filter((c) => !c.in_a_family);
-  const run = async (fn: () => Promise<unknown>) => {
-    setError(null);
-    try {
-      await fn();
-    } catch (e) {
-      setError(familyErrorText(e));
-    }
-  };
-
+/** Who's in the family (read-only here; add and take people out in Settings → Family). */
+function MembersStrip({ family }: { family: Family }) {
   return (
-    <View>
-      <View style={s.members}>
-        {family.members.map((m) => (
-          <View key={m.user_id} style={[s.member, m.is_me && s.memberMe]}>
-            <Text style={s.memberText}>{m.is_me ? "You" : m.name}</Text>
-            {family.is_owner && !m.is_me ? (
-              <Pressable onPress={() => run(() => fam.remove(m.user_id))} hitSlop={8} accessibilityLabel={`Take ${m.name} out of the family`}>
-                <Text style={s.memberX}>×</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        ))}
-        {addable.length ? (
-          <Pressable onPress={() => setAdding((v) => !v)} style={s.addMember} accessibilityRole="button">
-            <Text style={s.addMemberText}>{adding ? "Close" : "+ Add"}</Text>
-          </Pressable>
-        ) : null}
-      </View>
-      {adding ? (
-        <View style={s.chips}>
-          {addable.map((c) => (
-            <Pressable key={c.user_id} onPress={() => run(() => fam.add(c.user_id))} style={s.chip} disabled={fam.busy}>
-              <Text style={s.chipText}>+ {c.name}</Text>
-            </Pressable>
-          ))}
+    <View style={s.members}>
+      {family.members.map((m) => (
+        <View key={m.user_id} style={[s.member, m.is_me && s.memberMe]}>
+          <Text style={s.memberText}>{m.is_me ? "You" : m.name}</Text>
         </View>
-      ) : null}
-      {error ? <Hint>{error}</Hint> : null}
-      <GhostButton
-        style={{ alignSelf: "flex-start", marginTop: space.sm }}
-        onPress={() => run(() => fam.remove(family.members.find((m) => m.is_me)!.user_id))}
-      >
-        <Text style={s.leave}>Leave family</Text>
-      </GhostButton>
+      ))}
+      <Link href="/settings" style={s.edit}>Edit in Settings ›</Link>
     </View>
   );
 }
@@ -291,17 +193,11 @@ function Chip({ on, label, onPress }: { on: boolean; label: string; onPress: () 
 const s = StyleSheet.create({
   col: { maxWidth: 640, marginTop: space.lg },
   lede: { fontFamily: fonts.displayItalic, fontSize: 22, lineHeight: 28, color: colors.ink, marginBottom: space.lg },
-  pickRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm },
-  name: { fontFamily: fonts.sans, fontSize: 15, color: colors.ink },
-  meta: { fontFamily: fonts.sans, fontSize: 12, color: colors.mutedForeground },
   members: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm },
   member: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: colors.rule, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: 14, backgroundColor: colors.card },
   memberMe: { borderColor: colors.gold },
+  edit: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 1.6, textTransform: "uppercase", color: colors.gold, paddingVertical: 6, paddingHorizontal: 6 },
   memberText: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.ink },
-  memberX: { fontFamily: fonts.sans, fontSize: 16, lineHeight: 16, color: colors.mutedForeground },
-  addMember: { paddingVertical: 6, paddingHorizontal: 10 },
-  addMemberText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 1.6, textTransform: "uppercase", color: colors.gold },
-  leave: { fontFamily: fonts.sans, fontSize: 12, color: colors.mutedForeground },
   addRow: { flexDirection: "row", alignItems: "center", gap: space.md, marginTop: space.sm },
   plus: { width: 18, textAlign: "center", fontFamily: fonts.sans, fontSize: 18, color: colors.gold },
   row: { paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: alpha("rule", "99"), borderStyle: "dashed" },

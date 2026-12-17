@@ -1,14 +1,19 @@
--- Family: a small circle of connected people with one shared to-do list.
+-- Family: your family circle — a normal circle (the same one you see in Presents, with wishlists)
+-- marked kind = 'family' — plus one shared to-do list.
 --
--- families            one per family; owner_id is whoever made it (ownership passes on if they leave).
--- family_members      who's in. A person is in at most ONE family (unique user_id). Rows are only
---                     written through the functions below; you can only bring in people you're
---                     already connected with (connections / circles).
--- family_tasks        the shared list. Every member can add, edit, tick and delete.
+-- circles.kind           'family' for the family circle; null for every other circle.
+-- circle_members.family  copied from the circle on insert, so "one family per person" is a plain
+--                        partial unique index (no race between check and insert).
+-- family_tasks           the shared list (family_id = the family circle). Every member can add,
+--                        edit, tick and delete.
+--
+-- Members: the family is made (create_family) and grown (add_family_member) only with people
+-- you're connected with. Anyone can leave and the owner can take people out — through the
+-- functions here or the usual circle controls in Presents; either way the same trigger clears
+-- the leaver's assignments and week copies, passes ownership on, and removes an empty family.
 --
 -- Into your week: a family to-do with an assignee AND a date gets a linked copy in the assignee's
--- own `tasks` (tasks.family_task_id), on that day. One source of truth per field, kept in step by
--- triggers in both directions, so the Week page needs no special code:
+-- own `tasks` (tasks.family_task_id), on that day. Triggers keep both sides in step:
 --   family → week   date / text / done / assignee changes move, rename, tick or remove the copy
 --   week → family   ticking, renaming or moving the copy to another day updates the family item;
 --                   moving it off a day keeps it in that week (family item shows "this week");
@@ -16,27 +21,25 @@
 -- A transaction-local flag (fp.family_sync) marks writes made by the sync itself, so each side's
 -- trigger ignores the other's echo — no loops, no depth tricks.
 
--- ---------- tables ----------
-create table public.families (
-  id uuid primary key default gen_random_uuid(),
-  owner_id uuid not null references auth.users (id) on delete cascade,
-  name text not null default 'Family' check (char_length(name) between 1 and 60),
-  created_at timestamptz not null default now()
-);
-create index families_owner on public.families (owner_id);
+-- ---------- the family circle ----------
+alter table public.circles add column if not exists kind text check (kind is null or kind = 'family');
+alter table public.circle_members add column if not exists family boolean not null default false;
+create unique index if not exists circle_members_one_family on public.circle_members (user_id) where family;
 
-create table public.family_members (
-  family_id uuid not null references public.families (id) on delete cascade,
-  user_id uuid not null references auth.users (id) on delete cascade,
-  added_by uuid references auth.users (id) on delete set null,
-  joined_at timestamptz not null default now(),
-  primary key (family_id, user_id),
-  constraint family_members_one_family unique (user_id)
-);
+create or replace function public.circle_members_family_flag()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  new.family := coalesce((select kind = 'family' from circles where id = new.circle_id), false);
+  return new;
+end $$;
+drop trigger if exists circle_members_family_flag on public.circle_members;
+create trigger circle_members_family_flag before insert on public.circle_members
+  for each row execute function public.circle_members_family_flag();
 
+-- ---------- the shared list ----------
 create table public.family_tasks (
   id uuid primary key default gen_random_uuid(),
-  family_id uuid not null references public.families (id) on delete cascade,
+  family_id uuid not null references public.circles (id) on delete cascade,
   text text not null check (char_length(btrim(text)) between 1 and 500),
   done boolean not null default false,
   assignee_id uuid references auth.users (id) on delete set null,
@@ -60,11 +63,11 @@ create unique index if not exists tasks_family_task on public.tasks (family_task
 -- ---------- helpers ----------
 create or replace function public.my_family_id()
 returns uuid language sql stable security definer set search_path = public as $$
-  select family_id from family_members where user_id = auth.uid();
+  select circle_id from circle_members where user_id = auth.uid() and family;
 $$;
 create or replace function public.is_family_member(p_family uuid)
 returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from family_members where family_id = p_family and user_id = auth.uid());
+  select exists (select 1 from circle_members where circle_id = p_family and user_id = auth.uid() and family);
 $$;
 revoke all on function public.my_family_id() from public;
 revoke all on function public.is_family_member(uuid) from public;
@@ -76,21 +79,6 @@ create or replace function public.family_syncing() returns boolean language sql 
 $$;
 
 -- ---------- RLS ----------
-alter table public.families enable row level security;
-alter table public.families force row level security;
-create policy "families member select" on public.families for select to authenticated using (public.is_family_member(id));
-revoke all on public.families from anon;
-revoke insert, update, delete on public.families from authenticated;
-grant update (name) on public.families to authenticated;
-create policy "families member rename" on public.families for update to authenticated
-  using (public.is_family_member(id)) with check (public.is_family_member(id));
-
-alter table public.family_members enable row level security;
-alter table public.family_members force row level security;
-create policy "family_members member select" on public.family_members for select to authenticated using (public.is_family_member(family_id));
-revoke all on public.family_members from anon;
-revoke insert, update, delete on public.family_members from authenticated;
-
 alter table public.family_tasks enable row level security;
 alter table public.family_tasks force row level security;
 create policy "family_tasks member select" on public.family_tasks for select to authenticated using (public.is_family_member(family_id));
@@ -104,12 +92,24 @@ revoke insert, update on public.family_tasks from authenticated;
 grant insert (id, family_id, text, done, assignee_id, due_date, position) on public.family_tasks to authenticated;
 grant update (text, done, assignee_id, due_date, position) on public.family_tasks to authenticated;
 
+-- A circle's kind is set only by create_family (not by inserting or renaming a circle yourself).
+create or replace function public.circles_kind_guard()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if current_setting('fp.family_create', true) = 'on' then return new; end if;
+  if tg_op = 'INSERT' then new.kind := null; else new.kind := old.kind; end if;
+  return new;
+end $$;
+drop trigger if exists circles_kind_guard on public.circles;
+create trigger circles_kind_guard before insert or update of kind on public.circles
+  for each row execute function public.circles_kind_guard();
+
 -- ---------- family_tasks: validate + place in the week ----------
 create or replace function public.family_tasks_before()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if tg_op = 'UPDATE' and new.family_id <> old.family_id then raise exception 'family items cannot move families'; end if;
-  if new.assignee_id is not null and not exists (select 1 from family_members where family_id = new.family_id and user_id = new.assignee_id) then
+  if new.assignee_id is not null and not exists (select 1 from circle_members where circle_id = new.family_id and user_id = new.assignee_id and family) then
     raise exception 'assignee is not in this family' using errcode = '23514';
   end if;
   if family_syncing() then return new; end if;  -- the week side already set everything
@@ -194,41 +194,46 @@ create trigger tasks_family_sync_update after update of text, done, task_date, w
 create trigger tasks_family_sync_delete after delete on public.tasks
   for each row when (old.family_task_id is not null) execute function public.tasks_family_sync();
 
--- ---------- membership ----------
-/** Drop a member: their assignments and week copies go, ownership passes on, an empty family is removed. */
-create or replace function public.family_drop_member(p_family uuid, p_user uuid)
-returns void language plpgsql security definer set search_path = public as $$
+-- ---------- someone leaves the family (here or from Presents) ----------
+create or replace function public.family_member_left()
+returns trigger language plpgsql security definer set search_path = public as $$
 declare next_owner uuid;
 begin
+  -- The whole circle is being deleted: its list (and the week copies) go with it by cascade.
+  if not exists (select 1 from circles where id = old.circle_id) then return null; end if;
   perform set_config('fp.family_sync', 'on', true);
-  delete from tasks where user_id = p_user and family_task_id in (select id from family_tasks where family_id = p_family);
-  update family_tasks set assignee_id = null, week_start = null where family_id = p_family and assignee_id = p_user;
+  delete from tasks where user_id = old.user_id and family_task_id in (select id from family_tasks where family_id = old.circle_id);
+  update family_tasks set assignee_id = null, week_start = null where family_id = old.circle_id and assignee_id = old.user_id;
   perform set_config('fp.family_sync', '', true);
-  delete from family_members where family_id = p_family and user_id = p_user;
-  select user_id into next_owner from family_members where family_id = p_family order by joined_at limit 1;
+  select user_id into next_owner from circle_members where circle_id = old.circle_id order by joined_at limit 1;
   if next_owner is null then
-    delete from families where id = p_family;
+    delete from circles where id = old.circle_id;
   else
-    update families set owner_id = next_owner where id = p_family and owner_id = p_user;
+    update circles set owner_id = next_owner where id = old.circle_id and owner_id = old.user_id;
   end if;
+  return null;
 end $$;
-revoke all on function public.family_drop_member(uuid, uuid) from public;
+drop trigger if exists family_member_left on public.circle_members;
+create trigger family_member_left after delete on public.circle_members
+  for each row when (old.family) execute function public.family_member_left();
 
-/** Start a family with some of your connections (you must not be in one already). */
+-- ---------- functions the app calls ----------
+/** Start your family circle with some of your connections (you must not be in one already). */
 create or replace function public.create_family(p_members uuid[])
 returns uuid language plpgsql volatile security definer set search_path = public as $$
 declare fid uuid; m uuid;
 begin
   if auth.uid() is null then raise exception 'not signed in'; end if;
-  if exists (select 1 from family_members where user_id = auth.uid()) then raise exception 'already in a family'; end if;
+  if exists (select 1 from circle_members where user_id = auth.uid() and family) then raise exception 'already in a family' using errcode = '23505'; end if;
   if coalesce(array_length(p_members, 1), 0) > 20 then raise exception 'too many members'; end if;
-  insert into families (owner_id) values (auth.uid()) returning id into fid;
-  insert into family_members (family_id, user_id, added_by) values (fid, auth.uid(), auth.uid());
+  perform set_config('fp.family_create', 'on', true);
+  insert into circles (owner_id, name, kind) values (auth.uid(), 'Family', 'family') returning id into fid;  -- owner joins via circles_add_owner
+  perform set_config('fp.family_create', '', true);
   foreach m in array coalesce(p_members, '{}') loop
     if m = auth.uid() then continue; end if;
     if not shares_circle_with(m) then raise exception 'you can only add people you are connected with'; end if;
-    if exists (select 1 from family_members where user_id = m) then raise exception 'already in a family' using errcode = '23505'; end if;
-    insert into family_members (family_id, user_id, added_by) values (fid, m, auth.uid());
+    if exists (select 1 from circle_members where user_id = m and family) then raise exception 'already in a family' using errcode = '23505'; end if;
+    insert into circle_members (circle_id, user_id) values (fid, m);
   end loop;
   return fid;
 end $$;
@@ -240,9 +245,9 @@ declare fid uuid := my_family_id();
 begin
   if fid is null or p_user is null or p_user = auth.uid() then return false; end if;
   if not shares_circle_with(p_user) then raise exception 'you can only add people you are connected with'; end if;
-  if exists (select 1 from family_members where user_id = p_user) then raise exception 'already in a family' using errcode = '23505'; end if;
-  if (select count(*) from family_members where family_id = fid) >= 20 then raise exception 'family is full'; end if;
-  insert into family_members (family_id, user_id, added_by) values (fid, p_user, auth.uid());
+  if exists (select 1 from circle_members where user_id = p_user and family) then raise exception 'already in a family' using errcode = '23505'; end if;
+  if (select count(*) from circle_members where circle_id = fid) >= 20 then raise exception 'family is full'; end if;
+  insert into circle_members (circle_id, user_id) values (fid, p_user);
   return true;
 end $$;
 
@@ -251,18 +256,18 @@ create or replace function public.remove_family_member(p_user uuid)
 returns boolean language plpgsql volatile security definer set search_path = public as $$
 declare fid uuid := my_family_id();
 begin
-  if fid is null or not exists (select 1 from family_members where family_id = fid and user_id = p_user) then return false; end if;
-  if p_user <> auth.uid() and not exists (select 1 from families where id = fid and owner_id = auth.uid()) then
+  if fid is null or not exists (select 1 from circle_members where circle_id = fid and user_id = p_user) then return false; end if;
+  if p_user <> auth.uid() and not exists (select 1 from circles where id = fid and owner_id = auth.uid()) then
     raise exception 'only the owner can take someone out';
   end if;
-  perform family_drop_member(fid, p_user);
+  delete from circle_members where circle_id = fid and user_id = p_user;  -- family_member_left tidies up
   return true;
 end $$;
 
 /** Your family (members with names) and which of your connections could join. Null family = none yet. */
 create or replace function public.my_family()
 returns jsonb language sql stable security definer set search_path = public as $$
-  with me as (select family_id from family_members where user_id = auth.uid()),
+  with me as (select circle_id as family_id from circle_members where user_id = auth.uid() and family),
   mine as (
     select case when c.user_a = auth.uid() then c.user_b else c.user_a end as id
     from connections c where auth.uid() in (c.user_a, c.user_b)
@@ -275,17 +280,29 @@ returns jsonb language sql stable security definer set search_path = public as $
         'id', f.id, 'name', f.name, 'is_owner', f.owner_id = auth.uid(),
         'members', (select jsonb_agg(jsonb_build_object('user_id', m.user_id, 'name', member_name(m.user_id),
                                                         'is_me', m.user_id = auth.uid(), 'is_owner', m.user_id = f.owner_id) order by m.joined_at)
-                    from family_members m where m.family_id = f.id))
-      from families f join me on me.family_id = f.id),
+                    from circle_members m where m.circle_id = f.id))
+      from circles f join me on me.family_id = f.id),
     'candidates', coalesce((select jsonb_agg(jsonb_build_object('user_id', x.id, 'name', member_name(x.id),
-                                                                'in_a_family', exists (select 1 from family_members fm where fm.user_id = x.id)) order by member_name(x.id))
-                            from mine x where not exists (select 1 from family_members fm join me on fm.family_id = me.family_id where fm.user_id = x.id)), '[]'::jsonb));
+                                                                'in_a_family', exists (select 1 from circle_members fm where fm.user_id = x.id and fm.family)) order by member_name(x.id))
+                            from mine x where not exists (select 1 from circle_members fm join me on fm.circle_id = me.family_id where fm.user_id = x.id)), '[]'::jsonb));
+$$;
+
+/** Presents: your circles, now saying which one is the family. */
+create or replace function public.my_circles()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', c.id, 'name', c.name, 'is_owner', c.owner_id = auth.uid(), 'is_family', coalesce(c.kind = 'family', false),
+    'invite_token', case when c.owner_id = auth.uid() then c.invite_token end,
+    'members', (select jsonb_agg(jsonb_build_object('user_id', m.user_id, 'name', member_name(m.user_id), 'is_me', m.user_id = auth.uid(), 'is_owner', m.user_id = c.owner_id) order by m.joined_at)
+                from circle_members m where m.circle_id = c.id)
+  ) order by (c.kind = 'family') desc nulls last, c.created_at), '[]'::jsonb)
+  from circles c where exists (select 1 from circle_members m where m.circle_id = c.id and m.user_id = auth.uid());
 $$;
 
 do $$
 declare f text;
 begin
-  foreach f in array array['create_family(uuid[])', 'add_family_member(uuid)', 'remove_family_member(uuid)', 'my_family()']
+  foreach f in array array['create_family(uuid[])', 'add_family_member(uuid)', 'remove_family_member(uuid)', 'my_family()', 'my_circles()']
   loop
     execute format('revoke all on function public.%s from public', f);
     execute format('grant execute on function public.%s to authenticated', f);

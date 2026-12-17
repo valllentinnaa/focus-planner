@@ -1,4 +1,5 @@
--- Family: membership only with connections, shared list, and the two-way sync into the assignee's week.
+-- Family: a circle (also in Presents), membership only with connections, shared list, and the
+-- two-way sync into the assignee's week.
 begin;
 create extension if not exists pgtap with schema extensions;
 select no_plan();
@@ -29,7 +30,11 @@ select throws_ok($$ select create_family(array['00000000-0000-4000-8000-00000000
 select isnt(create_family(array['00000000-0000-4000-8000-0000000000b1']::uuid[]), null, 'A starts a family with B');
 select is(jsonb_array_length(my_family() -> 'family' -> 'members'), 2, 'two members');
 select is((my_family() -> 'candidates' -> 0 ->> 'in_a_family')::boolean, true, 'D shows as already in a family');
-select throws_ok($$ insert into families (owner_id) values (auth.uid()) $$, '42501', null, 'families are only made through create_family');
+insert into circles (name, kind) values ('Sneaky', 'family');
+select is((select bool_or(c ->> 'is_family' = 'true') from jsonb_array_elements(my_circles()) c where c ->> 'name' = 'Sneaky'), false, 'a circle cannot make itself a family');
+delete from circles where name = 'Sneaky';
+select is((select count(*)::int from jsonb_array_elements(my_circles()) c where (c ->> 'is_family')::boolean), 1, 'the family shows in Presents as a circle');
+select is((select jsonb_array_length(c -> 'members') from jsonb_array_elements(my_circles()) c where (c ->> 'is_family')::boolean), 2, '… with its members');
 
 insert into family_tasks (id, family_id, text) values ('60000000-0000-4000-8000-000000000001', my_family_id(), 'Buy milk');
 select is((select count(*)::int from tasks), 0, 'an unassigned item stays on the list');
@@ -98,18 +103,19 @@ reset role;
 select is((select count(*)::int from tasks), 0, 'deleting the family item deletes the week copy');
 
 -- ======================= outsiders, leaving =======================
-create temp table fam on commit drop as select id from families where owner_id = '00000000-0000-4000-8000-0000000000a1';
+create temp table fam on commit drop as select id from circles where kind = 'family' and owner_id = '00000000-0000-4000-8000-0000000000a1';
 grant select on fam to authenticated;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000c1","role":"authenticated"}', true);
 select is((select count(*)::int from family_tasks), 0, 'strangers see no family items');
-select is((select count(*)::int from family_members), 0, 'nor members');
+select is((select count(*)::int from circle_members where family), 0, 'nor members');
 select throws_ok($$ insert into family_tasks (family_id, text) values ((select id from fam), 'x') $$, '42501', null, 'nor can add to it');
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated"}', true);
 insert into family_tasks (family_id, text, assignee_id, due_date) values (my_family_id(), 'Walk the dog', auth.uid(), '2026-12-19');
 select throws_ok($$ select remove_family_member('00000000-0000-4000-8000-0000000000a1') $$, 'P0001', null, 'only the owner takes others out');
-select is(remove_family_member(auth.uid()), true, 'B leaves');
+-- B leaves the circle from Presents (a plain circle_members delete): same tidy-up.
+delete from circle_members where user_id = auth.uid() and circle_id = my_family_id();
 reset role;
 select is((select count(*)::int from tasks where user_id = '00000000-0000-4000-8000-0000000000b1'), 0, 'leaving clears your family copies');
 select is((select assignee_id from family_tasks where text = 'Walk the dog'), null, '… and your assignments');
@@ -118,7 +124,19 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
 select is(remove_family_member(auth.uid()), true, 'the last member leaves');
 reset role;
-select is((select count(*)::int from families where owner_id = '00000000-0000-4000-8000-0000000000a1'), 0, 'an empty family is removed');
+select is((select count(*)::int from circles where kind = 'family' and owner_id = '00000000-0000-4000-8000-0000000000a1'), 0, 'an empty family is removed');
+select is((select count(*)::int from family_tasks), 0, '… with its list');
+
+-- Joining a family circle through its invite link still means one family per person.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+select isnt(create_family('{}'::uuid[]), null, 'A starts a new family alone');
+reset role;
+select throws_ok(format($$ insert into circle_members (circle_id, user_id) values ('%s', '00000000-0000-4000-8000-0000000000e1') $$,
+  (select id from circles where kind = 'family' and owner_id = '00000000-0000-4000-8000-0000000000a1')), '23505', null, 'someone already in a family cannot join a second one');
+insert into circles (id, owner_id, name, kind) values ('30000000-0000-4000-8000-0000000000f9', '00000000-0000-4000-8000-0000000000a1', 'Other fam', null);
+update circles set kind = 'family' where id = '30000000-0000-4000-8000-0000000000f9';
+select is((select kind from circles where id = '30000000-0000-4000-8000-0000000000f9'), null, 'kind cannot be switched on later');
 
 select * from finish();
 rollback;

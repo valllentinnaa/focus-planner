@@ -17,6 +17,7 @@ import { getThemePref, setThemePref, type ThemePref } from "@/theme/theme";
 import { GENDERS } from "@/lib/onboarding";
 import { Column, Columns, Hint, PageTitle, Screen } from "@/components/screen";
 import { ShareProfileSection } from "@/components/share-profile";
+import { FamilyCircleSettings } from "@/components/family-circle";
 import { MyBirthdaySection } from "@/components/my-birthday";
 import { Body, GhostButton, OutlineButton, RuleInput, SectionLabel } from "@/components/ui";
 import { shareInUrl, shareKeyAvailable, useShareKey } from "@/data/share-key";
@@ -90,6 +91,7 @@ export default function SettingsScreen() {
         </View>
 
         <PagesSection />
+        {settings.showFamily ? <FamilyCircleSettings ownerName={name} /> : null}
         <Link href="/daily-settings" asChild>
           <Pressable style={s.navRow} accessibilityRole="link">
             <View style={{ flex: 1 }}>
