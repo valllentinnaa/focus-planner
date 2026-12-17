@@ -235,7 +235,7 @@ const s = StyleSheet.create({
   goalTick: { color: SOFT },
   none: { fontFamily: SERIF, fontStyle: "italic", fontSize: 15, color: ROSE },
   more: { fontFamily: SANS, fontSize: 10, letterSpacing: 2, color: SOFT, marginTop: 4 },
-  habits: { width: "100%", marginTop: 28, borderTopWidth: 1, borderTopColor: LINE },
+  habits: { width: "100%", marginTop: 28 },
   habit: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: LINE, flexWrap: "wrap" },
   habitName: { flex: 1, minWidth: 160, fontFamily: SERIF, fontSize: 20, color: TEXT },
   habitPace: { fontFamily: SERIF, fontStyle: "italic", fontSize: 16, color: ROSE },
