@@ -14,6 +14,8 @@ import { extractTime, parseHM, shortTime } from "@/lib/task-time";
 import { DragHandle } from "./drag";
 import { useFocusLink } from "./week-focus";
 import { useDayFocusLink } from "./day-focus";
+import { AddEventSheet } from "./calendar-write";
+import { calendarAvailable, useCalendarStatus } from "@/data/calendar";
 
 /**
  * One task line: check it off (strikes through), edit its text, postpone it to next week,
@@ -47,6 +49,9 @@ export function TaskItem({
   showDay?: boolean;
 }) {
   const [menu, setMenu] = useState(false);
+  const [addingEvent, setAddingEvent] = useState(false);
+  const calendar = useCalendarStatus();
+  const canAddEvent = calendarAvailable && calendar.accounts.length > 0 && !!task.task_date;
   // ↪ ⋯ ✕ show only while you're working on the task (clicked into it / typing). Hiding waits a
   // moment after the text loses focus, so a click on one of the buttons still lands.
   const [active, setActive] = useState(false);
@@ -167,6 +172,9 @@ export function TaskItem({
           onPress={() => (inDay && task.area ? ops.unschedule(task) : ops.remove(task.id))} />
       ) : null}
 
+      {addingEvent && task.task_date ? (
+        <AddEventSheet initial={{ title: task.text, date: task.task_date, time: task.task_time }} onClose={() => setAddingEvent(false)} />
+      ) : null}
       {timeSheet ? (
         <TimeSheet
           initial={shortTime(task.task_time)}
@@ -207,6 +215,12 @@ export function TaskItem({
                       ? "★  Make this the week’s focus"
                       : "★  Finish this week’s focus first"}
                 </Text>
+              </Pressable>
+            ) : null}
+
+            {canAddEvent ? (
+              <Pressable style={s.makeFocus} onPress={() => { setMenu(false); setAddingEvent(true); }}>
+                <Text style={s.postponeText}>＋  Add to Google Calendar</Text>
               </Pressable>
             ) : null}
 
