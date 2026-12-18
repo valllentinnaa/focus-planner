@@ -1,7 +1,7 @@
-// Web welcome screen — real HTML + CSS keyframes (staggered blur reveal, breathing headline,
-// self-drawing underline, drifting daylight, paper texture, cursor parallax, button shimmer,
-// pulsing markers, exit transition). The only JS: two CSS variables from the mouse position.
-// Everything stops under prefers-reduced-motion.
+// Web welcome screen — real HTML + CSS: paper background with soft daylight, a staggered blur
+// reveal, an underline that draws itself once, then everything holds still (no floating title,
+// no button shimmer). The only JS: two CSS variables from the mouse position (the light drifts).
+// No app icon here — the oyster belongs to the loading screen. Motion stops under prefers-reduced-motion.
 import { useEffect, useRef, useState } from "react";
 import { fonts } from "@/theme/tokens";
 import { getThemePref, resolveTheme, setThemePref } from "@/theme/theme";
@@ -35,16 +35,17 @@ const CSS = `
 @keyframes fpw-sweep { from { background-position: 100% 0%; } to { background-position: 0% 100%; } }
 
 /* 5 · paper texture drift (light mode only) */
-.fpw-paper { position: absolute; inset: -5%; pointer-events: none; background-image: ${PAPER}; opacity: 0.3; mix-blend-mode: multiply;
-  animation: fpw-paper 16s ease-in-out infinite alternate; }
+.fpw-paper { position: absolute; inset: 0; pointer-events: none; background-image: ${PAPER}; opacity: 0.55; mix-blend-mode: multiply; }
+/* paper shading: a pale band of light from the upper left, warmer shadow toward the right */
+.fpw-shade { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, rgba(255,255,248,0.55) 0%, rgba(255,255,248,0.35) 28%, transparent 52%, rgba(120,100,70,0.10) 78%, rgba(120,100,70,0.16) 100%); }
+:root[data-theme="dark"] .fpw-shade { display: none; }
+@media (prefers-color-scheme: dark) { :root[data-theme="system"] .fpw-shade { display: none; } }
 :root[data-theme="dark"] .fpw-paper { display: none; }
 @media (prefers-color-scheme: dark) { :root[data-theme="system"] .fpw-paper { display: none; } }
-@keyframes fpw-paper { from { transform: scale(1.04); } to { transform: scale(1.09); } }
 
 /* 6 · content parallax */
-.fpw-content { position: relative; width: 100%; max-width: 480px; padding: 0 24px;
-  transform: translate(calc(var(--welcome-x) * 11px), calc(var(--welcome-y) * 11px));
-  transition: transform 1s cubic-bezier(0.22, 1, 0.36, 1); }
+.fpw-content { position: relative; width: 100%; max-width: 480px; padding: 0 24px; }
 /* 9 · exit */
 .fpw-exit { transition: opacity ${EXIT_MS}ms ease, transform ${EXIT_MS}ms ease; }
 .fpw-exit[data-exiting="1"] { opacity: 0; transform: translateY(-8px); }
@@ -54,63 +55,38 @@ const CSS = `
 @keyframes fpw-reveal { from { opacity: 0; transform: translateY(14px); filter: blur(7px); } to { opacity: 1; transform: translateY(0); filter: blur(0); } }
 
 .fpw-brand { font-family: ${fonts.display}; font-size: 30px; line-height: 1; color: var(--fp-ink); margin: 0 0 36px; }
-.fpw-mark-dark { display: none !important; }
-:root[data-theme="dark"] .fpw-mark-dark { display: block !important; }
-:root[data-theme="dark"] .fpw-mark-light { display: none !important; }
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="system"] .fpw-mark-dark { display: block !important; }
-  :root[data-theme="system"] .fpw-mark-light { display: none !important; }
-}
-.fpw-mark { display: block; width: 64px; height: 64px; border-radius: 15px; margin: 0 0 18px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 .fpw-brand em { font-family: ${fonts.displayItalic}; font-style: normal; color: var(--fp-gold); }
 
 .fpw-h { margin: 0; font-family: ${fonts.displayItalic}; font-weight: 400; font-size: 76px; line-height: 0.98; letter-spacing: -0.01em; color: var(--fp-gold); }
 .fpw-line { display: block; }
-/* 2 · breathing headline (after the entrance; second line out of phase) */
-.fpw-breathe { display: inline-block; animation: fpw-breathe 6s ease-in-out 1.6s infinite; }
-.fpw-breathe.fpw-b2 { animation-delay: 2.4s; }
-@keyframes fpw-breathe { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 
-/* 3 · "life." underline draws itself, holds, fades — every 7s */
+/* "life." underline draws itself once, then stays */
 .fpw-life { position: relative; display: inline-block; }
 .fpw-ul { position: absolute; left: 0; right: 0; bottom: -6px; height: 1px; background: var(--fp-gold); transform-origin: left;
-  transform: scaleX(0); animation: fpw-ul 7s ease-in-out 1.6s infinite; }
-@keyframes fpw-ul { 0% { transform: scaleX(0); opacity: 1; } 22% { transform: scaleX(1); opacity: 1; } 70% { transform: scaleX(1); opacity: 1; }
-  86% { transform: scaleX(1); opacity: 0; } 100% { transform: scaleX(0); opacity: 0; } }
+  transform: scaleX(0); opacity: 0.6; animation: fpw-ul 1.2s cubic-bezier(0.22, 1, 0.36, 1) 1.4s forwards; }
+@keyframes fpw-ul { to { transform: scaleX(1); } }
 
 .fpw-copy { margin: 34px 0 0; font-family: ${fonts.sans}; font-size: 17px; line-height: 1.6; color: var(--fp-mutedForeground); }
 
 .fpw-actions { margin-top: 40px; display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
-/* 7 · primary button: shimmer every 6s; hover lifts, arrow nudges */
+/* primary button: still; hover darkens a touch, arrow nudges */
 .fpw-primary { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; height: 56px; padding: 0 24px;
   border: 0; border-radius: 6px; background: var(--fp-gold); color: var(--fp-paper); cursor: pointer;
   font-family: ${fonts.sansMedium}; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease; }
-.fpw-primary:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -12px rgba(0,0,0,0.35); }
+  transition: filter 0.3s ease; }
+.fpw-primary:hover { filter: brightness(0.95); }
 .fpw-primary:focus-visible, .fpw-ghost:focus-visible, .fpw-theme:focus-visible { outline: 2px solid var(--fp-gold); outline-offset: 3px; }
 .fpw-arrow { position: absolute; right: 22px; top: 50%; margin-top: -8px; transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
 .fpw-primary:hover .fpw-arrow { transform: translateX(4px); }
-.fpw-primary::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,0.35) 50%, transparent 65%);
-  transform: translateX(-120%); animation: fpw-shine 6s ease-in-out 2.6s infinite; }
-@keyframes fpw-shine { 0% { transform: translateX(-120%); } 22%, 100% { transform: translateX(120%); } }
 .fpw-ghost { align-self: center; background: none; border: 0; padding: 8px 12px; cursor: pointer; color: var(--fp-ink);
   font-family: ${fonts.sansMedium}; font-size: 14px; opacity: 0.85; }
 .fpw-ghost:hover { opacity: 1; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--fp-gold); }
 
 /* 5 · theme toggle */
 .fpw-theme { position: absolute; top: 20px; right: 20px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
-  background: transparent; border: 1px solid var(--fp-rule); color: var(--fp-gold); cursor: pointer; z-index: 2;
+  background: transparent; border: 1px solid transparent; color: var(--fp-gold); cursor: pointer; z-index: 2;
   transition: border-color 0.3s ease; }
 .fpw-theme:hover { border-color: var(--fp-gold); }
-
-/* 8 · bottom markers pulse in sequence */
-.fpw-markers { position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
-.fpw-markers i { display: block; width: 20px; height: 1px; background: var(--fp-rule); transform-origin: center;
-  animation: fpw-mark 4.5s ease-in-out infinite; }
-.fpw-markers i:nth-child(2) { animation-delay: 1.5s; }
-.fpw-markers i:nth-child(3) { animation-delay: 3s; }
-@keyframes fpw-mark { 0%, 30%, 100% { background: var(--fp-rule); transform: scaleX(1); } 12% { background: var(--fp-gold); transform: scaleX(1.5); } }
 
 @media (max-width: 640px) { .fpw-h { font-size: 58px; } }
 @media (max-width: 360px) { .fpw-h { font-size: 48px; } }
@@ -187,6 +163,7 @@ export function WebWelcome({ onStart, onSignIn }: WebWelcomeProps) {
   return (
     <div className="fpw" ref={root}>
       <div className="fpw-light" aria-hidden />
+      <div className="fpw-shade" aria-hidden />
       <div className="fpw-paper" aria-hidden />
       <button type="button" className="fpw-theme" onClick={toggleTheme} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}>
         {dark ? <Sun /> : <Moon />}
@@ -195,21 +172,17 @@ export function WebWelcome({ onStart, onSignIn }: WebWelcomeProps) {
       <main className="fpw-content">
         <div className="fpw-exit" data-exiting={exiting ? "1" : "0"}>
           <div className="fpw-brand fpw-r" style={{ ["--d" as string]: "0ms" }}>
-            <img className="fpw-mark fpw-mark-light" src="/icons/icon-192.png" width={64} height={64} alt="" />
-            <img className="fpw-mark fpw-mark-dark" src="/icons/icon-192-dark.png" width={64} height={64} alt="" />
             Focus <em>planner</em>
           </div>
           <h1 className="fpw-h">
             <span className="fpw-line fpw-r" style={{ ["--d" as string]: "180ms" }}>
-              <span className="fpw-breathe">Be on top</span>
+              Be on top
             </span>
             <span className="fpw-line fpw-r" style={{ ["--d" as string]: "440ms" }}>
-              <span className="fpw-breathe fpw-b2">
-                of your{" "}
-                <span className="fpw-life">
-                  life.
-                  <i className="fpw-ul" aria-hidden />
-                </span>
+              of your{" "}
+              <span className="fpw-life">
+                life.
+                <i className="fpw-ul" aria-hidden />
               </span>
             </span>
           </h1>
@@ -232,11 +205,6 @@ export function WebWelcome({ onStart, onSignIn }: WebWelcomeProps) {
         </div>
       </main>
 
-      <div className="fpw-markers" aria-hidden>
-        <i />
-        <i />
-        <i />
-      </div>
     </div>
   );
 }
