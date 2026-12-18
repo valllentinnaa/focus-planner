@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useDaily, type DailyDoc } from "@/data/daily";
 import { useSettings } from "@/data/profile";
 import { useMeals } from "@/data/food";
-import { asAgendaMeal, dayAgenda, isAgendaMeal } from "@/lib/task-time";
+import { asAgendaMeal, dayAgenda, isAgendaMeal, foldDay } from "@/lib/task-time";
 import { MealRow } from "@/components/meal-row";
 import { BUILTIN_FIELDS, isShown, pairRows, type BuiltinKey, type CustomField } from "@/lib/daily-layout";
 import { useDayTasks, useTaskOps, useWeekTasks } from "@/data/tasks";
@@ -280,14 +280,16 @@ export default function TodayScreen() {
                     ...(show("tasks") ? tasks : []), // finished focuses stay in the list too (and show in the focus box)
                     ...(show("tasks") && settings.showFood ? (meals.byDay[iso] ?? []).map(asAgendaMeal) : []),
                   ]);
-                  // Open things first (in time order), ticked ones after; the first 15 show and
-                  // the rest fold into "+N more" — so done items are the first to fold away.
-                  const isDone = (it: (typeof agenda)[number]) => it.kind !== "event" && !!it.task.done;
-                  const ordered = [...agenda.filter((it) => !isDone(it)), ...agenda.filter(isDone)];
-                  const hidden = ordered.filter((it, i) => i >= DAY_VISIBLE && !(it.kind !== "event" && ops.recent.has(it.task.id))).length;
+                  // Ticked items stay where they are (time order). Over 15 lines, the rest fold into
+                  // "+N more" — ticked ones fold away first, then the latest open ones.
+                  type It = (typeof agenda)[number];
+                  const isDone = (it: It) => it.kind !== "event" && !!it.task.done;
+                  const keepShown = (it: It) => it.kind !== "event" && ops.recent.has(it.task.id);
+                  const folded = foldDay(agenda, DAY_VISIBLE, isDone, keepShown);
+                  const hidden = folded.size;
                   return (
                     <>
-                      {(showAllDay ? ordered : ordered.filter((it, i) => i < DAY_VISIBLE || (it.kind !== "event" && ops.recent.has(it.task.id)))).map((it) =>
+                      {(showAllDay ? agenda : agenda.filter((it) => !folded.has(it))).map((it) =>
                         it.kind === "event" ? (
                           <CalendarEventRow
                             key={it.event.key}
