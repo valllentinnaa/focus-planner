@@ -2,7 +2,8 @@
 // only hide it here) and adding one (pick the calendar when there's more than one). Both need the
 // account to have allowed edits; until then they offer to ask Google for it.
 import { addDays, format } from "date-fns";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { X } from "lucide-react-native";
 import { calendarAvailable, useCalendarOps, useCalendarStatus, writableCalendars, writeError } from "@/data/calendar";
@@ -69,6 +70,12 @@ export function RemoveEventDialog({ event, onHide, onClose }: { event: DayEvent;
   );
 }
 
+/** Next full hour if the day is today (until 22:00), else 09:00. */
+function defaultStart(date: string, now = new Date()) {
+  if (date !== toISO(now) || now.getHours() >= 22) return "09:00";
+  return `${String(now.getHours() + 1).padStart(2, "0")}:00`;
+}
+
 const LENGTHS: [number, string][] = [
   [30, "30 min"],
   [60, "1 h"],
@@ -94,8 +101,9 @@ export function AddEventSheet({
   const sorted = [...cals].sort((a, b) => Number(b.calendar_id === b.email) - Number(a.calendar_id === a.email));
   const [title, setTitle] = useState(initial.title ?? "");
   const [date, setDate] = useState(initial.date);
-  const [allDay, setAllDay] = useState(!initial.time);
-  const [timeText, setTimeText] = useState(initial.time ? initial.time.slice(0, 5) : "");
+  // At a time by default (the task's, else the next full hour today, else 09:00); "All day" is a tap away.
+  const [allDay, setAllDay] = useState(false);
+  const [timeText, setTimeText] = useState(initial.time ? initial.time.slice(0, 5) : defaultStart(initial.date));
   const [minutes, setMinutes] = useState(60);
   const [calId, setCalId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -123,7 +131,7 @@ export function AddEventSheet({
     <Sheet title="Add to Google Calendar" onClose={onClose}>
       {!status.loading && !cals.length ? (
         status.accounts.length ? (
-          <AllowEdits emails={status.accounts.map((a) => a.email)} note="First, let the planner add events to your calendar:" />
+          <AllowEdits emails={status.accounts.map((a) => a.email)} note="First, let the planner add events to your calendar:" path="today?gcal=add" />
         ) : (
           <Text style={s.hint}>Connect a Google account in Settings first.</Text>
         )
@@ -186,7 +194,7 @@ export function AddEventSheet({
 }
 
 /** Accounts that haven't allowed edits yet: one button each (Google asks, on that account). */
-function AllowEdits({ emails, note }: { emails: string[]; note: string }) {
+function AllowEdits({ emails, note, path = "today" }: { emails: string[]; note: string; path?: string }) {
   const ops = useCalendarOps();
   const status = useCalendarStatus();
   const need = emails.filter((e) => !status.accounts.find((a) => a.email === e)?.canWrite);
@@ -195,7 +203,7 @@ function AllowEdits({ emails, note }: { emails: string[]; note: string }) {
     <View style={s.allow}>
       <Text style={s.hint}>{note}</Text>
       {need.map((email) => (
-        <GhostButton key={email} onPress={() => void ops.connect({ write: true, email, path: "today" })} style={{ alignSelf: "flex-start" }}>
+        <GhostButton key={email} onPress={() => void ops.connect({ write: true, email, path })} style={{ alignSelf: "flex-start" }}>
           <Text style={s.link}>Allow edits for {email} →</Text>
         </GhostButton>
       ))}
@@ -260,10 +268,32 @@ const s = StyleSheet.create({
 /** "+ Calendar event" (Today, under the day's list): only once a Google account is connected. */
 export function AddEventButton({ date }: { date: string }) {
   const status = useCalendarStatus();
-  const [open, setOpen] = useState(false);
+  const ops = useCalendarOps();
+  const router = useRouter();
+  // Back from Google on Today (after allowing edits): say how it went, and reopen the add sheet
+  // if that's where you came from (state is set once, from the link Google sent you back with).
+  const { calendar: result, gcal } = useLocalSearchParams<{ calendar?: string; gcal?: string }>();
+  const [open, setOpen] = useState(result === "connected" && gcal === "add");
+  const [notice] = useState<string | null>(() =>
+    !result || (result === "connected" && gcal === "add")
+      ? null
+      : result === "connected"
+        ? "Done — you can now delete events in Google from here."
+        : result === "cancelled"
+          ? "Google wasn't changed (cancelled)."
+          : "Couldn't reach Google. Please try again.",
+  );
+  // …and reload what the accounts may do now.
+  const { refreshAll } = ops;
+  useEffect(() => {
+    if (!result) return;
+    refreshAll();
+    router.setParams({ calendar: undefined, gcal: undefined });
+  }, [result, refreshAll, router]);
   if (!calendarAvailable || !status.accounts.length) return null;
   return (
     <>
+      {notice ? <Text style={[s.hint, { alignSelf: "center" }]}>{notice}</Text> : null}
       <GhostButton onPress={() => setOpen(true)}>+ Calendar event</GhostButton>
       {open ? <AddEventSheet initial={{ date }} onClose={() => setOpen(false)} /> : null}
     </>
