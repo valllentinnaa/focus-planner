@@ -1,4 +1,4 @@
-import { cycleProgress, dueOn, leftToPlace, periodRange, scheduleKind, scheduleLabel, toggleDay, weeklyTarget, weekProgress } from "./habits";
+import { cycleProgress, dueOn, leftToPlace, periodRange, scheduleKind, scheduleLabel, toggleDay, vitaminDue, vitaminPeriod, weekProgress, weeklyTarget } from "./habits";
 
 const MWF = 1 | 4 | 16; // Mon, Wed, Fri
 
@@ -86,5 +86,25 @@ describe("no reminders", () => {
     expect(dueOn(quiet, "2026-12-07")).toBe(false);
     expect(weeklyTarget(quiet)).toBe(0);
     expect(scheduleLabel(quiet)).toBe("No reminders");
+  });
+});
+
+describe("vitamins: a number of times", () => {
+  it("counts over its week (Mon–Sun) or month", () => {
+    expect(vitaminPeriod({ habit_per_week: 3 }, "2026-12-16")).toEqual({ from: "2026-12-14", to: "2026-12-20" });
+    expect(vitaminPeriod({ habit_per_week: 3 }, "2026-12-14")).toEqual({ from: "2026-12-14", to: "2026-12-20" });
+    expect(vitaminPeriod({ habit_per_week: 3 }, "2026-12-20")).toEqual({ from: "2026-12-14", to: "2026-12-20" });
+    expect(vitaminPeriod({ habit_per_week: 4, habit_period: "month" }, "2026-12-16")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+  });
+  it("shows until done enough times; stays on the day it was ticked", () => {
+    const h = { habit_per_week: 3 };
+    expect(vitaminDue(h, "2026-12-16", 2, false)).toBe(true);
+    expect(vitaminDue(h, "2026-12-16", 3, false)).toBe(false);
+    expect(vitaminDue(h, "2026-12-16", 3, true)).toBe(true);
+  });
+  it("days and every day work as before", () => {
+    expect(vitaminDue({}, "2026-12-16", 0, false)).toBe(true);
+    expect(vitaminDue({ habit_days: 1 }, "2026-12-16", 0, false)).toBe(false); // Monday only; the 16th is a Wednesday
+    expect(vitaminDue({ habit_days: 1 }, "2026-12-14", 0, false)).toBe(true);
   });
 });

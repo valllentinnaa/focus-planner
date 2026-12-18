@@ -1,4 +1,4 @@
-import { addDays, format } from "date-fns";
+import { addDays, format, startOfMonth } from "date-fns";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -27,7 +27,7 @@ import { HabitScheduleSheet } from "@/components/habit-schedule";
 import { AreaColorsSheet, areaTint } from "@/components/area-colors";
 import { hasAreaColors } from "@/lib/area-colors";
 import { Palette, Settings2 } from "lucide-react-native";
-import { dueOn, scheduleLabel } from "@/lib/habits";
+import { dueOn, scheduleLabel, vitaminDue, vitaminPeriod } from "@/lib/habits";
 import { ChecklistField, draggedLine, withLine, withoutLine, type HabitLine } from "@/components/checklist-field";
 import { BowelTracker, WaterTracker } from "@/components/body-trackers";
 import { useBodyLog } from "@/data/body-log";
@@ -104,9 +104,15 @@ export default function TodayScreen() {
   });
   // Vitamins: repeating ones due today (set up and changed right here), then today's own lines.
   const vitamins = useRoutines("vitamin");
-  const vitaminChecks = useRoutineChecks(iso, iso, vitamins.routines.length > 0);
+  // Ticks from the start of this day's month (or week, if earlier) — for "a number of times".
+  const monthStart = toISO(startOfMonth(fromISO(iso)));
+  const vitFrom = monthStart < toISO(monday) ? monthStart : toISO(monday);
+  const vitaminChecks = useRoutineChecks(vitFrom, iso, vitamins.routines.length > 0);
   const vitaminLines: HabitLine[] = vitamins.routines
-    .filter((r) => dueOn(r, iso))
+    .filter((r) => {
+      const { from, to } = vitaminPeriod(r, iso);
+      return vitaminDue(r, iso, vitaminChecks.countBetween(r.id, from, to), vitaminChecks.isDone(r.id, iso));
+    })
     .map((r) => ({
       id: r.id,
       text: r.text.trim(),
@@ -391,8 +397,14 @@ export default function TodayScreen() {
         <HabitScheduleSheet
           name={configVitamin.text}
           value={configVitamin}
-          allowTimes={false}
-          onSave={(next) => vitamins.setDays(configVitamin.id, next.habit_days)}
+          vitamin
+          onSave={(next) =>
+            vitamins.setSchedule(configVitamin.id, {
+              habit_days: next.habit_days,
+              habit_per_week: next.habit_per_week,
+              habit_period: next.habit_period === "month" ? "month" : null,
+            })
+          }
           onStop={() => vitamins.stop(configVitamin.id)}
           onClose={() => setConfiguring(null)}
         />

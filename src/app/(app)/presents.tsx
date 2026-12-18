@@ -153,8 +153,8 @@ export default function PresentsScreen() {
 }
 
 /**
- * Presents dump (bottom of the Presents page): gift thoughts not yet for anyone — like the Food
- * dump. Folded; → sends a line to My wishlist or to someone's gift ideas.
+ * Presents ideas (bottom of the Presents page): gift thoughts not yet for anyone — like Food
+ * ideas. Folded; → sends a line to My wishlist or to someone's gift ideas.
  */
 function PresentsDump({ people }: { people: PersonRow[] }) {
   const ideas = useIdeas();
@@ -164,7 +164,7 @@ function PresentsDump({ people }: { people: PersonRow[] }) {
   const byName = [...people].sort((a, b) => a.name.localeCompare(b.name));
   return (
     <View style={{ marginTop: space.xl, maxWidth: 760 }}>
-      <SectionLabel large right={<GhostButton onPress={() => setOpen(!open)}>{open ? "Hide" : n ? `Show ${n}` : "Open"}</GhostButton>}>Presents dump</SectionLabel>
+      <SectionLabel large right={<GhostButton onPress={() => setOpen(!open)}>{open ? "Hide" : n ? `Show ${n}` : "Open"}</GhostButton>}>Presents ideas</SectionLabel>
       {open ? (
         <View style={{ marginTop: space.sm, gap: space.sm }}>
           {error ? <Body muted>{error}</Body> : null}

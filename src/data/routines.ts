@@ -9,7 +9,8 @@ export function useRoutines(kind: RoutineRow["kind"]) {
   return {
     routines,
     add: (text: string) => list.add({ kind, text: text.trim().slice(0, 200), position: routines.length }),
-    setDays: (id: string, habit_days: number | null) => list.update(id, { habit_days }),
+    /** Every day / certain days / a number of times a week or month. */
+    setSchedule: (id: string, s: { habit_days: number | null; habit_per_week: number | null; habit_period: "week" | "month" | null }) => list.update(id, s),
     rename: (id: string, text: string) => list.update(id, { text: text.trim().slice(0, 200) }),
     /** Stop repeating: hidden from now on, its ticks kept. */
     stop: (id: string) => list.update(id, { archived_at: new Date().toISOString() }),
@@ -25,5 +26,10 @@ export function useRoutineChecks(from: string, to: string, enabled = true) {
     if (hit) list.remove(hit.id);
     else list.add({ routine_id: routineId, day });
   };
-  return { isDone: (routineId: string, day: string) => done.has(`${routineId}|${day}`), toggle };
+  return {
+    isDone: (routineId: string, day: string) => done.has(`${routineId}|${day}`),
+    /** Days ticked between two days (inclusive). */
+    countBetween: (routineId: string, from: string, to: string) => list.items.filter((c) => c.routine_id === routineId && c.day >= from && c.day <= to).length,
+    toggle,
+  };
 }
