@@ -1,7 +1,10 @@
 import { addDays, addWeeks, format } from "date-fns";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import { Archive, CalendarDays, Share2, X } from "lucide-react-native";
+import { Archive, CalendarDays, Settings2, Share2, X } from "lucide-react-native";
+import { Link } from "expo-router";
+import { useSettings } from "@/data/profile";
+import { foodShown } from "@/lib/food-layout";
 import { MealRow } from "@/components/meal-row";
 import { CustomDate } from "@/components/custom-date";
 import { useFoodItems, useFoodWeek } from "@/data/food";
@@ -70,6 +73,10 @@ export default function FoodScreen() {
   const { doc, patch, loading: docLoading } = useFoodWeek(key);
   const shares = useShoppingShares();
   const [sharing, setSharing] = useState(false);
+  // Sections you turned off in Food settings (Food ideas always show).
+  const { settings } = useSettings();
+  const showSection = (k: "shopping" | "cooking" | "schedule") => foodShown(settings.foodLayout, k);
+  const lists = LISTS.filter((l) => showSection(l.key));
   const { items, add, update, remove, loading: itemsLoading } = useFoodItems(key, shares.sharingWith.size > 0);
   const wide = useIsWide();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -111,6 +118,7 @@ export default function FoodScreen() {
         eyebrow="Weekly"
         title="Food"
         right={
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
           <DateNav
             label={`${format(weekStart, "MMM d")}  →  ${format(addDays(weekStart, 6), "MMM d, yyyy")}`}
             isoValue={key}
@@ -118,11 +126,18 @@ export default function FoodScreen() {
             onNext={() => setWeekStart(addWeeks(weekStart, 1))}
             onPick={(iso) => setWeekStart(mondayOf(fromISO(iso)))}
           />
+          <Link href="/food-settings?from=food" asChild>
+            <Pressable accessibilityRole="link" accessibilityLabel="Food settings" hitSlop={8} style={({ pressed }) => [s.tool, pressed && { opacity: 0.6 }]}>
+              <Settings2 size={15} color={colors.mutedForeground} strokeWidth={1.75} />
+            </Pressable>
+          </Link>
+          </View>
         }
       />
 
+      {lists.length ? (
       <Columns>
-        {LISTS.map((list) => {
+        {lists.map((list) => {
           const rows = orderFoodList(items.filter((i) => i.list === list.key));
           const done = rows.filter((i) => i.done).length;
           // The first few show (undated first on the cooking list), the rest fold under "+N more".
@@ -227,8 +242,10 @@ export default function FoodScreen() {
           );
         })}
       </Columns>
+      ) : null}
 
 
+      {showSection("schedule") ? (
       <View>
         <SectionLabel large>Cooking schedule</SectionLabel>
         {DAYS.map((d, i) => {
@@ -308,6 +325,7 @@ export default function FoodScreen() {
         </Pressable>
       </Modal>
       </View>
+      ) : null}
 
       {sharing ? <ShoppingShareSheet onClose={() => setSharing(false)} /> : null}
 
@@ -380,6 +398,7 @@ const s = StyleSheet.create({
   chipText: { fontFamily: fonts.sans, fontSize: 13, color: colors.ink },
   chipTextOn: { color: colors.paper },
   labelRight: { flexDirection: "row", alignItems: "center", gap: space.md },
+  tool: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   shareBtn: { flexDirection: "row", alignItems: "center", gap: 5 },
   shareText: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 1.5, textTransform: "uppercase", color: colors.gold },
   leave: { fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground, textDecorationLine: "underline" },
