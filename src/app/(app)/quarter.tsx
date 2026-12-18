@@ -153,12 +153,14 @@ export default function QuarterScreen() {
           // Open goals first, done after; the first 15 (5 on a phone) show, the rest fold away.
           const list = [...all.filter((g) => !g.done), ...all.filter((g) => g.done)];
           const more = expanded.has(area);
-          const hidden = Math.max(0, list.length - limit);
+          // A line you just added (or one still empty) always shows, even past the fold.
+          const shown = more ? list : list.filter((g, i) => i < limit || g.id === focusGoal || !g.text.trim());
+          const hidden = list.length - shown.length;
           return (
             <View key={area} style={[s.col, wide && s.colWide]}>
               <SectionLabel>{AREA_LABELS[area]}</SectionLabel>
               <View style={{ gap: space.sm, marginTop: space.sm }}>
-                {(more ? list : list.slice(0, limit)).map((g) => (
+                {shown.map((g) => (
                   <GoalBlock
                     key={g.id}
                     goal={g}
@@ -167,7 +169,12 @@ export default function QuarterScreen() {
                     stepOps={stepOps}
                   />
                 ))}
-                {hidden ? (
+                <BlankRows count={Math.max(0, Math.min(6, limit) - list.length)} onWrite={(text) => quarter && goalOps.add({ quarter_id: quarter.id, area, text, position: list.length })} />
+              </View>
+              {/* Right under the lines: add one, and the fold. */}
+              <View style={s.listFoot}>
+                <GhostButton onPress={() => addGoal(area, list.length)}>+ Add line</GhostButton>
+                {hidden || more ? (
                   <Pressable
                     onPress={() =>
                       setExpanded((cur) => {
@@ -184,11 +191,7 @@ export default function QuarterScreen() {
                     <Text style={s.moreText}>{more ? "Show less ↑" : `+${hidden} more →`}</Text>
                   </Pressable>
                 ) : null}
-                <BlankRows count={Math.max(0, Math.min(6, limit) - list.length)} onWrite={(text) => quarter && goalOps.add({ quarter_id: quarter.id, area, text, position: list.length })} />
               </View>
-              <GhostButton style={{ marginTop: space.md }} onPress={() => addGoal(area, list.length)}>
-                + Add line
-              </GhostButton>
             </View>
           );
         })}
@@ -605,7 +608,8 @@ const s = StyleSheet.create({
   dumpChipText: { fontFamily: fonts.sansMedium, fontSize: 12, color: colors.ink },
   dumpChipTextOn: { color: colors.paper },
   planningNote: { fontFamily: fonts.sansMedium, fontSize: 12, color: colors.gold, marginBottom: space.md },
-  moreBtn: { alignSelf: "flex-end", paddingVertical: 4 },
+  moreBtn: { marginLeft: "auto", paddingVertical: 4 },
+  listFoot: { flexDirection: "row", alignItems: "center", marginTop: space.xs },
   moreText: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 0.6, color: colors.gold },
   toggle: { flexDirection: "row", alignItems: "center", gap: 2 },
   toggleCount: { fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground, fontVariant: ["tabular-nums"] },
@@ -627,7 +631,8 @@ const s = StyleSheet.create({
   leftActions: { flexDirection: "row", alignItems: "center", gap: space.sm },
   error: { fontFamily: fonts.sans, fontSize: 12, color: colors.destructive },
   cols: { flexDirection: "row", gap: space.lg },
-  col: { minWidth: 0 },
+  // Stacked (phone): room before the next area's title.
+  col: { minWidth: 0, marginBottom: space.lg },
   colWide: { flex: 1, flexBasis: 0, minWidth: 0 },
   goalRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   goalText: { flex: 1 },

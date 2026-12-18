@@ -418,8 +418,9 @@ const s = StyleSheet.create({
     marginBottom: 10,
   },
   sectionLabelLarge: { marginBottom: 12 },
-  sectionLabelTextLarge: { fontSize: 15, letterSpacing: 2.6 },
-  sectionLabelText: { fontFamily: fonts.sansSemiBold, fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },
+  sectionLabelTextLarge: { fontSize: 16, letterSpacing: 2.6 },
+  // Titles stand out from the rows: bigger caps, darker.
+  sectionLabelText: { fontFamily: fonts.sansSemiBold, fontSize: 13, letterSpacing: 2.2, textTransform: "uppercase", color: colors.ink },
   ruleInputFocused: { borderBottomColor: colors.gold, borderStyle: "solid" },
   ruleInput: {
     fontFamily: fonts.sans,
