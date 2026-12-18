@@ -1,6 +1,6 @@
 import { addDays, format } from "date-fns";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, Platform } from "react-native";
 import { useCurrentQuarter, useGoals, useOpenGoals } from "@/data/quarter";
 import { fromISO, mondayOf, toISO } from "@/lib/dates";
 import { AREAS, AREA_LABELS, isPostponed, type GoalWithSteps } from "@/lib/quarter-goals";
@@ -25,6 +25,9 @@ import { DateNav } from "@/components/date-nav";
 import { BlankRows, Body, CheckBox, GhostButton, OutlineButton, RuleInput, RuledArea, SectionLabel, SolidButton, RemoveButton } from "@/components/ui";
 import { useDocument } from "@/data/document";
 import { useCheckinsBetween } from "@/data/checkins";
+import { useBodyTotals } from "@/data/body-log";
+import { useSettings } from "@/data/profile";
+import { bowelLabel, waterLabel } from "@/lib/body-log";
 import { monthKey } from "@/lib/checkin";
 
 export default function QuarterScreen() {
@@ -193,6 +196,8 @@ export default function QuarterScreen() {
 
       {quarter && !planning ? <MonthlyThreads start={start} end={end} /> : null}
 
+      {quarter && !planning ? <BodyTotals start={quarter.start_date} /> : null}
+
       {quarter ? <VisionBoard quarterId={quarter.id} /> : null}
 
       {quarter ? <QuarterNotes id={quarter.id} /> : null}
@@ -240,7 +245,7 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
         if (g.is_project) send("leave");
       }}
     >
-      <View style={[s.goalRow, s.goalRowWrap]}>
+      <View style={s.goalRow}>
         <CheckBox size={18} checked={g.done} onChange={(v) => goalOps.update(g.id, { done: v })} />
         <RuleInput
           value={g.text}
@@ -258,7 +263,6 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
           onBlur={() => {
             hideTimer.current = setTimeout(() => setEditing(false), 250);
           }}
-          // Keeps room for the words: when the buttons don't fit beside them, they drop to a line below.
           style={[s.goalText, g.done && s.done, postponed && s.postponed]}
         />
 
@@ -275,6 +279,8 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
             </View>
           </GhostButton>
         ) : null}
+        {/* The buttons float over the end of the row (on the page colour) instead of taking room:
+            hovering a goal never pushes the rows below it around. */}
         {active ? (
           <View style={s.goalActions}>
         <GhostButton
@@ -555,6 +561,23 @@ function MonthlyThreads({ start, end }: { start: Date; end: Date }) {
   );
 }
 
+/** Water and bowel movements so far in these 12 weeks (only what's turned on in Settings). */
+function BodyTotals({ start }: { start: string }) {
+  const { settings } = useSettings();
+  const on = settings.trackWater || settings.trackBowel;
+  const t = useBodyTotals(start, on);
+  if (!on || !t.ready) return null;
+  return (
+    <View style={{ maxWidth: 640, marginBottom: space.xl }}>
+      <SectionLabel>Your body, these 12 weeks</SectionLabel>
+      <View style={{ gap: 6 }}>
+        {settings.trackWater ? <Text style={s.thread}>You drank {waterLabel(t.waterMl, settings.waterUnit)} of water.</Text> : null}
+        {settings.trackBowel ? <Text style={s.thread}>You had {bowelLabel(t.bowel)}.</Text> : null}
+      </View>
+    </View>
+  );
+}
+
 /** Notes autosave separately from the start date (which saves immediately). */
 function QuarterNotes({ id }: { id: string }) {
   const d = useDocument<"quarters", { notes: string }>({
@@ -607,9 +630,19 @@ const s = StyleSheet.create({
   col: { minWidth: 0 },
   colWide: { flex: 1, flexBasis: 0, minWidth: 0 },
   goalRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  goalRowWrap: { flexWrap: "wrap" },
-  goalText: { flex: 1, minWidth: 150 },
-  goalActions: { flexDirection: "row", alignItems: "center", gap: 8, marginLeft: "auto" },
+  goalText: { flex: 1 },
+  goalActions: {
+    position: "absolute",
+    right: 0,
+    top: 0,
+    bottom: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingLeft: 28,
+    backgroundColor: colors.paper,
+    ...(Platform.OS === "web" ? ({ backgroundColor: "transparent", backgroundImage: `linear-gradient(to right, transparent, ${colors.paper} 24px)` } as object) : null),
+  },
   steps: { marginLeft: 26, gap: 6, marginBottom: 4 },
   done: { textDecorationLine: "line-through", color: colors.mutedForeground },
   postponed: { color: colors.mutedForeground },

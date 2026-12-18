@@ -1,14 +1,14 @@
-import { addDays, format } from "date-fns";
+import { addDays, format, startOfMonth } from "date-fns";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useDaily, type DailyDoc } from "@/data/daily";
 import { useSettings } from "@/data/profile";
 import { useMeals } from "@/data/food";
-import { asAgendaMeal, dayAgenda, isAgendaMeal } from "@/lib/task-time";
+import { asAgendaMeal, dayAgenda, isAgendaMeal, foldDay } from "@/lib/task-time";
 import { MealRow } from "@/components/meal-row";
 import { BUILTIN_FIELDS, isShown, pairRows, type BuiltinKey, type CustomField } from "@/lib/daily-layout";
-import { useDayTasks, useTaskOps } from "@/data/tasks";
+import { useDayTasks, useTaskOps, useWeekTasks } from "@/data/tasks";
 import { fromISO, isISODate, mondayOf, toISO } from "@/lib/dates";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { Columns, Column, PageTitle, Screen, useIsWide } from "@/components/screen";
@@ -27,8 +27,11 @@ import { HabitScheduleSheet } from "@/components/habit-schedule";
 import { AreaColorsSheet, areaTint } from "@/components/area-colors";
 import { hasAreaColors } from "@/lib/area-colors";
 import { Palette, Settings2 } from "lucide-react-native";
-import { dueOn, scheduleLabel } from "@/lib/habits";
+import { dueOn, scheduleLabel, vitaminDue, vitaminPeriod } from "@/lib/habits";
 import { ChecklistField, draggedLine, withLine, withoutLine, type HabitLine } from "@/components/checklist-field";
+import { BowelTracker, WaterTracker } from "@/components/body-trackers";
+import { useBodyLog } from "@/data/body-log";
+import { waterLabel } from "@/lib/body-log";
 import { DropZone, GripSpace } from "@/components/drag";
 
 type TextKey = Exclude<keyof DailyDoc, "custom" | "focusDone" | "focusTaskId">;
@@ -101,9 +104,15 @@ export default function TodayScreen() {
   });
   // Vitamins: repeating ones due today (set up and changed right here), then today's own lines.
   const vitamins = useRoutines("vitamin");
-  const vitaminChecks = useRoutineChecks(iso, iso, vitamins.routines.length > 0);
+  // Ticks from the start of this day's month (or week, if earlier) — for "a number of times".
+  const monthStart = toISO(startOfMonth(fromISO(iso)));
+  const vitFrom = monthStart < toISO(monday) ? monthStart : toISO(monday);
+  const vitaminChecks = useRoutineChecks(vitFrom, iso, vitamins.routines.length > 0);
   const vitaminLines: HabitLine[] = vitamins.routines
-    .filter((r) => dueOn(r, iso))
+    .filter((r) => {
+      const { from, to } = vitaminPeriod(r, iso);
+      return vitaminDue(r, iso, vitaminChecks.countBetween(r.id, from, to), vitaminChecks.isDone(r.id, iso));
+    })
     .map((r) => ({
       id: r.id,
       text: r.text.trim(),
@@ -116,7 +125,13 @@ export default function TodayScreen() {
     }));
   const configHabit = configuring?.kind === "habit" ? habits.find((h) => h.id === configuring.id) : undefined;
   const configVitamin = configuring?.kind === "vitamin" ? vitamins.routines.find((r) => r.id === configuring.id) : undefined;
+  // Water and bowel movements (off until turned on in Settings → Daily journal).
+  const body = useBodyLog(iso, settings.glassMl, settings.trackWater || settings.trackBowel);
   const meals = useMeals(toISO(monday), settings.showFood);
+  // A day's copy of an item planned on several days keeps no area of its own (so the Week's lists
+  // don't show it twice): it takes its weekly item's, for the colour.
+  const weekTasks = useWeekTasks(toISO(monday)).tasks;
+  const areaOf = (t: TaskRow) => t.area ?? (t.parent_id ? (weekTasks.find((w) => w.id === t.parent_id)?.area ?? null) : null);
   const layout = settings.dailyLayout;
   const show = (key: BuiltinKey) => isShown(layout, key);
   const field = (key: TextKey, label: string, lines = 1) => (
@@ -167,6 +182,10 @@ export default function TodayScreen() {
           );
         return { key: k, long: false, node };
       }),
+    ...(settings.trackWater
+      ? [{ key: "water", long: false, node: <WaterTracker key="water" glasses={body.glasses} amount={waterLabel(body.waterMl, settings.waterUnit)} onChange={body.setGlasses} /> }]
+      : []),
+    ...(settings.trackBowel ? [{ key: "bowel", long: false, node: <BowelTracker key="bowel" count={body.bowel} onChange={body.setBowel} /> }] : []),
     ...layout.custom.map((f) => ({ key: f.id, long: f.size === "long", node: customField(f) })),
   ];
 
@@ -267,14 +286,16 @@ export default function TodayScreen() {
                     ...(show("tasks") ? tasks : []), // finished focuses stay in the list too (and show in the focus box)
                     ...(show("tasks") && settings.showFood ? (meals.byDay[iso] ?? []).map(asAgendaMeal) : []),
                   ]);
-                  // Open things first (in time order), ticked ones after; the first 15 show and
-                  // the rest fold into "+N more" — so done items are the first to fold away.
-                  const isDone = (it: (typeof agenda)[number]) => it.kind !== "event" && !!it.task.done;
-                  const ordered = [...agenda.filter((it) => !isDone(it)), ...agenda.filter(isDone)];
-                  const hidden = ordered.filter((it, i) => i >= DAY_VISIBLE && !(it.kind !== "event" && ops.recent.has(it.task.id))).length;
+                  // Ticked items stay where they are (time order). Over 15 lines, the rest fold into
+                  // "+N more" — ticked ones fold away first, then the latest open ones.
+                  type It = (typeof agenda)[number];
+                  const isDone = (it: It) => it.kind !== "event" && !!it.task.done;
+                  const keepShown = (it: It) => it.kind !== "event" && ops.recent.has(it.task.id);
+                  const folded = foldDay(agenda, DAY_VISIBLE, isDone, keepShown);
+                  const hidden = folded.size;
                   return (
                     <>
-                      {(showAllDay ? ordered : ordered.filter((it, i) => i < DAY_VISIBLE || (it.kind !== "event" && ops.recent.has(it.task.id)))).map((it) =>
+                      {(showAllDay ? agenda : agenda.filter((it) => !folded.has(it))).map((it) =>
                         it.kind === "event" ? (
                           <CalendarEventRow
                             key={it.event.key}
@@ -293,11 +314,12 @@ export default function TodayScreen() {
                             onTime={(t) => meals.setTime(it.task.id, t)}
                             onText={(t) => meals.setText(it.task.id, t)}
                             onRemove={() => meals.unplan(it.task.id)}
+                            onMove={(d) => meals.moveTo(it.task.id, d)}
                             lead={<GripSpace />}
                             tint={coloursOn ? areaTint(settings.areaColors, "personal") : undefined}
                           />
                         ) : (
-                          <TaskItem key={it.task.id} task={it.task} ops={ops} draggable tint={coloursOn ? areaTint(settings.areaColors, it.task.area) : undefined} />
+                          <TaskItem key={it.task.id} task={it.task} ops={ops} draggable tint={coloursOn ? areaTint(settings.areaColors, areaOf(it.task)) : undefined} />
                         ),
                       )}
                       {hidden ? (
@@ -375,8 +397,14 @@ export default function TodayScreen() {
         <HabitScheduleSheet
           name={configVitamin.text}
           value={configVitamin}
-          allowTimes={false}
-          onSave={(next) => vitamins.setDays(configVitamin.id, next.habit_days)}
+          vitamin
+          onSave={(next) =>
+            vitamins.setSchedule(configVitamin.id, {
+              habit_days: next.habit_days,
+              habit_per_week: next.habit_per_week,
+              habit_period: next.habit_period === "month" ? "month" : null,
+            })
+          }
           onStop={() => vitamins.stop(configVitamin.id)}
           onClose={() => setConfiguring(null)}
         />

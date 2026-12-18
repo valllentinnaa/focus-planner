@@ -1,4 +1,4 @@
-import { dayAgenda, eventTime, extractTime, parseHM, shortTime, taskMinutes, taskTime } from "./task-time";
+import { dayAgenda, foldDay, eventTime, extractTime, parseHM, shortTime, taskMinutes, taskTime } from "./task-time";
 
 describe("taskTime", () => {
   it("reads 14:00, 9:30, 9.30 at the start, middle or end", () => {
@@ -97,4 +97,21 @@ describe("meals in the day's agenda", () => {
     expect(isAgendaMeal(meals[0]!)).toBe(true);
     expect(isAgendaMeal(tasks[0]!)).toBe(false);
   });
+});
+
+describe("foldDay", () => {
+  const items = [
+    { n: 1, done: true },
+    { n: 2, done: false },
+    { n: 3, done: false },
+    { n: 4, done: true },
+    { n: 5, done: false },
+  ];
+  const ns = (s: Set<{ n: number }>) => [...s].map((x) => x.n).sort();
+  it("folds nothing when it fits", () => expect(foldDay(items, 5, (x) => x.done).size).toBe(0));
+  it("folds ticked ones first, then the latest open ones", () => {
+    expect(ns(foldDay(items, 3, (x) => x.done))).toEqual([1, 4]);
+    expect(ns(foldDay(items, 2, (x) => x.done))).toEqual([1, 4, 5]);
+  });
+  it("never folds kept ones", () => expect(ns(foldDay(items, 3, (x) => x.done, (x) => x.n === 4))).toEqual([1, 5]));
 });

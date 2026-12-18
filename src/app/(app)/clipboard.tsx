@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Image, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { importSharedInbox, isVoiceLimitError, useClipboard, useClipboardImageUrls, useClipboardVoiceUrls, usePlan, VOICE_LIMIT } from "@/data/clipboard";
 import { VoicePlayer, VoiceRecorder } from "@/components/checkin/voice-note";
+import { useSettings } from "@/data/profile";
 import type { ClipboardItemRow, GoalDumpRow, IdeaArea, TaskArea } from "@/lib/database.types";
 import { AREAS, AREA_LABELS } from "@/lib/tasks";
 import { formatSeconds, type Recording } from "@/lib/voice";
@@ -31,9 +32,10 @@ const IDEA_BUCKETS: [IdeaArea, string][] = [
   ["food", "Food"],
 ];
 /** Not Ideas-page buckets: each has its own place in the Move sheet. */
-const DUMPS: IdeaArea[] = ["food", "presents"];
+const DUMPS: IdeaArea[] = ["food", "presents", "family"];
 
 export default function ClipboardScreen() {
+  const { settings } = useSettings();
   const { items, attachments, attachmentsOf, attachVoice, attachImages, removeAttachment, add, update, removeItem, moveToDay, moveToIdeas, moveToDump, moveToWishlist, addVoice, addShared, savingVoice, saveError } = useClipboard();
   const voiceUrls = useClipboardVoiceUrls([...items.map((i) => i.audio_path), ...attachments.filter((a) => a.kind === "voice").map((a) => a.path)]);
   const imageUrls = useClipboardImageUrls([...items.map((i) => i.image_path), ...attachments.filter((a) => a.kind === "image").map((a) => a.path)]);
@@ -220,7 +222,7 @@ export default function ClipboardScreen() {
                 <GhostButton accessibilityLabel="Give it a date" onPress={() => setDating(it)}>
                   <CalendarPlus size={15} color={colors.gold} strokeWidth={1.7} />
                 </GhostButton>
-                <GhostButton accessibilityLabel="Move to Ideas, a dump or My wishlist" onPress={() => setFiling(it)}>
+                <GhostButton accessibilityLabel="Move to Ideas, the 12W dump or My wishlist" onPress={() => setFiling(it)}>
                   <Lightbulb size={15} color={colors.gold} strokeWidth={1.7} />
                 </GhostButton>
                 </>}
@@ -311,11 +313,12 @@ export default function ClipboardScreen() {
               {(
                 [
                   ["Ideas", IDEA_BUCKETS.filter(([a]) => !DUMPS.includes(a)).map(([a, label]) => ({ key: `idea-${a}`, label, go: () => moveToIdeas(filing, a), done: `${label} ideas` }))],
-                  ["Food dump", [{ key: "food", label: "Food dump", go: () => moveToIdeas(filing, "food"), done: "the Food dump" }]],
+                  ["Food", [{ key: "food", label: "Food ideas", go: () => moveToIdeas(filing, "food"), done: "Food ideas" }]],
                   ["Presents", [
                     { key: "wishlist", label: "My wishlist", go: () => moveToWishlist(filing), done: "My wishlist" },
-                    { key: "presents", label: "Presents dump", go: () => moveToIdeas(filing, "presents"), done: "the Presents dump" },
+                    { key: "presents", label: "Presents ideas", go: () => moveToIdeas(filing, "presents"), done: "Presents ideas" },
                   ]],
+                  ...(settings.showFamily ? [["Family", [{ key: "family", label: "Family ideas", go: () => moveToIdeas(filing, "family"), done: "Family ideas" }]] as const] : []),
                   ["12W dump", DUMP_AREAS.map(([a, label]) => ({ key: `dump-${a}`, label, go: () => moveToDump(filing, a), done: `the 12W dump (${label})` }))],
                 ] as const
               ).map(([title, options]) => (

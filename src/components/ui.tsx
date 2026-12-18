@@ -33,7 +33,7 @@ export function Body({ children, muted, style }: { children: ReactNode; muted?: 
   return <Text style={[s.body, muted && { color: colors.mutedForeground }, style]}>{children}</Text>;
 }
 
-/** large: a bigger title with no line under it (Food page). */
+/** A section's title. large: a bigger one (Food page). */
 export function SectionLabel({ children, right, large }: { children: ReactNode; right?: ReactNode; large?: boolean }) {
   return (
     <View style={[s.sectionLabel, large && s.sectionLabelLarge]}>
@@ -414,12 +414,10 @@ const s = StyleSheet.create({
   sectionLabel: {
     flexDirection: "row",
     alignItems: "center",
-    borderBottomWidth: 1,
-    borderBottomColor: colors.rule,
-    paddingBottom: 6,
-    marginBottom: 8,
+    // No line under titles, anywhere in the app.
+    marginBottom: 10,
   },
-  sectionLabelLarge: { borderBottomWidth: 0, paddingBottom: 0, marginBottom: 12 },
+  sectionLabelLarge: { marginBottom: 12 },
   sectionLabelTextLarge: { fontSize: 15, letterSpacing: 2.6 },
   sectionLabelText: { fontFamily: fonts.sansSemiBold, fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },
   ruleInputFocused: { borderBottomColor: colors.gold, borderStyle: "solid" },

@@ -145,3 +145,21 @@ export function cycleProgress(h: HabitSchedule & { created_at?: string }, checke
   const done = countIn(checkedDays, from, today);
   return { done, due, percent: due ? Math.min(100, Math.round((done / due) * 100)) : 0 };
 }
+
+/** A vitamin's counting stretch for "a number of times": the week (Mon–Sun) or the month of a day. */
+export function vitaminPeriod(h: HabitSchedule, iso: string): { from: string; to: string } {
+  const d = fromISO(iso);
+  if (h.habit_period === "month") return { from: toISO(startOfMonth(d)), to: toISO(endOfMonth(d)) };
+  const mon = addDays(d, -weekdayIndex(d));
+  return { from: toISO(mon), to: toISO(addDays(mon, 6)) };
+}
+
+/**
+ * Whether a vitamin shows on a day. Every day / certain days: as for habits. A number of times:
+ * every day until it has been ticked that many times in its week or month (and on the day it was
+ * ticked, so the tick stays visible).
+ */
+export function vitaminDue(h: HabitSchedule, iso: string, ticksInPeriod: number, tickedToday: boolean): boolean {
+  if (!h.habit_per_week) return dueOn(h, iso);
+  return tickedToday || ticksInPeriod < h.habit_per_week;
+}

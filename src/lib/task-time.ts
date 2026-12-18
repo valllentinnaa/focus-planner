@@ -86,3 +86,22 @@ export function dayAgenda<E extends { label: string }, T extends { text: string;
   const evening = timed.filter((t) => t.at >= EVENING_MINUTES).map((t) => t.item);
   return [...untimedEvents, ...day, ...untimedTasks, ...evening];
 }
+
+/**
+ * Which lines of a long day fold into "+N more" (order is kept): ticked ones first, latest first,
+ * then the latest open ones, until `limit` show. `keep` lines (just added) never fold.
+ */
+export function foldDay<T>(items: T[], limit: number, done: (it: T) => boolean, keep: (it: T) => boolean = () => false): Set<T> {
+  const folded = new Set<T>();
+  let over = items.length - limit;
+  for (const pass of [true, false]) {
+    for (let i = items.length - 1; i >= 0 && over > 0; i--) {
+      const it = items[i]!;
+      if (done(it) === pass && !keep(it) && !folded.has(it)) {
+        folded.add(it);
+        over--;
+      }
+    }
+  }
+  return folded;
+}

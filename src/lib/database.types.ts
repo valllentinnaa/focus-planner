@@ -41,6 +41,11 @@ export type ProfileRow = {
   habits_auto?: boolean;
   /** Last answer to "book a time to go through your Clipboard?" (yyyy-mm-dd). */
   clipboard_review_asked?: string | null;
+  /** Water and bowel movements on Today (off by default), and the size of a glass. */
+  track_water?: boolean;
+  track_bowel?: boolean;
+  glass_ml?: number;
+  water_unit?: string;
 } & Timestamps;
 
 export type WeekRow = {
@@ -76,6 +81,15 @@ export type DailyEntryRow = {
   focus_done?: boolean;
   /** Answers to your own Daily journal fields: { [fieldId]: text }. */
   custom?: unknown;
+} & Timestamps;
+
+/** Water and bowel movements for a day. glass_ml: the glass size that day was logged with. */
+export type BodyLogRow = {
+  user_id: string;
+  day: string;
+  water_glasses: number;
+  glass_ml: number;
+  bowel_movements: number;
 } & Timestamps;
 
 export type TaskArea = "personal" | "work" | "development";
@@ -165,7 +179,7 @@ export type ShareTokenRow = { user_id: string; created_at: string; last_used_at:
 export type EntitlementRow = { user_id: string; plan: "free" | "pro"; comped: boolean; updated_at: string };
 
 /** An idea in the Ideas bucket, filed under a life area — or "food" / "presents" (the Food and Presents dumps). */
-export type IdeaArea = "personal" | "work" | "development" | "food" | "presents";
+export type IdeaArea = "personal" | "work" | "development" | "food" | "presents" | "family";
 export type IdeaRow = {
   id: string;
   user_id: string;
@@ -275,6 +289,9 @@ export type RoutineRow = {
   kind: "vitamin";
   text: string;
   habit_days?: number | null;
+  /** "A number of times": how many, and over a week (null) or a month. */
+  habit_per_week?: number | null;
+  habit_period?: "week" | "month" | null;
   position: number;
   archived_at?: string | null;
 } & Timestamps;
@@ -327,6 +344,7 @@ export type Database = {
       profiles: Table<ProfileRow, "id">;
       weeks: Table<WeekRow, "week_start">;
       daily_entries: Table<DailyEntryRow, "entry_date">;
+      body_logs: Table<BodyLogRow, "day">;
       tasks: Table<TaskRow, "week_start">;
       food_weeks: Table<FoodWeekRow, "week_start">;
       food_items: Table<FoodItemRow, "week_start" | "list" | "text">;

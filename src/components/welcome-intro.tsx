@@ -323,7 +323,7 @@ const p = StyleSheet.create({
     shadowOffset: { width: 0, height: 20 },
   },
   eyebrow: { fontFamily: fonts.sans, fontSize: 9, letterSpacing: 2.5, textTransform: "uppercase", color: colors.mutedForeground },
-  section: { fontFamily: fonts.sansMedium, fontSize: 9, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground, borderBottomWidth: 1, borderBottomColor: colors.rule, paddingBottom: 6, marginBottom: 6 },
+  section: { fontFamily: fonts.sansMedium, fontSize: 9, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground, marginBottom: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 5, borderBottomWidth: 1, borderStyle: "dashed", borderBottomColor: colors.rule },
   box: { width: 15, height: 15, borderWidth: 1, borderColor: colors.mutedForeground, borderRadius: 2, alignItems: "center", justifyContent: "center" },
   boxDone: { borderColor: colors.gold },

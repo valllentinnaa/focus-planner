@@ -10,7 +10,7 @@ import { ShoppingShareSheet } from "@/components/shopping-share";
 import { fromISO, mondayOf, toISO, weekKey, dayChipLabel } from "@/lib/dates";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { Columns, Column, PageTitle, Screen, useIsWide } from "@/components/screen";
-import { orderFoodList } from "@/lib/food";
+import { mealMove, orderFoodList } from "@/lib/food";
 import { IdeaList } from "@/components/idea-list";
 import { useIdeas } from "@/data/ideas";
 import { DateNav } from "@/components/date-nav";
@@ -27,7 +27,7 @@ const DAYS = ["M", "T", "W", "TH", "F", "SA", "SU"];
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /**
- * Food dump (bottom of the Food page): food ideas and things not bought/cooked this week, parked
+ * Food ideas (bottom of the Food page): food ideas and things not bought/cooked this week, parked
  * instead of being moved on. Folded; opens to the list (first few, then "+N more"). → sends a line
  * to this or next week's Shopping or Cooking list.
  */
@@ -37,13 +37,13 @@ function FoodDump() {
   const n = ideas.ideas.filter((i) => i.area === "food").length;
   return (
     <View style={{ marginTop: space.xl, maxWidth: 760 }}>
-      <SectionLabel large right={<GhostButton onPress={() => setOpen(!open)}>{open ? "Hide" : n ? `Show ${n}` : "Open"}</GhostButton>}>Food dump</SectionLabel>
+      <SectionLabel large right={<GhostButton onPress={() => setOpen(!open)}>{open ? "Hide" : n ? `Show ${n}` : "Open"}</GhostButton>}>Food ideas</SectionLabel>
       {open ? (
         <View style={{ marginTop: space.sm }}>
           <IdeaList
             area="food"
             ideas={ideas.ideas}
-            placeholder="add to the food dump…"
+            placeholder="a food idea…"
             onAdd={(text) => ideas.add({ area: "food", text, position: n })}
             onEdit={(id, text) => ideas.update(id, { text })}
             onRemove={(id) => ideas.remove(id)}
@@ -180,12 +180,12 @@ export default function FoodScreen() {
                   ) : null}
                   {!it.done ? (
                     <>
-                      {/* Not this week: to next week's list, or into the Food dump. */}
+                      {/* Not this week: to next week's list, or into Food ideas. */}
                       <GhostButton accessibilityLabel="Move to next week" onPress={() => update(it.id, { week_start: toISO(addWeeks(weekStart, 1)), cook_date: null })}>
                         <Text style={s.moveIcon}>↪</Text>
                       </GhostButton>
                       <GhostButton
-                        accessibilityLabel="Put in the Food dump"
+                        accessibilityLabel="Put in Food ideas"
                         onPress={() => {
                           ideas.add({ area: "food", text: it.text, position: 999 });
                           remove(it.id);
@@ -246,6 +246,7 @@ export default function FoodScreen() {
                     onText={(text) => update(m.id, { text })}
                     onTime={(cook_time) => update(m.id, { cook_time })}
                     onRemove={() => update(m.id, { cook_date: null, cook_time: null })}
+                    onMove={(d) => update(m.id, mealMove(d))}
                   />
                 ))}
                 <BlankRows count={1} ruleless onWrite={(text) => addMeal(i, text)} placeholder={meals.length ? "Anything else…" : "What's cooking…"} />

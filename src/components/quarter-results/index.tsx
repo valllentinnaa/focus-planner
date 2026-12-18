@@ -2,11 +2,15 @@
 //   1. Your focus — tick it off if you got there.
 //   2. What you completed — per life area, the first 3 done goals (+N more to recap the rest).
 //   3. Your habits — how many, and about how often each was kept.
+//   4. Your body — water and bowel movements, if you track them.
 // One step at a time; the round arrow moves on. After the last, onDone: the 12W page shows the
 // next 12 weeks with the oyster opening over it (OysterReveal), then the planning dialog.
 import { useEffect, useMemo, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useHabitTimes } from "@/data/habits";
+import { useBodyTotals } from "@/data/body-log";
+import { useSettings } from "@/data/profile";
+import { bowelLabel, waterLabel } from "@/lib/body-log";
 import { toISO } from "@/lib/dates";
 import { AREA_LABELS, type GoalWithSteps } from "@/lib/quarter-goals";
 import { areaRecap, habitPace, weeksLived } from "@/lib/quarter-results";
@@ -24,7 +28,7 @@ const LINE = "rgba(232,193,195,0.19)";
 const SERIF = web ? "Georgia, serif" : "Georgia";
 const SANS = web ? "Arial, sans-serif" : undefined;
 
-type Step = "focus" | "goals" | "habits";
+type Step = "focus" | "goals" | "habits" | "body";
 
 export function QuarterResults({
   quarter,
@@ -44,7 +48,14 @@ export function QuarterResults({
   const wide = width >= 760;
   const theme = quarter.theme?.trim() ?? "";
   const habits = useMemo(() => goals.filter((g) => g.area === "habits" && g.text.trim()), [goals]);
-  const steps = useMemo<Step[]>(() => [...(theme ? (["focus"] as Step[]) : []), "goals", ...(habits.length ? (["habits"] as Step[]) : [])], [theme, habits.length]);
+  const { settings } = useSettings();
+  const bodyTotals = useBodyTotals(quarter.start_date, settings.trackWater || settings.trackBowel);
+  const bodyLines = [
+    ...(settings.trackWater && bodyTotals.waterMl ? [`${waterLabel(bodyTotals.waterMl, settings.waterUnit)} of water`] : []),
+    ...(settings.trackBowel && bodyTotals.bowel ? [bowelLabel(bodyTotals.bowel)] : []),
+  ];
+  const hasBody = bodyLines.length > 0;
+  const steps = useMemo<Step[]>(() => [...(theme ? (["focus"] as Step[]) : []), "goals", ...(habits.length ? (["habits"] as Step[]) : []), ...(hasBody ? (["body"] as Step[]) : [])], [theme, habits.length, hasBody]);
   const [i, setI] = useState(0);
   const step = steps[Math.min(i, steps.length - 1)]!;
 
@@ -179,6 +190,15 @@ export function QuarterResults({
               </View>
             ) : null}
 
+            {step === "body" ? (
+              <View style={s.center}>
+                <Text style={s.eyebrow}>YOUR BODY</Text>
+                {bodyLines.map((line) => (
+                  <Text key={line} style={[s.headline, wide && s.headlineWide]}>{line}</Text>
+                ))}
+                <Text style={[s.message, { marginTop: 28 }]}>In twelve weeks.</Text>
+              </View>
+            ) : null}
           </ScrollView>
         </Animated.View>
 
@@ -235,7 +255,7 @@ const s = StyleSheet.create({
   goalTick: { color: SOFT },
   none: { fontFamily: SERIF, fontStyle: "italic", fontSize: 15, color: ROSE },
   more: { fontFamily: SANS, fontSize: 10, letterSpacing: 2, color: SOFT, marginTop: 4 },
-  habits: { width: "100%", marginTop: 28, borderTopWidth: 1, borderTopColor: LINE },
+  habits: { width: "100%", marginTop: 28 },
   habit: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: LINE, flexWrap: "wrap" },
   habitName: { flex: 1, minWidth: 160, fontFamily: SERIF, fontSize: 20, color: TEXT },
   habitPace: { fontFamily: SERIF, fontStyle: "italic", fontSize: 16, color: ROSE },

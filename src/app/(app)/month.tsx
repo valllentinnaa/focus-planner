@@ -245,7 +245,7 @@ const s = StyleSheet.create({
   weekBox: { borderWidth: 1, borderColor: colors.rule, borderRadius: 4, padding: space.md, minHeight: 160 },
   weekBoxWide: { flexBasis: "48%", flexGrow: 1 },
   weekBoxCurrent: { borderColor: colors.gold, backgroundColor: alpha("card", "80") },
-  weekHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", borderBottomWidth: 1, borderStyle: "dashed", borderBottomColor: colors.rule, paddingBottom: 6, marginBottom: 10 },
+  weekHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 },
   weekTitle: { fontFamily: fonts.display, fontSize: 20, color: colors.ink },
   weekDate: { fontFamily: fonts.sans, fontSize: 9, letterSpacing: 1.5, color: colors.mutedForeground },
   taskDate: { fontFamily: fonts.sans, fontSize: 9, letterSpacing: 1.5, color: colors.mutedForeground, marginLeft: 26 },

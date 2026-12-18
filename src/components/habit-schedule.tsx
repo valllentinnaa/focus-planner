@@ -21,11 +21,15 @@ export function HabitScheduleSheet({
   onSave,
   onClose,
   allowTimes = true,
+  vitamin = false,
   onStop,
   stopLabel = "Stop repeating",
 }: {
-  /** Offer "A number of times" (12W habits). Vitamins: every day or certain days only. */
+  /** Offer "A number of times". */
   allowTimes?: boolean;
+  /** A vitamin: no "No reminders", no life area, and "a number of times" counts over a week or a
+   *  month (it then shows on Today until done that many times). */
+  vitamin?: boolean;
   /** Shows "Stop repeating" (or stopLabel). */
   onStop?: () => void;
   stopLabel?: string;
@@ -56,7 +60,7 @@ export function HabitScheduleSheet({
           : { habit_days: null, habit_per_week: null, habit_period: null };
     // "No reminders" is 12W habits only (allowTimes); Vitamins never send habit_quiet.
     // 12W habits also carry their life area; Vitamins have none.
-    onSave(allowTimes ? { ...base, habit_quiet: kind === "none", habit_area: area } : base);
+    onSave(allowTimes && !vitamin ? { ...base, habit_quiet: kind === "none", habit_area: area } : base);
     onClose();
   };
 
@@ -66,11 +70,13 @@ export function HabitScheduleSheet({
         <Pressable style={s.sheet}>
           <Display italic style={{ fontSize: 26, lineHeight: 30 }}>How often?</Display>
           <Text style={s.hint} numberOfLines={3}>
-            {name.trim() || "This habit"} — every day or certain days show in Today; a number of times shows on your Week to place{allowTimes ? "; no reminders: you pick it in your weekly 12W" : ""}.
+            {vitamin
+              ? `${name.trim() || "This vitamin"} — shows in Today on its days; a number of times: every day until you've ticked it that often.`
+              : `${name.trim() || "This habit"} — every day or certain days show in Today; a number of times shows on your Week to place${allowTimes ? "; no reminders: you pick it in your weekly 12W" : ""}.`}
           </Text>
 
           <View style={s.kinds}>
-            {KINDS.filter((k) => allowTimes || (k.kind !== "perWeek" && k.kind !== "none")).map((k) => (
+            {KINDS.filter((k) => (k.kind !== "perWeek" || allowTimes) && (k.kind !== "none" || (allowTimes && !vitamin))).map((k) => (
               <Pressable
                 key={k.kind}
                 onPress={() => setKind(k.kind)}
@@ -135,7 +141,7 @@ export function HabitScheduleSheet({
               ) : null}
               {openList === "period" ? (
                 <Options
-                  options={(["week", "month", "cycle"] as const).map((p) => ({ key: p, label: PERIOD_LABEL[p] }))}
+                  options={(vitamin ? (["week", "month"] as const) : (["week", "month", "cycle"] as const)).map((p) => ({ key: p, label: PERIOD_LABEL[p] }))}
                   selected={period}
                   onPick={(k) => {
                     setPeriod(k as HabitPeriod);
@@ -143,11 +149,13 @@ export function HabitScheduleSheet({
                   }}
                 />
               ) : null}
-              <Text style={s.small}>Any days. It shows on your Week as a reminder — drag it onto the days you do it.</Text>
+              <Text style={s.small}>
+                {vitamin ? "Any days. It shows in Today until you've ticked it that many times." : "Any days. It shows on your Week as a reminder — drag it onto the days you do it."}
+              </Text>
             </View>
           ) : null}
 
-          {allowTimes ? (
+          {allowTimes && !vitamin ? (
             <View style={{ gap: 6 }}>
               <Text style={s.label}>File under</Text>
               <View style={s.row}>
