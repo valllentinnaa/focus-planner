@@ -162,7 +162,7 @@ export function useCalendarOps() {
    * Send the user to Google to connect an account. Web: full-page redirect back to `path`.
    * `contacts` also asks for read-only contacts (Presents import).
    */
-  const connect = useCallback(async (opts?: { contacts?: boolean; path?: "settings" | "presents" | "today"; write?: boolean; email?: string }) => {
+  const connect = useCallback(async (opts?: { contacts?: boolean; path?: string; write?: boolean; email?: string }) => {
     const path = opts?.path ?? "settings";
     const returnTo = Platform.OS === "web" ? `${window.location.origin}/${path}` : Linking.createURL(path);
     const { url } = await call<{ url: string }>("auth-url", { returnTo, contacts: !!opts?.contacts, write: !!opts?.write, loginHint: opts?.email });
