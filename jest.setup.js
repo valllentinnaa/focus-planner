@@ -1,3 +1,7 @@
+// Tests always run in demo mode (the AsyncStorage fake database, no network) — even where a
+// Supabase config is set in the environment, as CI sets one for the web build.
+process.env.EXPO_PUBLIC_DEMO = "1";
+
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
 );
