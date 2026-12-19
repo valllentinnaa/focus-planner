@@ -191,7 +191,6 @@ export default function Welcome() {
                 <Text style={s.lead}>We can keep things calm: fewer menus, a shorter Today and soft colours you pick.</Text>
                 <Gold onPress={() => answer({ calm: true })}>Yes, keep it calm</Gold>
                 <GhostButton style={s.skip} onPress={() => answer({ calm: false })}>No, show me everything</GhostButton>
-                <Text style={[s.small, { textAlign: "center" }]}>We only remember that you like it calm.</Text>
               </>
             ) : null}
 
