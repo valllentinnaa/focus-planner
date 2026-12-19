@@ -227,10 +227,11 @@ export const PAGE_JS = String.raw`(() => {
   async function load() {
     try {
       const res = await fetch("/api/stats", { cache: "no-store" });
-      if (!res.ok) throw new Error(String(res.status));
-      render(await res.json());
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "Error " + res.status);
+      render(body);
     } catch (e) {
-      root.replaceChildren(el("div", { class: "err" }, "Couldn't load the numbers. Refresh to try again."));
+      root.replaceChildren(el("div", { class: "err" }, "Couldn't load the numbers: " + e.message));
       updated.textContent = "";
     }
   }

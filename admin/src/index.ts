@@ -59,19 +59,33 @@ export default {
 };
 
 async function stats(env: Env): Promise<Response> {
+  const missing = (["SUPABASE_URL", "SUPABASE_SECRET_KEY"] as const).filter((k) => !env[k]);
+  if (missing.length) {
+    console.error("admin_stats failed: missing", missing.join(", "));
+    return respond(JSON.stringify({ error: `Missing in Worker settings: ${missing.join(", ")}` }), 500, "application/json");
+  }
   const key = env.SUPABASE_SECRET_KEY;
   // New sb_secret_ keys go in `apikey` only; legacy service_role JWTs also go in Authorization.
   const headers: Record<string, string> = { apikey: key, "Content-Type": "application/json" };
   if (!key.startsWith("sb_secret_")) headers.Authorization = `Bearer ${key}`;
 
-  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/admin_stats`, {
-    method: "POST",
-    headers,
-    body: "{}",
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${env.SUPABASE_URL.replace(/\/+$/, "")}/rest/v1/rpc/admin_stats`, {
+      method: "POST",
+      headers,
+      body: "{}",
+    });
+  } catch (e) {
+    console.error("admin_stats failed: can't reach SUPABASE_URL", String(e));
+    return respond(JSON.stringify({ error: "Can't reach SUPABASE_URL — check it in Worker settings" }), 502, "application/json");
+  }
   if (!res.ok) {
     console.error("admin_stats failed", res.status, await res.text());
-    return respond(JSON.stringify({ error: "Couldn't load stats" }), 502, "application/json");
+    const hint = res.status === 401 || res.status === 403 ? "Supabase rejected the key — check SUPABASE_SECRET_KEY"
+      : res.status === 404 ? "admin_stats() not found — run the database migration"
+      : `Supabase error ${res.status}`;
+    return respond(JSON.stringify({ error: hint }), 502, "application/json");
   }
   return respond(await res.text(), 200, "application/json");
 }
