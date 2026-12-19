@@ -292,6 +292,8 @@ function PagesSection() {
           );
         })}
       </View>
+      <Toggle label="Keep it calm" value={settings.calm} onChange={(calm) => update({ calm })} />
+      <Hint>New features stay out of your way until you switch them on.</Hint>
       {menuCount > PHONE_MAX_EXTRA ? <Hint>{`Phones show Week + ${PHONE_MAX_EXTRA} at the bottom; the rest go under More.`}</Hint> : null}
     </View>
   );

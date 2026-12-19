@@ -1,36 +1,64 @@
-import { defaultTheme, onboardingProfile } from "./onboarding";
+import { SUGGESTED } from "./area-colors";
+import { chosenHabits, NO_ANSWERS, onboardingSetup, setupPages, stepsFor } from "./onboarding";
 
-const now = new Date("2026-11-21T20:00:00Z");
+const layout = { hidden: ["steps" as const], custom: [{ id: "a", label: "Mood", size: "short" as const }] };
 
-describe("defaultTheme", () => {
-  it("is dark for men, light for women and when not answered", () => {
-    expect(defaultTheme("man")).toBe("dark");
-    expect(defaultTheme("woman")).toBe("light");
-    expect(defaultTheme("undisclosed")).toBe("light");
-    expect(defaultTheme(null)).toBe("light");
+describe("stepsFor", () => {
+  it("asks for colours only after calm, and about the calendar last", () => {
+    expect(stepsFor({ calm: false }, true)).toEqual(["food", "presents", "name", "habits", "calm", "shared", "calendar", "done"]);
+    expect(stepsFor({ calm: true }, true)).toContain("colors");
+    expect(stepsFor({ calm: false }, false)).not.toContain("calendar");
   });
 });
 
-describe("onboardingProfile", () => {
-  it("always turns Today on and keeps 12W in the menu", () => {
-    const p = onboardingProfile({ name: "Val", gender: null, food: false, presents: false }, now);
-    expect(p.show_daily).toBe(true);
-    expect(p.menu_pages).toEqual(["quarter", "clipboard"]);
-    expect(p.onboarded_at).toBe("2026-11-21T20:00:00.000Z");
+describe("chosenHabits", () => {
+  it("keeps the list's order, then your own, without blanks or repeats", () => {
+    expect(chosenHabits(new Set(["Read", "Move my body"]), [" Piano ", "", "read"])).toEqual(["Move my body", "Read", "Piano"]);
+  });
+});
+
+describe("onboardingSetup", () => {
+  it("everything optional is off unless asked for", () => {
+    const x = onboardingSetup(NO_ANSWERS);
+    expect(x).toMatchObject({ food: false, presents: false, family: false, calm: false, habits: [], colors: null });
+    expect(x.menu).toEqual(["quarter", "clipboard"]);
+    expect(setupPages(x)).toEqual(["Today", "Week", "12 weeks"]);
   });
 
-  it("chosen extras are switched on and put in the main menu", () => {
-    const p = onboardingProfile({ name: "Val", gender: "woman", food: true, presents: true }, now);
-    expect(p).toMatchObject({ show_food: true, show_presents: true, gender: "woman" });
-    expect(p.menu_pages).toEqual(["quarter", "clipboard", "food", "presents"]);
+  it("chosen extras go into the main menu; Family stays under More", () => {
+    const x = onboardingSetup({ ...NO_ANSWERS, food: true, presents: true, shareFamily: true });
+    expect(x.menu).toEqual(["quarter", "clipboard", "food", "presents"]);
+    expect(x.family).toBe(true);
   });
 
-  it("declined extras are switched off", () => {
-    const p = onboardingProfile({ name: "", gender: "undisclosed", food: false, presents: true }, now);
-    expect(p).toMatchObject({ show_food: false, show_presents: true });
+  it("sharing the shopping list needs Food, so it switches it on", () => {
+    expect(onboardingSetup({ ...NO_ANSWERS, shareShopping: true }).food).toBe(true);
+  });
+
+  it("calm: a bare menu, a short Today and soft colours, keeping what they asked for", () => {
+    const x = onboardingSetup({ ...NO_ANSWERS, calm: true, food: true });
+    expect(x.menu).toEqual(["clipboard"]);
+    expect(x.food).toBe(true);
+    expect(x.colors).toEqual({ value: SUGGESTED, on: true });
+    expect(x.layout.hidden).toEqual(expect.arrayContaining(["sleep", "vitamins", "practices"]));
+    expect(x.layout.hidden).not.toContain("tasks");
+  });
+
+  it("calm with habits keeps Practices, where habits are ticked", () => {
+    expect(onboardingSetup({ ...NO_ANSWERS, calm: true, habits: ["Read"] }).layout.hidden).not.toContain("practices");
+  });
+
+  it("calm with no colours picked leaves them off", () => {
+    expect(onboardingSetup({ ...NO_ANSWERS, calm: true, colors: {} }).colors?.on).toBe(false);
+  });
+
+  it("running setup again keeps your own journal fields and choices", () => {
+    expect(onboardingSetup(NO_ANSWERS, { calm: false, layout }).layout).toEqual(layout);
+    expect(onboardingSetup({ ...NO_ANSWERS, calm: true }, { calm: false, layout }).layout.custom).toEqual(layout.custom);
+    expect(onboardingSetup(NO_ANSWERS, { calm: true, layout }).layout).toEqual({ ...layout, hidden: [] });
   });
 
   it("trims and caps the name to what the database allows", () => {
-    expect(onboardingProfile({ name: "  " + "x".repeat(100), gender: null, food: false, presents: false }, now).display_name).toHaveLength(80);
+    expect(onboardingSetup({ ...NO_ANSWERS, name: "  " + "x".repeat(100) }).name).toHaveLength(80);
   });
 });

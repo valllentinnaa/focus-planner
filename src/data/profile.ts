@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { DEFAULT_MENU, MENU_PAGES, type MenuPage } from "@/lib/menu";
-import { onboardingProfile, type Answers } from "@/lib/onboarding";
+import { mondayOf, toISO } from "@/lib/dates";
+import { onboardingSetup, type Answers } from "@/lib/onboarding";
 import { parseLayout, type DailyLayout } from "@/lib/daily-layout";
 import { parseFoodLayout, type FoodLayout } from "@/lib/food-layout";
 import { parseAreaColors, type AreaColors } from "@/lib/area-colors";
@@ -10,7 +11,7 @@ import { rawDb } from "@/lib/supabase";
 import { useUserId } from "./auth";
 import { saveRow, useDocument } from "./document";
 
-export type Settings = { ownerName: string; showDaily: boolean; showFood: boolean; showPresents: boolean; showFamily: boolean; menuPages: MenuPage[]; gender: string | null; onboarded: boolean; showClipboard: boolean; dailyLayout: DailyLayout; foodLayout: FoodLayout; areaColors: AreaColors; showAreaColors: boolean; weeklyPlanning: boolean; habitsAuto: boolean; clipboardReviewAsked: string | null; trackWater: boolean; trackBowel: boolean; glassMl: number; waterUnit: WaterUnit };
+export type Settings = { ownerName: string; showDaily: boolean; showFood: boolean; showPresents: boolean; showFamily: boolean; calm: boolean; menuPages: MenuPage[]; gender: string | null; onboarded: boolean; showClipboard: boolean; dailyLayout: DailyLayout; foodLayout: FoodLayout; areaColors: AreaColors; showAreaColors: boolean; weeklyPlanning: boolean; habitsAuto: boolean; clipboardReviewAsked: string | null; trackWater: boolean; trackBowel: boolean; glassMl: number; waterUnit: WaterUnit };
 
 export function useSettings() {
   const userId = useUserId() ?? "";
@@ -26,6 +27,7 @@ export function useSettings() {
       showFood: r?.show_food ?? true,
       showPresents: r?.show_presents ?? true,
       showFamily: r?.show_family ?? false,
+      calm: r?.calm_mode ?? false,
       showClipboard: r?.show_clipboard ?? true,
       menuPages: (r?.menu_pages ?? DEFAULT_MENU).filter((p): p is MenuPage => (MENU_PAGES as string[]).includes(p)),
       gender: r?.gender ?? null,
@@ -43,21 +45,38 @@ export function useSettings() {
       // No row yet (still loading) counts as onboarded, so nobody is bounced to setup by mistake.
       onboarded: r ? r.onboarded_at != null : true,
     }),
-    toRow: (s) => ({ display_name: s.ownerName, show_daily: s.showDaily, show_food: s.showFood, show_presents: s.showPresents, show_family: s.showFamily, show_clipboard: s.showClipboard, menu_pages: s.menuPages, gender: s.gender, daily_layout: s.dailyLayout, food_layout: s.foodLayout, area_colors: s.areaColors, show_area_colors: s.showAreaColors, weekly_planning: s.weeklyPlanning, habits_auto: s.habitsAuto, clipboard_review_asked: s.clipboardReviewAsked, track_water: s.trackWater, track_bowel: s.trackBowel, glass_ml: s.glassMl, water_unit: s.waterUnit }),
+    toRow: (s) => ({ display_name: s.ownerName, show_daily: s.showDaily, show_food: s.showFood, show_presents: s.showPresents, show_family: s.showFamily, calm_mode: s.calm, show_clipboard: s.showClipboard, menu_pages: s.menuPages, gender: s.gender, daily_layout: s.dailyLayout, food_layout: s.foodLayout, area_colors: s.areaColors, show_area_colors: s.showAreaColors, weekly_planning: s.weeklyPlanning, habits_auto: s.habitsAuto, clipboard_review_asked: s.clipboardReviewAsked, track_water: s.trackWater, track_bowel: s.trackBowel, glass_ml: s.glassMl, water_unit: s.waterUnit }),
   });
   return { settings: d.doc, update: d.patch, loading: d.loading, saveError: d.error };
 }
 
-/** Save the setup answers in one write and update the cached profile, so the app opens at once. */
+/** Save the setup answers (one transaction on the server) and update the cached profile, so the app opens at once. */
 export function useFinishOnboarding() {
   const userId = useUserId() ?? "";
   const qc = useQueryClient();
+  const { settings } = useSettings();
   return useCallback(
     async (answers: Answers) => {
-      const row = await saveRow(rawDb, { table: "profiles", keyColumn: "id", keyValue: userId, columns: onboardingProfile(answers), updateOnly: true });
-      qc.setQueryData(["profiles", userId, userId], row);
+      const x = onboardingSetup(answers, { calm: settings.calm, layout: settings.dailyLayout });
+      const { data, error } = await rawDb.rpc("finish_onboarding", {
+        p_name: x.name,
+        p_show_food: x.food,
+        p_show_presents: x.presents,
+        p_show_family: x.family,
+        p_calm: x.calm,
+        p_menu_pages: x.menu,
+        p_daily_layout: x.layout,
+        p_area_colors: x.colors?.value ?? settings.areaColors,
+        p_show_area_colors: x.colors?.on ?? settings.showAreaColors,
+        p_habits: x.habits,
+        p_week: toISO(mondayOf(new Date())),
+      });
+      if (error) throw error;
+      qc.setQueryData(["profiles", userId, userId], data);
+      // The habits may have opened the first 12W.
+      if (x.habits.length) await Promise.all([qc.invalidateQueries({ queryKey: ["quarters"] }), qc.invalidateQueries({ queryKey: ["goals"] })]);
     },
-    [qc, userId],
+    [qc, userId, settings],
   );
 }
 

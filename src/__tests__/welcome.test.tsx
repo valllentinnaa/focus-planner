@@ -1,0 +1,65 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import Welcome from "@/app/welcome";
+import { renderScreen } from "./test-utils";
+
+const mockFinish = jest.fn();
+const mockConnect = jest.fn();
+const mockReplace = jest.fn();
+jest.mock("expo-router", () => ({ useRouter: () => ({ replace: mockReplace }) }));
+jest.mock("@/data/profile", () => ({ useFinishOnboarding: () => mockFinish }));
+jest.mock("@/data/calendar", () => ({ calendarAvailable: true, useCalendarOps: () => ({ connect: mockConnect }) }));
+jest.mock("@/data/circles", () => ({ circlesAvailable: false }));
+jest.mock("@/data/connections", () => ({ useProfileLink: jest.fn(), profileUrl: jest.fn(), sharingErrorText: jest.fn() }));
+jest.mock("@/components/share-profile", () => ({ shareInvite: jest.fn() }));
+
+const press = (t: string) => fireEvent.press(screen.getByText(t));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockFinish.mockResolvedValue(undefined);
+  mockConnect.mockResolvedValue(undefined);
+});
+
+describe("All about you", () => {
+  test("saying no to everything leaves the extras off and never asks for colours", async () => {
+    await renderScreen(<Welcome />);
+    await press("Not now"); // food
+    await press("Not now"); // presents
+    await press("Skip"); // name
+    await press("Not now"); // habits
+    await press("No, show me everything");
+    expect(screen.queryByText("Pick your colours.")).toBeNull();
+    await press("Just me for now");
+    await press("Not now"); // calendar
+    await press("Start planning");
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/"));
+    expect(mockFinish.mock.calls[0][0]).toMatchObject({ food: false, presents: false, habits: [], calm: false, shareShopping: false, shareFamily: false });
+  });
+
+  test("calm, habits and a shared list; answers are saved before going to Google", async () => {
+    await renderScreen(<Welcome />);
+    await press("Yes, please");
+    await press("Yes, I do");
+    await fireEvent.changeText(screen.getByPlaceholderText("Your name"), "Val");
+    await press("That's me");
+    await press("Read");
+    await fireEvent.changeText(screen.getByLabelText("Your own habit"), "Piano");
+    await press("Track 2 habits");
+    await press("Yes, keep it calm");
+    await press("Looks good");
+    await press("Family to-dos");
+    await press("Continue");
+    await press("Connect it now");
+    await waitFor(() => expect(mockConnect).toHaveBeenCalled());
+    expect(mockFinish.mock.calls[0][0]).toMatchObject({ food: true, presents: true, name: "Val", habits: ["Read", "Piano"], calm: true, shareFamily: true });
+    expect(mockFinish.mock.invocationCallOrder[0]).toBeLessThan(mockConnect.mock.invocationCallOrder[0]!);
+  });
+
+  test("if saving fails, it says so and doesn't leave for Google", async () => {
+    mockFinish.mockRejectedValue(new Error("offline"));
+    await renderScreen(<Welcome />);
+    for (const t of ["Not now", "Not now", "Skip", "Not now", "No, show me everything", "Just me for now", "Connect it now"]) await press(t);
+    await waitFor(() => expect(screen.getByText("offline")).toBeTruthy());
+    expect(mockConnect).not.toHaveBeenCalled();
+  });
+});

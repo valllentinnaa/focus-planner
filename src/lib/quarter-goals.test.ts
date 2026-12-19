@@ -58,6 +58,12 @@ describe("newWeekPromptOpen", () => {
     expect(newWeekPromptOpen({ ...base, loading: true })).toBe(false);
     expect(newWeekPromptOpen({ ...base, goals: [] })).toBe(false);
   });
+  it("stays closed when there are only habits and they're automatic", () => {
+    const habit = { ...(goal as object), area: "habits" } as never;
+    expect(newWeekPromptOpen({ ...base, goals: [habit], habitsAuto: true })).toBe(false);
+    expect(newWeekPromptOpen({ ...base, goals: [habit], habitsAuto: false })).toBe(true);
+    expect(newWeekPromptOpen({ ...base, goals: [habit, goal], habitsAuto: true })).toBe(true);
+  });
 });
 
 describe("postponed goals", () => {
