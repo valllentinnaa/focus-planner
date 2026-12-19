@@ -21,18 +21,17 @@ no emails, names or user content.
    - After saving, copy the **Application Audience (AUD) Tag**, and your team domain
      (Zero Trust → Settings → Custom pages, looks like `yourteam.cloudflareaccess.com`).
 
-3. **Fill in `admin/wrangler.toml`** `[vars]`: `SUPABASE_URL`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`.
-   These aren't secret.
+3. **Create the Worker** (Workers & Pages → Create → Import a repository → `focus-planner`)
+   - Project name: `focus-planner-admin`
+   - Root directory: `admin`
+   - Deploy command: `npx wrangler deploy`
+   - It builds from `main`, and attaches `admin.focus-planner.app` itself.
 
-4. **Deploy** (the Supabase secret key is from Supabase → Project Settings → API Keys → Secret keys):
-
-   ```bash
-   cd ~/focus-planner/admin && npm install
-   cd ~/focus-planner/admin && npx wrangler secret put SUPABASE_SECRET_KEY
-   cd ~/focus-planner/admin && npx wrangler deploy
-   ```
-
-   `wrangler deploy` also attaches the `admin.focus-planner.app` custom domain.
+4. **Add variables** (the Worker → Settings → Variables and Secrets), then redeploy:
+   - `SUPABASE_URL` (text) — Supabase → Project Settings → API
+   - `ACCESS_TEAM_DOMAIN` (text) — e.g. `yourteam.cloudflareaccess.com`
+   - `ACCESS_AUD` (text) — the Access app's AUD tag
+   - `SUPABASE_SECRET_KEY` (secret) — Supabase → Project Settings → API Keys → Secret keys
 
 Open https://admin.focus-planner.app, enter your email, type the code you're sent — done.
 

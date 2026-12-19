@@ -8,10 +8,13 @@ workers_dev = false
 preview_urls = false
 routes = [{ pattern = "admin.focus-planner.app", custom_domain = true }]
 
+# Keep variables and secrets set in the Cloudflare dashboard across deploys.
+keep_vars = true
+
 [vars]
-SUPABASE_URL = "https://YOUR-PROJECT-REF.supabase.co"
-ACCESS_TEAM_DOMAIN = "YOUR-TEAM.cloudflareaccess.com"
-ACCESS_AUD = "PASTE-ACCESS-AUD-TAG"
 ADMIN_EMAILS = "val@coddess.online"
-# Secret (set with `npx wrangler secret put SUPABASE_SECRET_KEY`, never committed):
-#   SUPABASE_SECRET_KEY
+# Set in the dashboard (Worker → Settings → Variables and Secrets):
+#   SUPABASE_URL        text    https://<ref>.supabase.co
+#   ACCESS_TEAM_DOMAIN  text    <team>.cloudflareaccess.com
+#   ACCESS_AUD          text    the Access app's AUD tag
+#   SUPABASE_SECRET_KEY secret  sb_secret_…
