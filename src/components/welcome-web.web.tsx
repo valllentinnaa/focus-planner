@@ -11,10 +11,6 @@ export type { WebWelcomeProps };
 
 const EXIT_MS = 350;
 
-// Subtle paper grain (SVG noise), multiplied over the cream background in light mode only.
-const PAPER = `url("data:image/svg+xml,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0.55  0 0 0 0 0.5  0 0 0 0 0.42  0 0 0 0.55 0"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>',
-)}")`;
 
 const CSS = `
 .fpw { position: fixed; inset: 0; min-height: 100svh; display: grid; place-items: center; overflow: hidden; padding: 88px 28px;
@@ -34,8 +30,8 @@ const CSS = `
   --fpw-button: oklch(0.78 0.052 88); --fpw-button-fg: oklch(0.24 0.02 86); } }
 
 /* Paper (light mode only): the photographed paper texture, multiplied at 30%. */
-.fpw-paper { position: absolute; inset: 0; pointer-events: none; background-image: url("/welcome-paper.webp"), ${PAPER};
-  background-size: cover, auto; background-position: center; opacity: 0.3; mix-blend-mode: multiply; }
+.fpw-paper { position: absolute; inset: 0; pointer-events: none; background-image: url("/welcome-paper.webp");
+  background-size: cover; background-position: center; opacity: 0.3; mix-blend-mode: multiply; }
 :root[data-theme="dark"] .fpw-paper { display: none; }
 @media (prefers-color-scheme: dark) { :root[data-theme="system"] .fpw-paper { display: none; } }
 
