@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { fonts } from "@/theme/tokens";
 import { getThemePref, resolveTheme, setThemePref } from "@/theme/theme";
+import { openingLoaderGone } from "@/lib/opening-loader";
 import type { WebWelcomeProps } from "./welcome-web";
 
 export type { WebWelcomeProps };
@@ -42,7 +43,9 @@ const CSS = `
 .fpw-exit[data-exiting="1"] { opacity: 0; transform: translateY(-8px); }
 
 /* 1 · staggered reveal */
-.fpw-r { animation: fpw-reveal 1.2s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--d, 0ms); }
+.fpw-r { animation: fpw-reveal 1.2s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--d, 0ms); animation-play-state: paused; }
+/* held (soft and hidden) until the oyster loader has gone, so you actually see it */
+.fpw[data-ready="1"] .fpw-r { animation-play-state: running; }
 @keyframes fpw-reveal { from { opacity: 0; transform: translateY(14px); filter: blur(7px); } to { opacity: 1; transform: translateY(0); filter: blur(0); } }
 
 .fpw-brand { font-family: ${fonts.display}; font-size: 30px; line-height: 1.2; color: var(--fp-ink); margin: 0 0 32px; }
@@ -111,6 +114,17 @@ const isDarkNow = () =>
 
 export function WebWelcome({ onStart, onSignIn }: WebWelcomeProps) {
   const [exiting, setExiting] = useState(false);
+  // The blur-in waits for the oyster loader to fade out (it covers the screen until then).
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void openingLoaderGone.then(() => live && setReady(true));
+    const fallback = setTimeout(() => live && setReady(true), 6000); // never stay hidden
+    return () => {
+      live = false;
+      clearTimeout(fallback);
+    };
+  }, []);
   const [dark, setDark] = useState(isDarkNow);
 
   useEffect(() => {
@@ -137,7 +151,7 @@ export function WebWelcome({ onStart, onSignIn }: WebWelcomeProps) {
   };
 
   return (
-    <div className="fpw">
+    <div className="fpw" data-ready={ready ? "1" : "0"}>
       <div className="fpw-paper" aria-hidden />
       <div className="fpw-light" aria-hidden />
       <button type="button" className="fpw-theme" onClick={toggleTheme} aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}>
