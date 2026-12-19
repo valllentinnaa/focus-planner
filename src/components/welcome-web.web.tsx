@@ -83,6 +83,10 @@ const CSS = `
 /* three short still marks at the bottom */
 .fpw-bottom { position: absolute; bottom: 32px; left: 50%; transform: translateX(-50%); display: flex; gap: 7px; align-items: center; }
 .fpw-bottom span { height: 1px; width: 20px; background: var(--fp-rule); }
+/* Privacy / Terms (Google's review and the app stores need them reachable from the home page) */
+.fpw-legal { position: absolute; bottom: 12px; right: 20px; display: flex; gap: 14px; font-family: ${fonts.sans}; font-size: 11px; }
+.fpw-legal a { color: var(--fp-mutedForeground); text-decoration: none; }
+.fpw-legal a:hover { color: var(--fp-ink); text-decoration: underline; text-underline-offset: 3px; }
 
 @media (max-width: 639px) { .fpw-content { max-width: 390px; } .fpw-h { font-size: 58px; } .fpw-brand { font-size: 26px; margin-bottom: 28px; } .fpw-copy { font-size: 14px; } }
 @media (max-width: 359px) { .fpw-h { font-size: 48px; } }
@@ -193,6 +197,10 @@ export function WebWelcome({ onStart, onSignIn }: WebWelcomeProps) {
           </div>
         </div>
       </main>
+      <nav className="fpw-legal" aria-label="Legal">
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+      </nav>
       <div className="fpw-bottom" aria-hidden>
         <span />
         <span />

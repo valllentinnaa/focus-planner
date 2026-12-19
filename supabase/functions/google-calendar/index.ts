@@ -48,7 +48,11 @@ function serviceKey() {
 const admin = (): SupabaseClient =>
   createClient(env("SUPABASE_URL"), serviceKey(), { auth: { persistSession: false, autoRefreshToken: false } });
 
-const callbackUrl = () => `${env("SUPABASE_URL")}/functions/v1/google-calendar/callback`;
+// Where Google sends you back after you allow access. GOOGLE_REDIRECT_URI points it at our own
+// domain (https://focus-planner.app/oauth/google/callback — the web app's worker passes it on to
+// this function), which Google can verify we own; without it, this function's Supabase address.
+// Must be listed under the OAuth client's "Authorized redirect URIs" in Google Cloud.
+const callbackUrl = () => Deno.env.get("GOOGLE_REDIRECT_URI") || `${env("SUPABASE_URL")}/functions/v1/google-calendar/callback`;
 
 // ---------- crypto (one secret → separate AES and HMAC keys via HKDF) ----------
 const enc = new TextEncoder();
