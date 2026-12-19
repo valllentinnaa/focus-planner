@@ -1,5 +1,6 @@
 import { Redirect, Stack, useRouter } from "expo-router";
 import { useEffect } from "react";
+import { View } from "react-native";
 import { takePendingLink } from "@/data/circles";
 import { useSettings } from "@/data/profile";
 import { colors } from "@/theme/tokens";
@@ -29,8 +30,12 @@ export default function AppLayout() {
     if (ready) preloadPages();
   }, [ready]);
 
+  // Don't show any page until we know whether this account has been set up: otherwise a brand-new
+  // account sees the Week for a moment before the setup questions. (Returning users have the
+  // profile cached, so this is instant for them.)
+  if (loading) return <View style={{ flex: 1, backgroundColor: colors.paper }} />;
   // New account: first-run setup before the planner.
-  if (!loading && !settings.onboarded) return <Redirect href="/welcome" />;
+  if (!settings.onboarded) return <Redirect href="/welcome" />;
 
   return (
     <Stack
