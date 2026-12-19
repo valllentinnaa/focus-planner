@@ -104,6 +104,9 @@ function RootStack() {
       <Stack.Screen name="w/[token]" />
       <Stack.Screen name="join/[token]" />
       <Stack.Screen name="u/[token]" />
+      {/* Privacy policy and terms: public (Google and app stores link to them). */}
+      <Stack.Screen name="privacy" />
+      <Stack.Screen name="terms" />
     </Stack>
   );
 }
