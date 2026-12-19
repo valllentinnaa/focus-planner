@@ -18,6 +18,7 @@ import { GENDERS } from "@/lib/onboarding";
 import { Column, Columns, Hint, PageTitle, Screen } from "@/components/screen";
 import { ShareProfileSection } from "@/components/share-profile";
 import { MyBirthdaySection } from "@/components/my-birthday";
+import { DeleteAccount } from "@/components/delete-account";
 import { Body, GhostButton, OutlineButton, RuleInput, SectionLabel } from "@/components/ui";
 import { shareInUrl, shareKeyAvailable, useShareKey } from "@/data/share-key";
 import { SHORTCUT_URL } from "@/lib/share-shortcut";
@@ -70,10 +71,21 @@ export default function SettingsScreen() {
               Reset demo data
             </GhostButton>
           ) : (
-            <GhostButton onPress={() => supabase.auth.signOut()} style={{ marginTop: space.sm }}>
-              Sign out
-            </GhostButton>
+            <>
+              <GhostButton onPress={() => supabase.auth.signOut()} style={{ marginTop: space.sm }}>
+                Sign out
+              </GhostButton>
+              <DeleteAccount />
+            </>
           )}
+          <View style={{ flexDirection: "row", gap: space.md, marginTop: space.sm }}>
+            <Link href="/privacy" asChild>
+              <GhostButton>Privacy</GhostButton>
+            </Link>
+            <Link href="/terms" asChild>
+              <GhostButton>Terms</GhostButton>
+            </Link>
+          </View>
         </View>
 
         <RunSetupAgain />
