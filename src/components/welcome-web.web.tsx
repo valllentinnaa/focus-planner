@@ -197,7 +197,8 @@ export function WebWelcome({ onStart, onSignIn }: WebWelcomeProps) {
           </div>
         </div>
       </main>
-      <nav className="fpw-legal" aria-label="Legal">
+      <nav className="fpw-legal" aria-label="About and legal">
+        <a href="/about">About</a>
         <a href="/privacy">Privacy</a>
         <a href="/terms">Terms</a>
       </nav>

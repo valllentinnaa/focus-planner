@@ -1,0 +1,173 @@
+{
+  "CONTACT_EMAIL": "val@coddess.online",
+  "COMPANY": "Coddess (coddess.online)",
+  "PRIVACY": {
+    "title": "Privacy policy",
+    "updated": "19 December 2026",
+    "intro": "Focus Planner is a personal planner for your week, day and 12-week goals, made by Coddess (coddess.online), based in Bulgaria (EU). We are the controller of your personal data. This policy explains what data the app collects, how it is used, who it is shared with, how long it is kept and how to delete it. Questions: val@coddess.online.",
+    "sections": [
+      {
+        "heading": "What we collect",
+        "paragraphs": [
+          "Account data: your email address and password (the password is stored only as a secure hash by our sign-in provider).",
+          "Planner content you enter: your name, optional gender and birthday, weekly and daily plans, tasks, 12-week goals, journal entries, habits, meals, shopping and cooking lists, people you add and their birthdays, gift ideas, wishlists, voice notes and images you upload, and — only if you switch them on — water and bowel tracking.",
+          "Settings and your answers to the first-run setup questions, so the app is set up the way you chose.",
+          "We do not collect your location, contacts, calendar or any other device data unless you connect Google as described below. We do not use analytics, advertising or tracking tools."
+        ]
+      },
+      {
+        "heading": "Google user data",
+        "paragraphs": [
+          "Connecting a Google account is optional. If you do, Focus Planner asks Google only for what each feature needs:",
+          "Google Calendar, read-only (calendar.readonly): we read the list of your calendars and the events in the dates you are looking at, to show them in your Day, Week and Month views. Events are fetched when you open the planner and cached on your device so it loads quickly. On our servers we keep only your calendar list (name, colour, whether you turned it on) and the IDs of events you hide or give a life area to — not event titles, times, guests or descriptions.",
+          "Google Calendar events (calendar.events) — only if you turn on \"Allow adding & deleting events\" for that account: we create an event when you add one from the planner, and delete an event when you choose to delete it. The app always asks you to confirm first. We never change events on our own.",
+          "Google Contacts, read-only (contacts.readonly) — only if you choose \"Import contacts\" in Presents: we read your contacts' names and birthdays, show them to you, and save only the people you pick, so their birthdays appear in your planner. Nothing else from your contacts is read or kept.",
+          "Your Google access tokens are stored encrypted on our server, are never sent to your device, and are used only to do the above. Disconnecting an account in Settings revokes our access at Google and deletes the tokens and the saved calendar list.",
+          "Focus Planner's use and transfer to any other app of information received from Google APIs will adhere to the Google API Services User Data Policy, including the Limited Use requirements. We do not sell Google user data, use it for advertising, use it to train AI or machine-learning models, or let people read it — except with your permission for support, for security, or when the law requires it."
+        ]
+      },
+      {
+        "heading": "How we use your data",
+        "paragraphs": [
+          "Only to provide the planner to you: to store your content, show it back to you on your devices, and share it with the friends you choose. Legal basis: performing our agreement with you, and our legitimate interest in keeping the service secure. We do not sell or rent your data, and we do not use it for advertising."
+        ]
+      },
+      {
+        "heading": "Who we share it with",
+        "paragraphs": [
+          "Supabase — our database, sign-in and private file storage, hosted in the European Union.",
+          "Cloudflare — hosts the web app.",
+          "Google — only for the accounts you connect, as described above.",
+          "Friends you choose — only what you share with them, such as your wishlist, a shared shopping list or your birthday. A wishlist link you turn on can be opened by anyone who has the link; you can turn it off at any time.",
+          "Authorities — only if the law requires it."
+        ]
+      },
+      {
+        "heading": "On your device",
+        "paragraphs": [
+          "The app keeps your sign-in session, settings such as the theme, and a copy of recent data (including cached calendar events) in your browser or phone so it opens quickly. Signing out clears it. We don't use advertising or tracking cookies."
+        ]
+      },
+      {
+        "heading": "How long we keep it, and deleting it",
+        "paragraphs": [
+          "We keep your data while you have an account. You can delete any item in the app at any time. To delete everything, use Settings → Account → Delete account: your data and files are deleted immediately and our Google access is revoked. Copies in our provider's backups are removed within 30 days. You can also ask us by email."
+        ]
+      },
+      {
+        "heading": "Your rights",
+        "paragraphs": [
+          "Under the GDPR you can access, correct, export, restrict or delete your data, and object to how we use it. Write to val@coddess.online and we'll answer within one month. You can also complain to the Bulgarian Commission for Personal Data Protection (cpdp.bg) or your local data protection authority."
+        ]
+      },
+      {
+        "heading": "Security",
+        "paragraphs": [
+          "All traffic is encrypted (HTTPS). The database only lets each account reach its own data, uploaded files are private, and Google tokens are encrypted. If a security problem affects your data, we will tell you."
+        ]
+      },
+      {
+        "heading": "Children",
+        "paragraphs": [
+          "Focus Planner is not meant for anyone under 16."
+        ]
+      },
+      {
+        "heading": "Changes",
+        "paragraphs": [
+          "If we change this policy, we'll update the date above and tell you in the app if the change is important."
+        ]
+      }
+    ]
+  },
+  "TERMS": {
+    "title": "Terms of service",
+    "updated": "19 December 2026",
+    "intro": "These terms are between you and Coddess (coddess.online), the maker of Focus Planner. By using the app you agree to them. Questions: val@coddess.online.",
+    "sections": [
+      {
+        "heading": "Your account",
+        "paragraphs": [
+          "You need to be 16 or older. Keep your password safe; you're responsible for what happens in your account. You can delete your account any time in Settings."
+        ]
+      },
+      {
+        "heading": "Your content",
+        "paragraphs": [
+          "What you put in Focus Planner stays yours. You give us permission only to store it, show it to you and to the people you choose to share it with, and back it up — nothing else. Our privacy policy explains how we handle it."
+        ]
+      },
+      {
+        "heading": "Using it fairly",
+        "paragraphs": [
+          "Don't use the app to break the law, to harass anyone, to share things you have no right to share, or to try to get into other people's data or disrupt the service."
+        ]
+      },
+      {
+        "heading": "Google accounts",
+        "paragraphs": [
+          "If you connect Google Calendar or contacts, Google's own terms also apply to your Google account. Adding or deleting events from the planner changes your Google Calendar — the app always asks you first."
+        ]
+      },
+      {
+        "heading": "Price",
+        "paragraphs": [
+          "Focus Planner is free for now. If we introduce paid plans, we'll tell you in advance and you'll choose whether to pay; anything you've already made stays yours."
+        ]
+      },
+      {
+        "heading": "Changes and availability",
+        "paragraphs": [
+          "We keep improving the app, so features can change. We aim to keep it running smoothly but can't promise it will never be down or lose something — keep your own copy of anything you can't afford to lose. We may suspend accounts that break these terms."
+        ]
+      },
+      {
+        "heading": "Liability",
+        "paragraphs": [
+          "The app is provided as it is. As far as the law allows, we aren't liable for indirect losses, or for losses from your use of the app beyond what you've paid us in the last 12 months. Nothing here limits rights you have as a consumer under the law."
+        ]
+      },
+      {
+        "heading": "Law",
+        "paragraphs": [
+          "Bulgarian law applies, without taking away the consumer protections of the country you live in."
+        ]
+      },
+      {
+        "heading": "Changes to these terms",
+        "paragraphs": [
+          "If we change these terms we'll update the date above and tell you in the app if the change is important."
+        ]
+      }
+    ]
+  },
+  "ABOUT": {
+    "title": "Focus Planner",
+    "updated": "",
+    "intro": "Be on top of your life. Focus Planner is a calm personal planner that helps you plan your week, your day and 12-week goals in one place — organisation that's actually simple.",
+    "sections": [
+      {
+        "heading": "What it does",
+        "paragraphs": [
+          "Week: plan each day of the week, set a weekly focus and see personal life, work life and personal development side by side.",
+          "Today: a daily journal with your plan, focus of the day, habits and notes.",
+          "12 weeks: set goals for the quarter, break them into steps and track habits.",
+          "Food, Presents and a Clipboard for everything else: meal plans and shopping lists, birthdays, gift ideas and wishlists you can share with friends, and a place to drop ideas, links, images and voice notes.",
+          "Google Calendar (optional): connect your Google account to see your events in your planner, and — if you allow it — add or delete events from the planner. Optionally import contacts' birthdays into Presents."
+        ]
+      },
+      {
+        "heading": "Your data",
+        "paragraphs": [
+          "Your planner is private to you and stored in the EU. We don't show ads or sell data. Read the privacy policy for exactly what we keep and how Google data is used."
+        ]
+      },
+      {
+        "heading": "Contact",
+        "paragraphs": [
+          "Made by Coddess (coddess.online), Bulgaria. Email val@coddess.online."
+        ]
+      }
+    ]
+  }
+}

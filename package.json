@@ -15,7 +15,7 @@
     "export:web": "expo export --platform web",
     "db:push": "supabase db push",
     "db:reset": "supabase db reset",
-    "build:web": "EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH=1 EXPO_UNSTABLE_TREE_SHAKING=1 expo export -p web && node scripts/pwa-head.mjs"
+    "build:web": "EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH=1 EXPO_UNSTABLE_TREE_SHAKING=1 expo export -p web && node scripts/pwa-head.mjs && node scripts/static-pages.mjs"
   },
   "jest": {
     "preset": "jest-expo",
