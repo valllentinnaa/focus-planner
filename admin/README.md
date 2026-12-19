@@ -29,8 +29,6 @@ no emails, names or user content.
 
 4. **Add variables** (the Worker → Settings → Variables and Secrets), then redeploy:
    - `SUPABASE_URL` (text) — Supabase → Project Settings → API
-   - `ACCESS_TEAM_DOMAIN` (text) — e.g. `yourteam.cloudflareaccess.com`
-   - `ACCESS_AUD` (text) — the Access app's AUD tag
    - `SUPABASE_SECRET_KEY` (secret) — Supabase → Project Settings → API Keys → Secret keys
 
 Open https://admin.focus-planner.app, enter your email, type the code you're sent — done.

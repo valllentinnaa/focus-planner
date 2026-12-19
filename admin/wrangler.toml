@@ -13,8 +13,8 @@ keep_vars = true
 
 [vars]
 ADMIN_EMAILS = "val@coddess.online"
+ACCESS_TEAM_DOMAIN = "rapid-wave-ed72.cloudflareaccess.com"
+ACCESS_AUD = "1eccd8774885b46a5ed82152255cfe5c94f89a66df2c9bc8652ef30915d3faa9"
 # Set in the dashboard (Worker → Settings → Variables and Secrets):
 #   SUPABASE_URL        text    https://<ref>.supabase.co
-#   ACCESS_TEAM_DOMAIN  text    <team>.cloudflareaccess.com
-#   ACCESS_AUD          text    the Access app's AUD tag
 #   SUPABASE_SECRET_KEY secret  sb_secret_…
