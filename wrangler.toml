@@ -6,8 +6,10 @@ main = "worker/index.ts"
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-# The worker only handles Google's sign-in return; every other request is served as a file first.
-run_worker_first = ["/oauth/*"]
+# Every request goes through the worker (it hands everything but Google's sign-in return straight to
+# the static files). A path list here needs a newer wrangler than Cloudflare's build may use; with it
+# ignored, the app's page fallback would answer /oauth/google/callback before the worker could.
+run_worker_first = true
 
 [vars]
 SUPABASE_FUNCTIONS = "https://pjwzinuovoconxkwslnq.supabase.co/functions/v1"
