@@ -99,6 +99,17 @@ export default function SettingsScreen() {
             <Text style={s.navArrow}>›</Text>
           </Pressable>
         </Link>
+        {settings.showFood ? (
+                <Link href="/food-settings" asChild>
+          <Pressable style={s.navRow} accessibilityRole="link">
+            <View style={{ flex: 1 }}>
+              <SectionLabel>Food page</SectionLabel>
+              <Text style={s.navHint}>Shopping list, cooking list and cooking schedule</Text>
+            </View>
+            <Text style={s.navArrow}>›</Text>
+          </Pressable>
+        </Link>
+        ) : null}
 
         <GoogleCalendarSection />
 

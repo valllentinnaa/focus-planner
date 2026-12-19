@@ -24,6 +24,7 @@ export type ProfileRow = {
   onboarded_at: string | null;
   show_clipboard: boolean;
   daily_layout?: unknown;
+  food_layout?: unknown;
   birth_month?: number | null;
   birth_day?: number | null;
   birth_year?: number | null;
