@@ -18,6 +18,12 @@ export default {
       if (type) headers.set("content-type", type);
       return new Response(res.body, { status: res.status, headers });
     }
-    return env.ASSETS.fetch(req);
+    const res = await env.ASSETS.fetch(req);
+    // A code file from an older deploy: answer "not found", not the app page (which the browser
+    // would try to run as code). The page then reloads itself onto the new version.
+    if (url.pathname.startsWith("/_expo/") && (res.headers.get("content-type") ?? "").includes("text/html")) {
+      return new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
+    }
+    return res;
   },
 };
