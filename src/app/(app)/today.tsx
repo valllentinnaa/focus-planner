@@ -252,8 +252,6 @@ export default function TodayScreen() {
               onPrev={() => goTo(toISO(addDays(date, -1)))}
               onNext={() => goTo(toISO(addDays(date, 1)))}
               onPick={goTo}
-              // "Today" only when you're looking at another day.
-              onToday={iso === toISO(new Date()) ? undefined : () => goTo(toISO(new Date()))}
             />
             <View style={s.dots}>
               {Array.from({ length: 7 }, (_, i) => {
