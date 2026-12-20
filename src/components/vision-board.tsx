@@ -1,7 +1,8 @@
-// The 12W vision board: hidden until you add something. Images and short words in a grid; tap an
-// image to see it large. Sits above "Next Q notes".
+// The 12W vision board: hidden until you add something. Once it has pictures it sits on the page as
+// a framed collage (pinned prints, slightly tilted, words on little cards) — tap a picture to see it
+// large. "Edit" turns it into the grid where you add and remove things.
 import { useState } from "react";
-import { Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { X } from "lucide-react-native";
 import { useVisionBoard, useVisionImageUrls } from "@/data/vision";
 import { canPickFiles, pickImages } from "@/lib/pick-file";
@@ -16,6 +17,7 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
   const [note, setNote] = useState("");
   const [large, setLarge] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const urls = useVisionImageUrls(board.items.map((i) => i.file_path).filter((p): p is string => !!p));
 
   const empty = board.items.length === 0 && board.uploading === 0;
@@ -37,6 +39,50 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
     if (missed) setNote(`${missed} image${missed === 1 ? "" : "s"} couldn't be added (images only, up to 10 MB).`);
   };
   const tile = wide ? s.tileWide : s.tilePhone;
+  const showable = board.items.filter((i) => (i.kind === "image" ? !!i.file_path : i.text.trim()));
+
+  if (!editing && !empty && showable.length && board.uploading === 0) {
+    const base = wide ? 190 : 118;
+    return (
+      <View style={s.frame}>
+        <View style={s.frameInner}>
+          <View style={s.head}>
+            <Text style={s.label}>Vision board</Text>
+            <GhostButton onPress={() => setEditing(true)}>Edit</GhostButton>
+          </View>
+          <View style={s.collage}>
+            {showable.map((item, i) => {
+              const tilt = tiltFor(item.id);
+              const size = base * SIZES[i % SIZES.length]!;
+              const url = item.file_path ? urls[item.file_path] : undefined;
+              return item.kind === "image" ? (
+                <Pressable
+                  key={item.id}
+                  accessibilityLabel="See larger"
+                  onPress={() => url && setLarge(url)}
+                  style={[s.print, { width: size, transform: [{ rotate: `${tilt}deg` }] }]}
+                >
+                  <View style={{ width: "100%", aspectRatio: i % 3 === 1 ? 0.8 : 1 }}>
+                    {url ? <Image source={{ uri: url }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <View style={[StyleSheet.absoluteFill, s.loadingTile]} />}
+                  </View>
+                  <View style={s.pin} />
+                </Pressable>
+              ) : (
+                <View key={item.id} style={[s.card, { maxWidth: base * 1.4, transform: [{ rotate: `${-tilt}deg` }] }]}>
+                  <Text style={s.cardText}>{item.text.trim()}</Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+        <Modal visible={!!large} transparent animationType="fade" onRequestClose={() => setLarge(null)}>
+          <Pressable style={s.lightbox} onPress={() => setLarge(null)} accessibilityLabel="Close">
+            {large ? <Image source={{ uri: large }} style={s.lightboxImg} resizeMode="contain" /> : null}
+          </Pressable>
+        </Modal>
+      </View>
+    );
+  }
 
   return (
     <View style={s.box}>
@@ -52,7 +98,7 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
           >
             + Words
           </GhostButton>
-          {empty ? <GhostButton onPress={() => setOpened(false)}>Close</GhostButton> : null}
+          {empty ? <GhostButton onPress={() => setOpened(false)}>Close</GhostButton> : <GhostButton onPress={() => setEditing(false)}>Done</GhostButton>}
         </View>
       </View>
 
@@ -111,7 +157,41 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
   );
 }
 
+/** A slight, steady tilt per item (from its id), like prints pinned by hand. */
+function tiltFor(id: string) {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+  return ((Math.abs(h) % 9) - 4) * 0.6;
+}
+/** Print sizes in turn, so the collage isn't a plain grid. */
+const SIZES = [1.15, 0.95, 1.05, 0.9, 1.2, 1];
+
 const s = StyleSheet.create({
+  // The framed board: a warm wooden frame with a thin gold line inside, on linen.
+  frame: {
+    borderWidth: 10,
+    borderColor: "#a89272",
+    borderRadius: 3,
+    marginBottom: space.xl,
+    backgroundColor: "#efe8da",
+    ...(Platform.OS === "web" ? ({ boxShadow: "0 8px 24px rgba(60,45,30,0.18), inset 0 0 0 1px rgba(255,255,255,0.25)" } as object) : null),
+  },
+  frameInner: { margin: 6, borderWidth: 1, borderColor: alpha("gold", "80"), padding: space.lg, gap: space.md },
+  collage: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: space.lg, paddingVertical: space.md },
+  print: {
+    backgroundColor: "#fdfbf6",
+    padding: 8,
+    paddingBottom: 18,
+    ...(Platform.OS === "web" ? ({ boxShadow: "0 3px 10px rgba(40,30,20,0.22)" } as object) : { elevation: 3 }),
+  },
+  pin: { position: "absolute", top: -5, left: "50%", marginLeft: -5, width: 10, height: 10, borderRadius: 5, backgroundColor: "#b5715f", borderWidth: 1, borderColor: "#8e5242" },
+  card: {
+    backgroundColor: "#fdfbf6",
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    ...(Platform.OS === "web" ? ({ boxShadow: "0 2px 8px rgba(40,30,20,0.18)" } as object) : { elevation: 2 }),
+  },
+  cardText: { fontFamily: fonts.displayItalic, fontSize: 22, lineHeight: 26, color: colors.ink, textAlign: "center" },
   reveal: { alignSelf: "flex-start", marginBottom: space.lg },
   box: {
     borderWidth: 1,

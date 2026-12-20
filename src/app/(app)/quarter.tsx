@@ -14,6 +14,7 @@ import { HabitScheduleSheet } from "@/components/habit-schedule";
 import { ArrowRight, ChevronRight } from "lucide-react-native";
 import { useDisclosure } from "@/components/use-disclosure";
 import { QuarterComplete } from "@/components/quarter-complete";
+import { useVisionBoard, useVisionImageUrls } from "@/data/vision";
 import { GrandFinale } from "@/components/grand-finale";
 import { QuarterResults } from "@/components/quarter-results";
 import { OysterReveal } from "@/components/oyster-reveal";
@@ -42,6 +43,10 @@ export default function QuarterScreen() {
   // the next 12 weeks with the oyster opening over it → once it's gone, the planning dialog.
   const [completing, setCompleting] = useState<null | "finale" | "results" | "oyster" | "plan">(null);
   const { goals: currentGoals, goalOps: currentGoalOps } = useGoals(current?.id ?? null);
+  // The current board, for "take it into the next 12 weeks" when completing.
+  const currentBoard = useVisionBoard(completing === "plan" ? (current?.id ?? null) : null);
+  const boardUrls = useVisionImageUrls(currentBoard.items.map((i) => i.file_path).filter((p): p is string => !!p));
+  const currentVision = currentBoard.items.map((i) => ({ id: i.id, kind: i.kind, text: i.text, url: i.file_path ? boardUrls[i.file_path] : undefined }));
   const endFinale = useCallback(() => setCompleting("results"), []);
   const toNextCycle = async () => {
     // The oyster goes up straight away (no glimpse of the plain page while the next 12W opens).
@@ -140,6 +145,7 @@ export default function QuarterScreen() {
           goals={currentGoals}
           onClose={endCompleting}
           onStartNext={startNext}
+          vision={currentVision}
           onDump={dumpGoal}
           // Removed: archived, so it's not offered under "Unfinished from before" either.
           onRemove={async (id) => currentGoalOps.update(id, { archived: true })}
