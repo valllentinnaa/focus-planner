@@ -239,11 +239,6 @@ export default function TodayScreen() {
                   <Settings2 size={15} color={colors.mutedForeground} strokeWidth={1.75} />
                 </Pressable>
               </Link>
-              <Link href="/" asChild>
-                <Pressable accessibilityRole="link" style={({ pressed }) => pressed && { opacity: 0.6 }}>
-                  <Text style={s.weekLink}>My week ↗</Text>
-                </Pressable>
-              </Link>
             </View>
             <DateNav
               printable
@@ -423,7 +418,6 @@ const s = StyleSheet.create({
   tools: { flexDirection: "row", alignItems: "center", gap: space.md },
   tool: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   toolOn: { backgroundColor: colors.muted },
-  weekLink: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: colors.gold, paddingVertical: 4 },
   dots: { flexDirection: "row", gap: 6, marginTop: 4 },
   dot: { alignItems: "center", width: 30, gap: 4, paddingVertical: 4 },
   dotCircle: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.rule },

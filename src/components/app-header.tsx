@@ -53,13 +53,13 @@ export function AppHeader() {
 
         <View style={s.nav}>
           {settings.showDaily ? (
+            // One shortcut that flips: "Week" while you're on Today, "Today" everywhere else.
             <Pressable
-              accessibilityLabel="Today"
-              onPress={() => router.push("/today")}
-              accessibilityState={{ selected: onToday }}
-              style={({ pressed }) => [s.todayBtn, { height: iconSize }, onToday && s.todayBtnActive, pressed && { opacity: 0.8 }]}
+              accessibilityLabel={onToday ? "Week" : "Today"}
+              onPress={() => router.push(onToday ? "/" : "/today")}
+              style={({ pressed }) => [s.todayBtn, { height: iconSize }, pressed && { opacity: 0.8 }]}
             >
-              <Text style={[s.todayText, onToday && s.todayTextActive]}>Today</Text>
+              <Text style={s.todayText}>{onToday ? "Week" : "Today"}</Text>
             </Pressable>
           ) : null}
           {isPhone ? null : <DesktopTabs />}
@@ -253,8 +253,6 @@ const s = StyleSheet.create({
   iconBtnOutline: { borderWidth: 1, borderColor: colors.gold, marginLeft: space.sm - 6 },
   todayBtn: { borderRadius: 6, borderWidth: 1, borderColor: colors.gold, backgroundColor: colors.gold, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", marginLeft: space.xs },
   // On the Today page: inverted (outline + gold text) to show where you are.
-  todayBtnActive: { backgroundColor: "transparent" },
-  todayTextActive: { color: colors.gold },
   todayText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: colors.paper },
   dropdown: {
     position: "absolute",
