@@ -94,8 +94,8 @@ export function useCurrentQuarter() {
   // Completing: the planned next cycle (if opened) becomes current; otherwise a new row.
   // One server-side transaction: new cycle + habits marked → + the unfinished goals picked.
   const startNext = useMutation({
-    mutationFn: async ({ start_date, carry }: { start_date: string; carry: string[] }) => {
-      const { data, error } = await rawDb.rpc("start_next_quarter", { p_start: start_date, p_carry: carry });
+    mutationFn: async ({ start_date, carry, vision }: { start_date: string; carry: string[]; vision: string[] }) => {
+      const { data, error } = await rawDb.rpc("start_next_quarter", { p_start: start_date, p_carry: carry, p_vision: vision });
       if (error) throw error;
       return data as QuarterRow;
     },
@@ -104,6 +104,7 @@ export function useCurrentQuarter() {
       qc.setQueryData(nextKey, null); // a planned cycle (if any) is now the current one
       qc.invalidateQueries({ queryKey: ["goals"] });
       qc.invalidateQueries({ queryKey: ["goal_steps"] });
+      qc.invalidateQueries({ queryKey: ["vision_items"] });
     },
   });
 
@@ -116,7 +117,8 @@ export function useCurrentQuarter() {
     loading: query.isPending,
     error: query.error,
     save: upsert.mutate,
-    startNext: (start_date: string, carry: string[]) => startNext.mutateAsync({ start_date, carry }),
+    /** `vision`: the vision board items to take into the next cycle. */
+    startNext: (start_date: string, carry: string[], vision: string[] = []) => startNext.mutateAsync({ start_date, carry, vision }),
     starting: startNext.isPending,
   };
 }

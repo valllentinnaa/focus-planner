@@ -4,7 +4,7 @@ import { useState } from "react";
 import { env } from "@/lib/env";
 import type { PickedFile } from "@/lib/pick-file";
 import { shrinkImage } from "@/lib/resize-image";
-import { supabase } from "@/lib/supabase";
+import { rawDb, supabase } from "@/lib/supabase";
 import type { VisionItemRow } from "@/lib/database.types";
 import { useUserId } from "./auth";
 import { newId, useItems } from "./items";
@@ -62,10 +62,12 @@ export function useVisionBoard(quarterId: string | null) {
   const addWords = () =>
     quarterId ? list.add({ quarter_id: quarterId, kind: "text", text: "", position: list.items.length }) : null;
 
+  /** The file goes only once no board uses it any more (a board taken into the next 12W shares its images). */
   const remove = async (item: VisionItemRow) => {
     list.remove(item.id);
     if (item.file_path && !item.file_path.startsWith(DEMO_PREFIX)) {
-      await supabase.storage.from(BUCKET).remove([item.file_path]);
+      const used = await rawDb.rpc("vision_file_in_use", { p_path: item.file_path, p_except: item.id });
+      if (!used.error && used.data === false) await supabase.storage.from(BUCKET).remove([item.file_path]);
     }
   };
 

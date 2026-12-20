@@ -5,7 +5,7 @@
 // "Unfinished from before".
 import { addDays, format } from "date-fns";
 import { useEffect, useState } from "react";
-import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, Easing, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { ArchiveRestore, ArrowRight, X } from "lucide-react-native";
 import { fromISO } from "@/lib/dates";
 import { AREAS, AREA_LABELS, type GoalWithSteps } from "@/lib/quarter-goals";
@@ -33,6 +33,7 @@ export function QuarterComplete({
   onStartNext,
   onDump,
   onRemove,
+  vision = [],
 }: {
   /** Kept for callers; this is always the planning dialog now. */
   planOnly?: boolean;
@@ -40,8 +41,10 @@ export function QuarterComplete({
   quarter: QuarterRow;
   goals: GoalWithSteps[];
   onClose: () => void;
-  /** Start the next cycle; `carry` = ids of this cycle's unfinished goals to take along. */
-  onStartNext: (startISO: string, carry: string[]) => Promise<unknown>;
+  /** Start the next cycle; `carry` = unfinished goals to take along, `vision` = board items to take along. */
+  onStartNext: (startISO: string, carry: string[], vision: string[]) => Promise<unknown>;
+  /** This cycle's vision board (images with a link to show, and words). */
+  vision?: { id: string; kind: string; url?: string; text: string }[];
   /** Put an unfinished goal in the 12W Bucket. */
   onDump: (goalId: string) => Promise<unknown>;
   /** Remove an unfinished goal (it's no longer offered anywhere). */
@@ -62,6 +65,16 @@ export function QuarterComplete({
     setChoices(new Map(offer.map((g) => [g.id, c])));
     setAllMenu(false);
   };
+  // The vision board comes along by default; tap a piece to leave it behind.
+  const board = vision.filter((v) => (v.kind === "image" ? true : v.text.trim()));
+  const [leaveVision, setLeaveVision] = useState<ReadonlySet<string>>(() => new Set());
+  const flipVision = (id: string) =>
+    setLeaveVision((cur) => {
+      const n = new Set(cur);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
   const [next, setNext] = useState(() => defaultNextStart(quarter.start_date, new Date()));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -87,7 +100,7 @@ export function QuarterComplete({
     try {
       for (const id of plan.bucket) await onDump(id);
       for (const id of plan.remove) await onRemove(id);
-      await onStartNext(next, plan.carry);
+      await onStartNext(next, plan.carry, board.filter((v) => !leaveVision.has(v.id)).map((v) => v.id));
       onClose();
     } catch {
       setError("Couldn't start the next 12 weeks. Try again.");
@@ -202,6 +215,41 @@ export function QuarterComplete({
               )
             ) : null}
 
+            {board.length ? (
+              <View style={{ gap: space.sm }}>
+                <SectionLabel>Vision board</SectionLabel>
+                <Body muted style={s.hint}>
+                  It comes with you into the next 12 weeks. Tap a piece to leave it behind — you can edit the board any time on the 12W page.
+                </Body>
+                <View style={s.visionRow}>
+                  {board.map((v) => {
+                    const left = leaveVision.has(v.id);
+                    return (
+                      <Pressable
+                        key={v.id}
+                        onPress={() => flipVision(v.id)}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: !left }}
+                        accessibilityLabel={v.kind === "image" ? "Picture" : v.text}
+                        style={({ pressed }) => [s.visionThumb, left && s.visionLeft, pressed && { opacity: 0.7 }]}
+                      >
+                        {v.kind === "image" ? (
+                          v.url ? <Image source={{ uri: v.url }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null
+                        ) : (
+                          <Text style={s.visionWords} numberOfLines={3}>{v.text.trim()}</Text>
+                        )}
+                        {left ? (
+                          <View style={s.visionX}>
+                            <X size={14} color={colors.ink} strokeWidth={2} />
+                          </View>
+                        ) : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
+
             <View style={s.footer}>
               <View style={{ gap: 6, flexShrink: 1 }}>
                 <Eyebrow>Next 12 weeks</Eyebrow>
@@ -259,6 +307,11 @@ const s = StyleSheet.create({
   allMenu: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md },
   footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: space.lg, borderTopWidth: 1, borderTopColor: colors.rule, paddingTop: space.lg },
   hint: { fontSize: 13 },
+  visionRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  visionThumb: { width: 72, height: 72, borderRadius: 4, overflow: "hidden", borderWidth: 1, borderColor: colors.rule, backgroundColor: colors.paper, alignItems: "center", justifyContent: "center", padding: 4 },
+  visionLeft: { opacity: 0.35 },
+  visionWords: { fontFamily: fonts.displayItalic, fontSize: 12, lineHeight: 14, color: colors.ink, textAlign: "center" },
+  visionX: { position: "absolute", top: 4, right: 4, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },
   error: { fontFamily: fonts.sans, fontSize: 12, color: colors.destructive },
   actions: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: space.md },
 });

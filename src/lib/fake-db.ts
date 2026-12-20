@@ -208,9 +208,25 @@ async function rpc(fn: string, args: Record<string, unknown>): Promise<Result<un
         await copyGoal(goals, steps, g, String(next.id), goals.filter((x) => x.quarter_id === next.id && x.area === g.area).length);
         g.archived = true;
       }
+      // The vision board items picked to come along (copies share the image).
+      const keep = new Set((args.p_vision as string[] | undefined) ?? []);
+      if (keep.size) {
+        const vision = await load("vision_items");
+        let pos = vision.filter((v) => v.quarter_id === next.id).length;
+        const from = vision
+          .filter((v) => v.quarter_id === current.id && keep.has(String(v.id)) && (v.kind !== "text" || String(v.text).trim()))
+          .sort((a, b) => Number(a.position) - Number(b.position));
+        for (const v of from) vision.push(stamp("vision_items", { quarter_id: next.id, kind: v.kind, file_path: v.file_path ?? null, text: v.text, position: pos++ }));
+        await store("vision_items", vision);
+      }
     }
     await save();
     return { data: next, error: null };
+  }
+
+  if (fn === "vision_file_in_use") {
+    const vision = await load("vision_items");
+    return { data: vision.some((v) => v.file_path === args.p_path && v.id !== args.p_except), error: null };
   }
 
   if (fn === "finish_onboarding") {
