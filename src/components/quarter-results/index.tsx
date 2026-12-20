@@ -1,6 +1,6 @@
 // The 12W results, after The Grand Finale, on its burgundy-and-plum page and in its type:
 //   1. Your focus — tick it off if you got there.
-//   2. What you completed — per life area, the first 5 done goals (+N more to recap the rest).
+//   2. What you completed — per life area, the first 5 done goals and project actions (+N more for the rest).
 //   3. Your habits — how many, and about how often each was kept.
 //   4. Your body — water and bowel movements, if you track them.
 // One step at a time; the round arrow moves on. After the last, onDone: the 12W page shows the
@@ -126,7 +126,7 @@ export function QuarterResults({
             {step === "goals" ? (
               <View style={s.center}>
                 <Text style={s.eyebrow}>WHAT YOU COMPLETED</Text>
-                <Text style={[s.headline, wide && s.headlineWide]}>{total ? `${totalDone} of ${total} goals` : "Twelve weeks, lived."}</Text>
+                <Text style={[s.headline, wide && s.headlineWide]}>{total ? `${totalDone} of ${total} done` : "Twelve weeks, lived."}</Text>
                 <View style={[s.areas, wide && s.areasWide]}>
                   {recap.map((a) => {
                     const all = open.has(a.area);
@@ -189,7 +189,7 @@ export function QuarterResults({
                     </View>
                   ))}
                 </View>
-                <Text style={[s.message, { marginTop: 28 }]}>Keep them going. They come with you into the next 12 weeks.</Text>
+                <Text style={[s.message, { marginTop: 28 }]}>{habitsNote(habits.filter((h) => h.carry_next).length, habits.length)}</Text>
               </View>
             ) : null}
 
@@ -218,6 +218,13 @@ export function QuarterResults({
       </View>
     </Layer>
   );
+}
+
+/** Which habits come along: the ones marked → do by themselves; the rest are picked on the next screen. */
+function habitsNote(marked: number, all: number) {
+  if (marked >= all) return "Marked →, so they come with you into the next 12 weeks.";
+  if (marked) return `${marked} marked → come${marked === 1 ? "s" : ""} with you. On the next screen, choose about the rest.`;
+  return "On the next screen, choose which come with you into the next 12 weeks.";
 }
 
 function Layer({ children, onRequestClose }: { children: ReactNode; onRequestClose: () => void }) {

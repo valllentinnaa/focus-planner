@@ -222,7 +222,7 @@ export default function ClipboardScreen() {
                 <GhostButton accessibilityLabel="Give it a date" onPress={() => setDating(it)}>
                   <CalendarPlus size={15} color={colors.gold} strokeWidth={1.7} />
                 </GhostButton>
-                <GhostButton accessibilityLabel="Move to Ideas, the 12W dump or My wishlist" onPress={() => setFiling(it)}>
+                <GhostButton accessibilityLabel="Move to Ideas, the 12W Bucket or My wishlist" onPress={() => setFiling(it)}>
                   <Lightbulb size={15} color={colors.gold} strokeWidth={1.7} />
                 </GhostButton>
                 </>}
@@ -319,7 +319,7 @@ export default function ClipboardScreen() {
                     { key: "presents", label: "Presents ideas", go: () => moveToIdeas(filing, "presents"), done: "Presents ideas" },
                   ]],
                   ...(settings.showFamily ? [["Family", [{ key: "family", label: "Family ideas", go: () => moveToIdeas(filing, "family"), done: "Family ideas" }]] as const] : []),
-                  ["12W dump", DUMP_AREAS.map(([a, label]) => ({ key: `dump-${a}`, label, go: () => moveToDump(filing, a), done: `the 12W dump (${label})` }))],
+                  ["12W Bucket", DUMP_AREAS.map(([a, label]) => ({ key: `dump-${a}`, label, go: () => moveToDump(filing, a), done: `the 12W Bucket (${label})` }))],
                 ] as const
               ).map(([title, options]) => (
                 <View key={title} style={{ gap: 6 }}>

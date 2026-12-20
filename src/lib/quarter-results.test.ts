@@ -13,6 +13,13 @@ describe("areaRecap", () => {
     expect(r[1]).toEqual({ area: "work", done: 1, total: 2, doneGoals: ["Ship it"] });
     expect(r[2]).toEqual({ area: "development", done: 0, total: 0, doneGoals: [] });
   });
+  it("a project's actions count as things done (blank ones don't)", () => {
+    const r = areaRecap([
+      { area: "personal", text: "Tattoos", done: false, steps: [{ text: "hands", done: true }, { text: "stone", done: false }, { text: " ", done: true }] },
+      { area: "personal", text: "Paint", done: true },
+    ]);
+    expect(r[0]).toEqual({ area: "personal", done: 2, total: 4, doneGoals: ["Paint", "hands · Tattoos"] });
+  });
 });
 
 describe("habit pace", () => {
