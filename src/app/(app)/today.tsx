@@ -11,7 +11,8 @@ import { BUILTIN_FIELDS, isShown, pairRows, type BuiltinKey, type CustomField } 
 import { useDayTasks, useTaskOps, useWeekTasks } from "@/data/tasks";
 import { fromISO, isISODate, mondayOf, toISO } from "@/lib/dates";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
-import { Columns, Column, PageTitle, Screen, useIsWide } from "@/components/screen";
+import { Columns, Column, PageTitle, Screen, useIsWide, useSideSwipe } from "@/components/screen";
+import { useIsPhone } from "@/components/app-header";
 import { DayFocus, DayFocusLink, dayFocusActions } from "@/components/day-focus";
 import type { TaskRow } from "@/lib/database.types";
 import { FromMyWeek } from "@/components/from-my-week";
@@ -49,6 +50,8 @@ function firstOpen() {
 
 export default function TodayScreen() {
   const router = useRouter();
+  const isPhone = useIsPhone();
+  const swipeToWeek = useSideSwipe({ onRight: () => router.push("/") });
   const wide = useIsWide();
   const { date: param } = useLocalSearchParams<{ date?: string }>();
   const todayISO = toISO(new Date());
@@ -216,7 +219,8 @@ export default function TodayScreen() {
 
   return (
     <DayFocusLink.Provider value={dayFocusLink}>
-    <Screen>
+    {/* Phone: swipe right to the week (Today sits after the week, like one strip). */}
+    <Screen touch={isPhone ? swipeToWeek : undefined}>
       <PageTitle
         eyebrow={iso === todayISO ? "Today" : format(date, "EEEE")}
         title="Daily Journal"

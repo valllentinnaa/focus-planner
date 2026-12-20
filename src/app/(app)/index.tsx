@@ -243,7 +243,13 @@ export default function WeekScreen() {
       ) : null}
 
 
-      <SwipePager labels={["Life areas", "The week"]} initialPage={1} ratios={[35, 65]}>
+      <SwipePager
+        labels={["Life areas", "The week"]}
+        initialPage={1}
+        ratios={[35, 65]}
+        // Phone: Week list ← the week ← Today, one strip — swiping on past the week opens Today.
+        onPastEnd={settings.showDaily ? () => router.push("/today") : undefined}
+      >
         <View style={{ gap: space.xl }}>
           {/* Focus of the week sits at the top of the left side; the right side is all day boxes. */}
           <WeekFocus doc={freshWeek ? { ...doc, focus: "", focusTaskId: null, focusDone: false } : doc} patch={patch} tasks={tasks} ops={ops} />
