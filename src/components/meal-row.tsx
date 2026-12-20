@@ -13,6 +13,7 @@ import { shortTime } from "@/lib/task-time";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { CheckBox, GhostButton, RemoveButton, RuleInput } from "./ui";
 import { CustomDate } from "./custom-date";
+import { useMealToIdeas } from "@/data/food";
 import { TimeSheet } from "./task-item";
 
 export function MealRow({
@@ -45,6 +46,7 @@ export function MealRow({
 }) {
   const [picking, setPicking] = useState(false);
   const [moving, setMoving] = useState(false);
+  const toIdeas = useMealToIdeas();
   // Like a task: the extra buttons only while you're on it (so rows line up and stay quiet).
   const [active, setActive] = useState(false);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -122,7 +124,10 @@ export function MealRow({
             onMove(d);
             setMoving(false);
           }}
-          onOff={onRemove ? () => { onRemove(); setMoving(false); } : undefined}
+          onIdeas={() => {
+            setMoving(false);
+            void toIdeas(meal);
+          }}
         />
       ) : null}
     </View>
@@ -130,7 +135,7 @@ export function MealRow({
 }
 
 /** Any day, with ‹ › for other weeks, or a date from the picker. */
-function MealMoveSheet({ meal, onClose, onPick, onOff }: { meal: FoodItemRow; onClose: () => void; onPick: (date: string) => void; onOff?: () => void }) {
+function MealMoveSheet({ meal, onClose, onPick, onIdeas }: { meal: FoodItemRow; onClose: () => void; onPick: (date: string) => void; onIdeas: () => void }) {
   const [weekOffset, setWeekOffset] = useState(0);
   const monday = addDays(mondayOf(meal.cook_date ? fromISO(meal.cook_date) : new Date()), 7 * weekOffset);
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
@@ -169,11 +174,10 @@ function MealMoveSheet({ meal, onClose, onPick, onOff }: { meal: FoodItemRow; on
               <Text style={s.chipText}>Custom</Text>
             </CustomDate>
           </View>
-          {onOff ? (
-            <Pressable style={[s.chip, { alignSelf: "flex-start" }]} onPress={onOff}>
-              <Text style={s.chipText}>Not scheduled</Text>
-            </Pressable>
-          ) : null}
+          {/* Not cooking it after all: back to Food ideas (off the cooking list). */}
+          <Pressable style={[s.chip, { alignSelf: "flex-start" }]} onPress={onIdeas}>
+            <Text style={s.chipText}>Back to Food ideas</Text>
+          </Pressable>
           {/* Meals always count as personal life (colour and area); shown so it's clear. */}
           <Text style={s.group}>Life area</Text>
           <View style={s.groupRow}>
