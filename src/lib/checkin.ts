@@ -7,6 +7,8 @@ export const PROMPTS = [
   { key: "went_well", label: "What went well?", hint: "Small wins count." },
   { key: "felt_heavy", label: "What felt heavy?", hint: "No fixing needed — just name it." },
   { key: "try_next", label: "One thing to try next month", hint: "Just one." },
+  // The one thing asked now (Share step); the three above stay for check-ins from before.
+  { key: "note", label: "A note", hint: "A line about your month." },
 ] as const;
 export type PromptKey = (typeof PROMPTS)[number]["key"];
 export const PROMPT_KEYS = PROMPTS.map((p) => p.key) as PromptKey[];

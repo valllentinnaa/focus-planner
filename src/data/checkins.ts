@@ -35,8 +35,8 @@ export function useCheckin(month: string) {
     keyColumn: "month",
     keyValue: month,
     fromRow: (r) => ({
-      answers: { went_well: r?.went_well ?? "", felt_heavy: r?.felt_heavy ?? "", try_next: r?.try_next ?? "" },
-      audio: { went_well: r?.went_well_audio ?? null, felt_heavy: r?.felt_heavy_audio ?? null, try_next: r?.try_next_audio ?? null },
+      answers: { went_well: r?.went_well ?? "", felt_heavy: r?.felt_heavy ?? "", try_next: r?.try_next ?? "", note: r?.note ?? "" },
+      audio: { went_well: r?.went_well_audio ?? null, felt_heavy: r?.felt_heavy_audio ?? null, try_next: r?.try_next_audio ?? null, note: null },
       share: asKeys(r?.share_fields),
       doneAt: r?.done_at ?? null,
     }),
@@ -44,6 +44,7 @@ export function useCheckin(month: string) {
       went_well: d.answers.went_well.slice(0, 2000),
       felt_heavy: d.answers.felt_heavy.slice(0, 2000),
       try_next: d.answers.try_next.slice(0, 500),
+      note: d.answers.note.slice(0, 1000),
       went_well_audio: d.audio.went_well,
       felt_heavy_audio: d.audio.felt_heavy,
       try_next_audio: d.audio.try_next,
@@ -159,6 +160,9 @@ export type MateCheckin = {
   went_well_audio: string | null;
   felt_heavy_audio: string | null;
   try_next_audio: string | null;
+  note?: string | null;
+  /** Notes have no voice; here so every answer key has an "_audio" partner. */
+  note_audio?: null;
   cheers: number;
   cheered: boolean;
 };

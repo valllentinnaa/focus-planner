@@ -321,6 +321,8 @@ export type MonthCheckinRow = {
   went_well_audio: string | null;
   felt_heavy_audio: string | null;
   try_next_audio: string | null;
+  /** The note added when sharing the month (v1.1). */
+  note?: string;
   /** Which answers friends may see. Empty = private (the default). */
   share_fields: string[];
   done_at: string | null;

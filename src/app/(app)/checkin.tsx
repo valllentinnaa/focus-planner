@@ -1,82 +1,111 @@
-// Monthly check-in, like a gentle retro: (1) sit with the month — just look, (2) three optional
-// prompts, typed or said out loud, (3) share if you want (private by default), (4) look ahead.
+// Monthly check-in, full screen, three steps: (1) look back at the month — just look, (2) share it
+// if you want, with a note (private by default), (3) look ahead. It ends with "I'm ready for
+// <next month>", which marks the month as checked in.
 import { addMonths, endOfMonth, format, startOfMonth } from "date-fns";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Lock } from "lucide-react-native";
+import { Lock, X } from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { Platform, Pressable, Share, StyleSheet, Text, View } from "react-native";
-import { useUserId } from "@/data/auth";
-import { removeVoice, togetherAvailable, uploadVoice, useCheckin, useCheckinsBetween, useDailyInMonth, useMyCheers, useVoiceUrls, voiceAvailable } from "@/data/checkins";
+import { Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { togetherAvailable, useCheckin, useCheckinsBetween, useDailyInMonth, useMyCheers } from "@/data/checkins";
 import { useCalendarEvents } from "@/data/calendar";
 import { usePeople } from "@/data/presents";
 import { useSettings } from "@/data/profile";
 import { useMonthTasks, useTaskOps } from "@/data/tasks";
-import { buildReview, isMonthKey, monthKey, PROMPTS, reviewIsEmpty, shareableFields, shareText, type PromptKey } from "@/lib/checkin";
+import { buildReview, isMonthKey, monthKey, reviewIsEmpty, shareText } from "@/lib/checkin";
 import { fromISO, mondayOf, monthWeeks, toISO } from "@/lib/dates";
 import { AREA_LABELS } from "@/lib/tasks";
 import type { TaskArea } from "@/lib/database.types";
-import type { Recording } from "@/lib/voice";
 import { alpha, colors, fonts, radius, space } from "@/theme/tokens";
-import { PageTitle, Screen } from "@/components/screen";
-import { CheckBox, GhostButton, GoldButton, RuledArea, RuleInput } from "@/components/ui";
+import { CheckBox, Eyebrow, GhostButton, GoldButton, RuledArea } from "@/components/ui";
 import { CheckinCard } from "@/components/checkin/checkin-card";
 import { TogetherPanel } from "@/components/checkin/together";
-import { VoicePlayer, VoiceRecorder } from "@/components/checkin/voice-note";
 import { Reveal, TwelveWeekCelebration } from "@/components/checkin/twelve-week-celebration";
 
-const STEPS = ["Look back", "Reflect", "Share", "Look ahead"] as const;
+const STEPS = ["Look back", "Share", "Look ahead"] as const;
 
 export default function CheckinScreen() {
   const params = useLocalSearchParams<{ month?: string }>();
   const month = isMonthKey(params.month) ? params.month : monthKey(new Date());
+  const router = useRouter();
   const [step, setStep] = useState(0);
   const { doc, patch, flush, saving } = useCheckin(month);
   const name = format(fromISO(month), "MMMM");
+  const nextName = format(startOfMonth(addMonths(fromISO(month), 1)), "MMMM");
 
   const go = (n: number) => {
     flush();
     setStep(Math.max(0, Math.min(STEPS.length - 1, n)));
   };
+  const close = () => {
+    flush();
+    if (router.canGoBack()) router.back();
+    else router.replace("/");
+  };
+  const ready = () => {
+    // Marks the month as checked in (the nudge goes quiet), then back to the planner.
+    if (!doc.doneAt) patch({ doneAt: new Date().toISOString() });
+    setTimeout(close, 0);
+  };
 
   return (
-    <Screen>
-      <PageTitle eyebrow={`Monthly check-in · ${format(fromISO(month), "yyyy")}`} title={name} />
-
-      <View style={s.steps} accessibilityRole="tablist">
-        {STEPS.map((label, i) => (
-          <Pressable key={label} onPress={() => go(i)} accessibilityRole="tab" accessibilityState={{ selected: i === step }} style={s.stepItem}>
-            <Text style={[s.stepNo, i === step && s.stepOn, i < step && s.stepPast]}>{i + 1}</Text>
-            <Text style={[s.stepLabel, i === step && { color: colors.ink }]}>{label}</Text>
+    <FullScreen onClose={close}>
+      <ScrollView contentContainerStyle={s.page}>
+        <View style={s.top}>
+          <View>
+            <Eyebrow>Monthly check-in · {format(fromISO(month), "yyyy")}</Eyebrow>
+            <Text style={s.title}>{name}</Text>
+          </View>
+          <Pressable onPress={close} accessibilityLabel="Close" hitSlop={10} style={({ pressed }) => [s.close, pressed && { opacity: 0.6 }]}>
+            <X size={20} color={colors.mutedForeground} strokeWidth={1.6} />
           </Pressable>
-        ))}
-        {saving ? <Text style={s.saving}>Saving…</Text> : null}
-      </View>
+        </View>
 
-      <View style={s.body}>
-        {step === 0 ? <LookBack month={month} /> : null}
-        {step === 1 ? <Reflect month={month} doc={doc} patch={patch} /> : null}
-        {step === 2 ? <ShareStep month={month} doc={doc} patch={patch} /> : null}
-        {step === 3 ? <LookAhead month={month} oneThing={doc.answers.try_next} /> : null}
-      </View>
+        <View style={s.steps} accessibilityRole="tablist">
+          {STEPS.map((label, i) => (
+            <Pressable key={label} onPress={() => go(i)} accessibilityRole="tab" accessibilityState={{ selected: i === step }} style={s.stepItem}>
+              <Text style={[s.stepNo, i === step && s.stepOn, i < step && s.stepPast]}>{i + 1}</Text>
+              <Text style={[s.stepLabel, i === step && { color: colors.ink }]}>{label}</Text>
+            </Pressable>
+          ))}
+          {saving ? <Text style={s.saving}>Saving…</Text> : null}
+        </View>
 
-      <View style={s.nav}>
-        {step > 0 ? <GhostButton onPress={() => go(step - 1)}>‹ Back</GhostButton> : <View />}
-        {step < STEPS.length - 1 ? (
-          <GoldButton
-            style={s.next}
-            onPress={() => {
-              // Finishing the prompts marks the month as checked in (the nudge goes quiet).
-              if (step === 1 && !doc.doneAt) patch({ doneAt: new Date().toISOString() });
-              go(step + 1);
-            }}
-          >
-            {step === 0 ? "I’ve sat with it" : step === 1 ? "Done reflecting" : "Next"}
-          </GoldButton>
+        <View style={s.body}>
+          {step === 0 ? <LookBack month={month} /> : null}
+          {step === 1 ? <ShareStep month={month} doc={doc} patch={patch} /> : null}
+          {step === 2 ? <LookAhead month={month} oneThing={doc.answers.try_next} /> : null}
+        </View>
+
+        <View style={s.nav}>
+          {step > 0 ? <GhostButton onPress={() => go(step - 1)}>‹ Back</GhostButton> : <View />}
+          {step < STEPS.length - 1 ? (
+            <GoldButton style={s.next} onPress={() => go(step + 1)}>
+              {step === 0 ? "I’ve sat with it" : "Next"}
+            </GoldButton>
+          ) : (
+            <GoldButton style={s.next} onPress={ready}>
+              I’m ready for {nextName}
+            </GoldButton>
+          )}
+        </View>
+
+        {step === 1 ? (
+          <View style={s.body}>
+            <TogetherPanel month={month} />
+          </View>
         ) : null}
-      </View>
+      </ScrollView>
+    </FullScreen>
+  );
+}
 
-      {step >= 2 ? <TogetherPanel month={month} /> : null}
-    </Screen>
+/** The check-in takes the whole screen (over the app's header and tabs). */
+function FullScreen({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+  if (Platform.OS === "web") return <View style={s.layer}>{children}</View>;
+  return (
+    <Modal visible animationType="fade" onRequestClose={onClose}>
+      <View style={[s.layer, { position: "relative" }]}>{children}</View>
+    </Modal>
   );
 }
 
@@ -195,95 +224,17 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-// ---------- 2. three optional prompts ----------
-function Reflect({ month, doc, patch }: { month: string; doc: Doc; patch: Patch }) {
-  const userId = useUserId();
-  const urls = useVoiceUrls(Object.values(doc.audio));
-  const [busy, setBusy] = useState<PromptKey | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const saveVoice = async (key: PromptKey, rec: Recording) => {
-    if (!userId) return;
-    setBusy(key);
-    setError(null);
-    try {
-      const old = doc.audio[key];
-      const path = await uploadVoice(userId, month, key, rec);
-      patch((cur) => ({ ...cur, audio: { ...cur.audio, [key]: path } }));
-      removeVoice(old).catch(() => undefined);
-    } catch {
-      setError("Couldn’t save the voice note. Try again?");
-    } finally {
-      setBusy(null);
-    }
-  };
-  const dropVoice = (key: PromptKey) => {
-    const old = doc.audio[key];
-    patch((cur) => ({ ...cur, audio: { ...cur.audio, [key]: null } }));
-    removeVoice(old).catch(() => undefined);
-  };
-
-  return (
-    <View style={{ gap: space.xl }}>
-      <View style={s.private}>
-        <Lock size={13} color={colors.mutedForeground} strokeWidth={1.6} />
-        <Text style={s.meta}>Just for you. Nothing is shared unless you choose to, next step.</Text>
-      </View>
-      {PROMPTS.map((p) => (
-        <View key={p.key}>
-          <Text style={s.prompt}>{p.label}</Text>
-          <Text style={s.meta}>{p.hint} Optional.</Text>
-          {p.key === "try_next" ? (
-            <RuleInput
-              value={doc.answers[p.key]}
-              onChangeText={(v) => patch((cur) => ({ ...cur, answers: { ...cur.answers, [p.key]: v } }))}
-              placeholder="e.g. a walk every morning"
-              maxLength={500}
-              italicGold
-              style={{ marginTop: space.sm, fontSize: 20 }}
-            />
-          ) : (
-            <RuledArea
-              lines={3}
-              value={doc.answers[p.key]}
-              onChangeText={(v) => patch((cur) => ({ ...cur, answers: { ...cur.answers, [p.key]: v } }))}
-              placeholder="A line or two is plenty."
-              maxLength={2000}
-              style={{ marginTop: space.sm }}
-            />
-          )}
-          {voiceAvailable ? (
-            doc.audio[p.key] ? (
-              <VoicePlayer url={urls[doc.audio[p.key]!]} label="Your voice note" onRemove={() => dropVoice(p.key)} />
-            ) : (
-              <VoiceRecorder disabled={busy !== null} onDone={(rec) => saveVoice(p.key, rec)} />
-            )
-          ) : null}
-          {busy === p.key ? <Text style={s.meta}>Saving your voice note…</Text> : null}
-        </View>
-      ))}
-      {error ? <Text style={s.error}>{error}</Text> : null}
-    </View>
-  );
-}
-
-// ---------- 3. share (off by default) ----------
+// ---------- 2. share (private unless you choose) ----------
 function ShareStep({ month, doc, patch }: { month: string; doc: Doc; patch: Patch }) {
   const { settings } = useSettings();
-  const urls = useVoiceUrls(Object.values(doc.audio));
-  const filled = PROMPTS.filter((p) => doc.answers[p.key].trim() || doc.audio[p.key]);
-  const shared = shareableFields(doc.share, doc.answers, doc.audio);
-  const cheeredBy = useMyCheers(month, shared.length > 0);
-  const [note, setNote] = useState<string | null>(null);
-  const toggle = (k: PromptKey) =>
-    patch((cur) => ({ ...cur, share: cur.share.includes(k) ? cur.share.filter((x) => x !== k) : [...cur.share, k] }));
+  const note = doc.answers.note;
+  const shown = doc.share.includes("note") && !!note.trim();
+  const cheeredBy = useMyCheers(month, shown);
+  const [msg, setMsg] = useState<string | null>(null);
   const name = settings.ownerName.trim() || "Me";
 
-  if (!filled.length)
-    return <Text style={s.quiet}>Nothing written this time — that’s okay. You can still look ahead, or come back any time.</Text>;
-
   const send = async () => {
-    const text = shareText(month, settings.ownerName.trim(), shared, doc.answers);
+    const text = shareText(month, settings.ownerName.trim(), note.trim() ? ["note"] : [], doc.answers);
     if (Platform.OS === "web" && typeof navigator !== "undefined") {
       if (typeof navigator.share === "function") {
         try {
@@ -293,52 +244,50 @@ function ShareStep({ month, doc, patch }: { month: string; doc: Doc; patch: Patc
         }
       }
       await navigator.clipboard?.writeText(text);
-      setNote("Copied — paste it to a friend. Or screenshot the card.");
+      setMsg("Copied — paste it to a friend.");
     } else await Share.share({ message: text });
   };
+  const showToPeople = (on: boolean) => patch((cur) => ({ ...cur, share: on ? ["note"] : [] }));
 
   return (
     <View style={{ gap: space.lg }}>
-      <Text style={s.calm}>
-        Want your people to see some of it? Tick what to share — the rest stays private.
-        {togetherAvailable ? " Shared answers show to people you’re in a circle or connected with." : ""}
-      </Text>
-      <View style={{ gap: space.sm }}>
-        {filled.map((p) => (
-          <Pressable key={p.key} onPress={() => toggle(p.key)} style={s.shareRow} accessibilityRole="checkbox" accessibilityState={{ checked: doc.share.includes(p.key) }}>
-            <CheckBox checked={doc.share.includes(p.key)} onChange={() => toggle(p.key)} />
-            <Text style={s.text}>
-              {p.label}
-              {doc.audio[p.key] ? <Text style={s.meta}>  · with voice note</Text> : null}
-            </Text>
-          </Pressable>
-        ))}
+      <Text style={s.calm}>Want to share your month? Add a note if you like.</Text>
+      <RuledArea
+        lines={3}
+        value={note}
+        onChangeText={(v) => patch((cur) => ({ ...cur, answers: { ...cur.answers, note: v } }))}
+        placeholder="A line about your month…"
+        maxLength={1000}
+      />
+      {togetherAvailable ? (
+        <Pressable
+          onPress={() => note.trim() && showToPeople(!shown)}
+          style={s.shareRow}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: shown, disabled: !note.trim() }}
+        >
+          <CheckBox checked={shown} onChange={(v) => note.trim() && showToPeople(v)} />
+          <Text style={[s.text, !note.trim() && { color: colors.mutedForeground }]}>Show it to my people (circles and connections)</Text>
+        </Pressable>
+      ) : null}
+      {note.trim() ? (
+        <CheckinCard month={month} name={name} cheeredBy={shown ? cheeredBy : undefined} answers={[{ key: "note", text: note }]} />
+      ) : null}
+      <View style={s.rowWrap}>
+        <GhostButton onPress={send}>Send as a message</GhostButton>
       </View>
-      {shared.length ? (
-        <>
-          <CheckinCard
-            month={month}
-            name={name}
-            cheeredBy={cheeredBy}
-            answers={shared.map((k) => ({ key: k, text: doc.answers[k], hasAudio: !!doc.audio[k], audioUrl: doc.audio[k] ? urls[doc.audio[k]!] : undefined }))}
-          />
-          <View style={s.rowWrap}>
-            <GhostButton onPress={send}>Send as a message</GhostButton>
-            <GhostButton onPress={() => patch({ share: [] })}>Make it private again</GhostButton>
-          </View>
-          {note ? <Text style={s.meta}>{note}</Text> : null}
-        </>
-      ) : (
+      {msg ? <Text style={s.meta}>{msg}</Text> : null}
+      {!shown ? (
         <View style={s.private}>
           <Lock size={13} color={colors.mutedForeground} strokeWidth={1.6} />
           <Text style={s.meta}>Private. Only you can see this check-in.</Text>
         </View>
-      )}
+      ) : null}
     </View>
   );
 }
 
-// ---------- 4. look ahead ----------
+// ---------- 3. look ahead ----------
 function LookAhead({ month, oneThing }: { month: string; oneThing: string }) {
   const router = useRouter();
   const next = startOfMonth(addMonths(fromISO(month), 1));
@@ -397,14 +346,27 @@ function LookAhead({ month, oneThing }: { month: string; oneThing: string }) {
           ))}
         </Block>
       ) : null}
-      <GoldButton style={{ alignSelf: "flex-start", paddingHorizontal: space.xl }} onPress={() => router.push({ pathname: "/month", params: { month: nextKey } })}>
-        Open {format(next, "MMMM")}
-      </GoldButton>
+      <GhostButton style={{ alignSelf: "flex-start" }} onPress={() => router.push({ pathname: "/month", params: { month: nextKey } })}>
+        Open {format(next, "MMMM")} →
+      </GhostButton>
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  layer: {
+    position: (Platform.OS === "web" ? "fixed" : "absolute") as "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 50,
+    backgroundColor: colors.paper,
+  },
+  page: { paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.xxl, width: "100%", maxWidth: 760, alignSelf: "center" },
+  top: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: space.md },
+  title: { fontFamily: fonts.displayItalic, fontSize: 54, lineHeight: 58, color: colors.gold, marginTop: 4 },
+  close: { padding: 6, marginTop: -2 },
   steps: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.lg, marginTop: space.lg, marginBottom: space.xl },
   stepItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   stepNo: {
