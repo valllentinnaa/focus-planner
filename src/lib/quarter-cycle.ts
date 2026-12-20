@@ -118,3 +118,12 @@ export function twelveWeekProgress(goals: GoalWithSteps[]) {
   });
   return { done, total: items.length, doneCount: done.length, percent: items.length ? Math.round((done.length / items.length) * 100) : 0, areas };
 }
+
+/** What to do with one unfinished goal when the next 12W starts. Undecided ones wait under "Unfinished from before". */
+export type LeftoverChoice = "next" | "bucket" | "remove";
+
+/** The planning dialog's choices, split by what has to happen when you start the next 12W. */
+export function leftoverPlan(choices: ReadonlyMap<string, LeftoverChoice>) {
+  const by = (c: LeftoverChoice) => [...choices].filter(([, v]) => v === c).map(([id]) => id);
+  return { carry: by("next"), bucket: by("bucket"), remove: by("remove") };
+}
