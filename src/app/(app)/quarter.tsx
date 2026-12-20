@@ -153,8 +153,9 @@ export default function QuarterScreen() {
       <View style={[s.cols, !wide && { flexDirection: "column" }]}>
         {AREAS.map((area) => {
           const all = goals.filter((g) => g.area === area);
-          // Open goals first, done after; the first 15 (5 on a phone) show, the rest fold away.
-          const list = [...all.filter((g) => !g.done), ...all.filter((g) => g.done)];
+          // In the order you wrote them: ticking one off or adding one never moves the others
+          // around. The first 15 (5 on a phone) show, the rest fold away.
+          const list = all;
           const more = expanded.has(area);
           // A line you just added (or one still empty) always shows, even past the fold.
           const shown = more ? list : list.filter((g, i) => i < limit || g.id === focusGoal || !g.text.trim());

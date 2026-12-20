@@ -34,6 +34,10 @@ export function useItems<T extends ListTable>(opts: {
     queryKey,
     enabled: !!userId && opts.enabled !== false,
     refetchInterval: opts.refetchInterval ?? false,
+    // A "one of these ids" list (e.g. the actions of the goals on screen) gets a new key whenever a
+    // goal is added; keep showing what's there meanwhile instead of an empty list for a moment
+    // (which made every project flash open with "+ action" and the page jump).
+    placeholderData: opts.oneOf ? (prev: Row<T>[] | undefined) => prev?.filter((r) => opts.oneOf!.values.includes(String((r as Record<string, unknown>)[opts.oneOf!.column]))) : undefined,
     queryFn: async () => {
       // Always only my own rows: some lists can be shared with me (a friend's shopping list), and
       // those must never mix into mine. RLS alone would return everything I'm allowed to see.
