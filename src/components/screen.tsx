@@ -1,5 +1,5 @@
 import { type ComponentRef, createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { KeyboardAvoidingView, NativeScrollEvent, NativeSyntheticEvent, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { type GestureResponderEvent, KeyboardAvoidingView, NativeScrollEvent, NativeSyntheticEvent, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { noteLaunchPath } from "@/lib/planner-opening";
@@ -22,7 +22,7 @@ type Revealable = ComponentRef<typeof View>;
 const ScreenScroll = createContext<{ reveal: (node: Revealable | null) => void }>({ reveal: () => {} });
 export const useScreenScroll = () => useContext(ScreenScroll);
 
-export function Screen({ children }: { children: ReactNode }) {
+export function Screen({ children, touch }: { children: ReactNode; /** Touch handlers for the page (e.g. useSideSwipe). */ touch?: object }) {
   const gutter = useGutter();
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
@@ -91,7 +91,7 @@ export function Screen({ children }: { children: ReactNode }) {
       >
         <View ref={content}>
           <AppHeader />
-          <View style={[s.inner, { paddingHorizontal: gutter }]}>{children}</View>
+          <View style={[s.inner, { paddingHorizontal: gutter }]} {...touch}>{children}</View>
         </View>
       </ScrollView>
       </ScreenScroll.Provider>
@@ -153,7 +153,10 @@ export function SwipePager({
   children,
   initialPage = 0,
   ratios,
+  onPastEnd,
 }: {
+  /** Phone: swiping on past the last page (e.g. the week → Today). */
+  onPastEnd?: () => void;
   labels: string[];
   children: ReactNode[];
   initialPage?: number;
@@ -177,6 +180,11 @@ export function SwipePager({
   // which steals the swipe between pages (and can't be turned off). So swipes that start near the
   // edge are caught here and turned into page changes (or ordinary scrolling, if vertical).
   const pagesCount = pages.length;
+  const onPastEndRef = useRef(onPastEnd);
+  useEffect(() => {
+    onPastEndRef.current = onPastEnd;
+  });
+  const pastEnd = useSideSwipe({ onLeft: () => active === pagesCount - 1 && onPastEnd?.() });
   useEffect(() => {
     if (Platform.OS !== "web" || wide || w <= 0 || typeof document === "undefined") return;
     const EDGE = 22;
@@ -216,6 +224,11 @@ export function SwipePager({
       if (drag.dir === "x") {
         const dx = (e.changedTouches[0]?.clientX ?? drag.x0) - drag.x0;
         const from = Math.round(drag.left / w);
+        if (from === pagesCount - 1 && dx < -60 && onPastEndRef.current) {
+          drag = null;
+          onPastEndRef.current();
+          return;
+        }
         const to = Math.max(0, Math.min(pagesCount - 1, from + (dx > 40 ? -1 : dx < -40 ? 1 : 0)));
         node.scrollTo({ left: to * w, behavior: "smooth" });
         setActive(to);
@@ -253,7 +266,23 @@ export function SwipePager({
     setActive(Math.round(e.nativeEvent.contentOffset.x / Math.max(1, w)));
 
   return (
-    <View onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} {...(onPastEnd ? pastEnd : null)}>
+      {/* A small hint at the top that there's another page to swipe to (the dots are at the bottom,
+          often far below). Tapping it goes there too. */}
+      <View style={s.peek}>
+        {active > 0 ? (
+          <Pressable onPress={() => go(active - 1)} hitSlop={8} accessibilityLabel={`Show ${labels[active - 1]}`}>
+            <Text style={s.peekText}>‹ {labels[active - 1]}</Text>
+          </Pressable>
+        ) : (
+          <View />
+        )}
+        {active < pages.length - 1 ? (
+          <Pressable onPress={() => go(active + 1)} hitSlop={8} accessibilityLabel={`Show ${labels[active + 1]}`}>
+            <Text style={s.peekText}>{labels[active + 1]} ›</Text>
+          </Pressable>
+        ) : null}
+      </View>
       <ScrollView
         ref={ref}
         horizontal
@@ -291,6 +320,8 @@ const s = StyleSheet.create({
   titleRow: { gap: space.md },
   titleRight: { marginTop: space.sm },
   hint: { fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground, marginTop: 4 },
+  peek: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: space.sm },
+  peekText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 1.6, textTransform: "uppercase", color: colors.gold },
   pager: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingTop: space.md },
   pagerArrow: { width: 28, height: 28, alignItems: "center", justifyContent: "center" },
   pagerArrowText: { fontFamily: fonts.sans, fontSize: 18, color: colors.gold },
@@ -299,3 +330,35 @@ const s = StyleSheet.create({
   pagerDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.rule },
   pagerDotActive: { backgroundColor: colors.gold },
 });
+
+/**
+ * A quick sideways swipe on a phone (not a scroll, not a drag-and-drop hold): spread the returned
+ * touch handlers on a View. Today ↔ Week use it to move between pages like one strip.
+ */
+export function useSideSwipe(handlers: { onLeft?: () => void; onRight?: () => void }) {
+  const start = useRef<{ x: number; y: number; t: number } | null>(null);
+  const h = useRef(handlers);
+  useEffect(() => {
+    h.current = handlers;
+  });
+  return useMemo(
+    () => ({
+      onTouchStart: (e: GestureResponderEvent) => {
+        const t = e.nativeEvent.touches?.[0] ?? e.nativeEvent;
+        start.current = e.nativeEvent.touches && e.nativeEvent.touches.length > 1 ? null : { x: t.pageX, y: t.pageY, t: Date.now() };
+      },
+      onTouchEnd: (e: GestureResponderEvent) => {
+        const s0 = start.current;
+        start.current = null;
+        if (!s0) return;
+        const t = e.nativeEvent.changedTouches?.[0] ?? e.nativeEvent;
+        const dx = t.pageX - s0.x;
+        const dy = t.pageY - s0.y;
+        if (Date.now() - s0.t > 600 || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+        if (dx < 0) h.current.onLeft?.();
+        else h.current.onRight?.();
+      },
+    }),
+    [],
+  );
+}
