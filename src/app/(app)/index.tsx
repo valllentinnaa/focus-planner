@@ -244,7 +244,7 @@ export default function WeekScreen() {
 
 
       <SwipePager
-        labels={["Life areas", "The week"]}
+        labels={["Week list", "The week"]}
         initialPage={1}
         ratios={[35, 65]}
         // Phone: Week list ← the week ← Today, one strip — swiping on past the week opens Today.

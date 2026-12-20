@@ -267,6 +267,22 @@ export function SwipePager({
 
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} {...(onPastEnd ? pastEnd : null)}>
+      {/* A small hint at the top that there's another page to swipe to (the dots are at the bottom,
+          often far below). Tapping it goes there too. */}
+      <View style={s.peek}>
+        {active > 0 ? (
+          <Pressable onPress={() => go(active - 1)} hitSlop={8} accessibilityLabel={`Show ${labels[active - 1]}`}>
+            <Text style={s.peekText}>‹ {labels[active - 1]}</Text>
+          </Pressable>
+        ) : (
+          <View />
+        )}
+        {active < pages.length - 1 ? (
+          <Pressable onPress={() => go(active + 1)} hitSlop={8} accessibilityLabel={`Show ${labels[active + 1]}`}>
+            <Text style={s.peekText}>{labels[active + 1]} ›</Text>
+          </Pressable>
+        ) : null}
+      </View>
       <ScrollView
         ref={ref}
         horizontal
@@ -304,6 +320,8 @@ const s = StyleSheet.create({
   titleRow: { gap: space.md },
   titleRight: { marginTop: space.sm },
   hint: { fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground, marginTop: 4 },
+  peek: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: space.sm },
+  peekText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 1.6, textTransform: "uppercase", color: colors.gold },
   pager: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingTop: space.md },
   pagerArrow: { width: 28, height: 28, alignItems: "center", justifyContent: "center" },
   pagerArrowText: { fontFamily: fonts.sans, fontSize: 18, color: colors.gold },
