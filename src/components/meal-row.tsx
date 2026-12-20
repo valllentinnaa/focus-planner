@@ -5,7 +5,7 @@
 // task: the clock sets a time, ↪ moves it to the next day, ⋯ to any day (other weeks too).
 import { addDays, format } from "date-fns";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Clock, CookingPot, X } from "lucide-react-native";
 import type { FoodItemRow } from "@/lib/database.types";
 import { dayChipLabel, fromISO, mondayOf, toISO } from "@/lib/dates";
@@ -82,7 +82,8 @@ export function MealRow({
             hideTimer.current = setTimeout(() => setActive(false), 250);
           }}
           accessibilityLabel="Edit meal"
-          style={[{ flex: 1, fontSize: compact ? 13 : 14 }, meal.done && s.done, tint ? { color: tint } : null, tint && meal.done ? { opacity: 0.65 } : null]}
+          // Like a task: a narrow day box keeps it to one line until you're on it.
+          style={[{ flex: 1, fontSize: compact ? 13 : 14 }, !active && compact && s.oneLine, meal.done && s.done, tint ? { color: tint } : null, tint && meal.done ? { opacity: 0.65 } : null]}
         />
       ) : (
         <Text style={[s.text, compact && { fontSize: 13 }, meal.done && s.done, tint ? { color: tint } : null]} numberOfLines={2}>
@@ -104,7 +105,8 @@ export function MealRow({
           </GhostButton>
         </>
       ) : null}
-      {onRemove ? <RemoveButton accessibilityLabel={`Take “${meal.text}” off this day`} onPress={onRemove} /> : null}
+      {/* ✕ like a task's: in a tight day box only while you're on the meal. */}
+      {onRemove && (showActions || !compact) ? <RemoveButton accessibilityLabel={`Take “${meal.text}” off this day`} onPress={onRemove} /> : null}
       {picking && onTime ? (
         <TimeSheet
           initial={time}
@@ -194,6 +196,7 @@ function MealMoveSheet({ meal, onClose, onPick, onIdeas }: { meal: FoodItemRow; 
 
 const s = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 6 },
+  oneLine: { maxHeight: 29, overflow: "hidden", ...(Platform.OS === "web" ? ({ whiteSpace: "nowrap" } as object) : null) },
   text: { flex: 1, fontFamily: fonts.sans, fontSize: 14, color: colors.ink },
   time: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 0.5, color: colors.gold, fontVariant: ["tabular-nums"] },
   act: { fontFamily: fonts.sans, fontSize: 15, color: colors.gold },
