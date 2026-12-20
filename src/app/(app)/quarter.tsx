@@ -22,7 +22,7 @@ import { FocusCard, FocusInput } from "@/components/focus-card";
 import { colors, fonts, space } from "@/theme/tokens";
 import { PageTitle, Screen, useIsWide } from "@/components/screen";
 import { DateNav } from "@/components/date-nav";
-import { BlankRows, Body, CheckBox, GhostButton, OutlineButton, RuleInput, RuledArea, SectionLabel, SolidButton, RemoveButton } from "@/components/ui";
+import { BlankRows, Body, CheckBox, GhostButton, OutlineButton, RuleInput, SectionLabel, SolidButton, RemoveButton } from "@/components/ui";
 import { useDocument } from "@/data/document";
 import { useCheckinsBetween } from "@/data/checkins";
 import { useBodyTotals } from "@/data/body-log";
@@ -205,8 +205,6 @@ export default function QuarterScreen() {
       {quarter && !planning ? <BodyTotals start={quarter.start_date} /> : null}
 
       {quarter ? <VisionBoard quarterId={quarter.id} /> : null}
-
-      {quarter ? <QuarterNotes id={quarter.id} /> : null}
 
       {current ? <GoalDump currentId={current.id} nextId={next?.id ?? null} openNext={openNext} /> : null}
     </Screen>
@@ -583,26 +581,6 @@ function BodyTotals({ start }: { start: string }) {
         {settings.trackWater ? <Text style={s.thread}>You drank {waterLabel(t.waterMl, settings.waterUnit)} of water.</Text> : null}
         {settings.trackBowel ? <Text style={s.thread}>You had {bowelLabel(t.bowel)}.</Text> : null}
       </View>
-    </View>
-  );
-}
-
-/** Notes autosave separately from the start date (which saves immediately). */
-function QuarterNotes({ id }: { id: string }) {
-  const d = useDocument<"quarters", { notes: string }>({
-    table: "quarters",
-    keyColumn: "id",
-    keyValue: id,
-    conflictColumns: "id",
-    // The cycle row always exists: save with UPDATE. (An upsert has no start date and is refused.)
-    updateOnly: true,
-    fromRow: (r) => ({ notes: r?.notes ?? "" }),
-    toRow: (n) => ({ notes: n.notes }),
-  });
-  return (
-    <View>
-      <SectionLabel>Next Q notes</SectionLabel>
-      <RuledArea lines={2} value={d.doc.notes} onChangeText={(notes) => d.patch({ notes })} />
     </View>
   );
 }
