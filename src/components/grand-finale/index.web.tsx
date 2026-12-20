@@ -1,6 +1,7 @@
 // The Grand Finale: the celebration when a 12 Week Year is complete. Fireworks on a dark burgundy
 // and plum page, "YOU DID IT / Your 12 Week Year is complete." It plays the approved 12-second
-// sequence once, fades out, then hands over to the 12W results (onDone). Tap, click or Esc skips.
+// sequence once, then hands over to the 12W results (onDone) and fades out on top of them — so the
+// 12W page never flashes in between. Tap, click or Esc skips.
 // The markup, styles and fireworks below are the approved design, used as given: the CSS is only
 // scoped under .gf-finale (so it can't touch the app) and the loop is played once instead of forever.
 import { useEffect, useRef } from "react";
@@ -139,12 +140,12 @@ export function GrandFinale({ onDone }: { onDone: () => void }) {
     document.body.appendChild(root);
     const stop = fireworks(root.querySelector("canvas")!);
     let finished = false;
-    let fadeTimer: ReturnType<typeof setTimeout> | undefined;
     const finish = () => {
       if (finished) return;
       finished = true;
+      // The results go up underneath right away; this page then fades off them.
       root.classList.add("gf-out");
-      fadeTimer = setTimeout(() => done.current(), FADE_MS);
+      done.current();
     };
     const playTimer = setTimeout(finish, FINALE_MS);
     // Skipping needs a fresh tap or key press: the click that opened the finale lands on it too.
@@ -155,11 +156,17 @@ export function GrandFinale({ onDone }: { onDone: () => void }) {
     window.addEventListener("keydown", onKey);
     return () => {
       clearTimeout(playTimer);
-      clearTimeout(fadeTimer);
       window.removeEventListener("keydown", onKey);
-      stop();
-      root.remove();
-      style.remove();
+      root.removeEventListener("pointerdown", skip);
+      root.style.pointerEvents = "none";
+      // Unmounted because it handed over: let the fade finish on top of the results first.
+      const gone = () => {
+        stop();
+        root.remove();
+        style.remove();
+      };
+      if (finished) setTimeout(gone, FADE_MS);
+      else gone();
     };
   }, []);
   return null;

@@ -44,13 +44,14 @@ export default function QuarterScreen() {
   const { goals: currentGoals } = useGoals(current?.id ?? null);
   const endFinale = useCallback(() => setCompleting("results"), []);
   const toNextCycle = async () => {
+    // The oyster goes up straight away (no glimpse of the plain page while the next 12W opens).
+    setCompleting("oyster");
     try {
       if (!next) await openNext();
       setViewNext(true);
     } catch {
       // Couldn't open it ahead: the planning still works from the current page.
     }
-    setCompleting("oyster");
   };
   const endOyster = useCallback(() => setCompleting("plan"), []);
   const endCompleting = () => {

@@ -30,7 +30,7 @@ export function OysterReveal({ onDone }: { onDone: () => void }) {
     };
   }, [fade, onDone]);
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onDone}>
+    <Modal visible transparent animationType="none" onRequestClose={onDone}>
       <Animated.View style={[s.veil, { opacity: fade }]}>
         <View accessibilityLabel="Opening your next 12 weeks">
           <OysterLoader size={web ? 240 : 160} hint={false} bare />
