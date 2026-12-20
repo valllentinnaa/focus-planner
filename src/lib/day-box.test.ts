@@ -1,4 +1,4 @@
-import { blankRowsFor, foldLabel, pickEvents, pickTasks, taskRoomFor } from "./day-box";
+import { blankRowsFor, eventRoomFor, foldLabel, pickEvents, pickTasks, taskRoomFor } from "./day-box";
 
 describe("pickEvents", () => {
   const at = (h: number, m = 0, len = 60) => {
@@ -23,6 +23,15 @@ describe("pickEvents", () => {
     expect(pickEvents(evs, true, noon).shown.map((e) => e.k)).toEqual(["11:30", "13:0", "14:0"]); // 11:30–12:30 still on
     expect(pickEvents(evs, true, new Date(2026, 10, 26, 14, 30)).shown.map((e) => e.k)).toEqual(["14:0", "16:0"]);
     expect(pickEvents(evs, true, new Date(2026, 10, 26, 18, 0))).toEqual({ shown: [], hidden: 5 });
+  });
+  it("fills spare lines: more events when tasks leave room, all-day ones after timed", () => {
+    const evs = [allDay("a"), allDay("b"), allDay("c"), at(9), at(11), at(13), allDay("d")];
+    expect(eventRoomFor(1)).toBe(5);
+    expect(eventRoomFor(5)).toBe(3);
+    const r = pickEvents(evs, false, noon, eventRoomFor(1));
+    expect(r.shown.map((e) => e.k)).toEqual(["a", "b", "9:0", "11:0", "13:0"]);
+    expect(r.hidden).toBe(2);
+    expect(pickEvents(evs, false, noon, 7)).toEqual({ shown: evs, hidden: 0 });
   });
 });
 

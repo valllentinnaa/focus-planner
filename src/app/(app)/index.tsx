@@ -11,7 +11,7 @@ import { useCalendarEvents, useCalendarOps } from "@/data/calendar";
 import type { DayEvent } from "@/lib/calendar-events";
 import { CalendarEventRow, EventsLoading } from "@/components/calendar-event";
 import { ShoppingLine } from "@/components/shopping-line";
-import { blankRowsFor, foldLabel, pickEvents, pickTasks, taskRoomFor } from "@/lib/day-box";
+import { blankRowsFor, eventRoomFor, foldLabel, pickEvents, pickTasks, taskRoomFor } from "@/lib/day-box";
 import { asAgendaMeal, dayAgenda, isAgendaMeal } from "@/lib/task-time";
 import type { FoodItemRow, TaskRow } from "@/lib/database.types";
 import { multiDayState } from "@/lib/multi-day";
@@ -394,9 +394,9 @@ function DayBox({ label, iso, isToday, markRef, tasks, events, eventsLoading, on
 }) {
   const day = useDaily(iso, journalReady);
   const now = useMinuteClock(isToday);
-  // Events (max 3 — see pickEvents) and tasks, in time order ("14:00 …"), then planned meals —
+  // Events (3, or more if there's room — see pickEvents) and tasks, in time order ("14:00 …"), then planned meals —
   // 6 lines in all, so a busy past day doesn't make its row of boxes tall. Finished things fold first.
-  const ev = pickEvents(events, isToday, now);
+  const ev = pickEvents(events, isToday, now, eventRoomFor(tasks.length + meals.length));
   const room = taskRoomFor(ev.shown.length);
   const tk = pickTasks(tasks, room, (t) => ops.recent.has(t.id));
   const shownMeals = meals.slice(0, Math.max(0, room - tk.shown.length));
