@@ -32,3 +32,16 @@ export function habitPace(timesDone: number, weeks: number): string {
   if (perWeek >= 0.75) return `About ${Math.round(perWeek)}× a week`;
   return `${timesDone}× in ${weeks} weeks`;
 }
+
+/**
+ * The habits step celebrates what was done: every time you showed up, the habits kept at least
+ * about weekly ("became part of your week"), and the ones you did at all, most kept first.
+ */
+export function habitTotals<H extends { times: number }>(habits: H[], weeks: number) {
+  const kept = habits.filter((h) => h.times > 0).sort((a, b) => b.times - a.times);
+  return {
+    total: kept.reduce((n, h) => n + h.times, 0),
+    adopted: kept.filter((h) => h.times / Math.max(1, weeks) >= 0.75).length,
+    kept,
+  };
+}

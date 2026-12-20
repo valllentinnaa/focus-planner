@@ -1,4 +1,4 @@
-import { areaRecap, habitPace, weeksLived } from "./quarter-results";
+import { areaRecap, habitPace, habitTotals, weeksLived } from "./quarter-results";
 
 describe("areaRecap", () => {
   it("counts per life area without habits, done text in order, blanks ignored", () => {
@@ -36,4 +36,14 @@ describe("habit pace", () => {
     expect(weeksLived("2026-09-21", new Date(2026, 11, 13, 10))).toBe(12);
     expect(weeksLived("2026-09-21", new Date(2027, 2, 1))).toBe(12);
   });
+});
+
+describe("habitTotals", () => {
+  it("adds up what was done, most kept first; skips untouched habits", () => {
+    const r = habitTotals([{ id: "a", times: 3 }, { id: "b", times: 0 }, { id: "c", times: 30 }], 12);
+    expect(r.total).toBe(33);
+    expect(r.kept.map((h) => h.id)).toEqual(["c", "a"]);
+    expect(r.adopted).toBe(1); // 30 in 12 weeks is weekly-plus; 3 isn't
+  });
+  it("nothing done: zero", () => expect(habitTotals([{ times: 0 }], 12)).toEqual({ total: 0, adopted: 0, kept: [] }));
 });

@@ -1,7 +1,7 @@
 // The 12W results, after The Grand Finale, on its burgundy-and-plum page and in its type:
 //   1. Your focus — tick it off if you got there.
 //   2. What you completed — per life area, the first 5 done goals and project actions (+N more for the rest).
-//   3. Your habits — how many, and about how often each was kept.
+//   3. Your habits — what you did: times you showed up, habits that became part of your week.
 //   4. Your body — water and bowel movements, if you track them.
 // One step at a time; the round arrow moves on. After the last, onDone: the 12W page shows the
 // next 12 weeks with the oyster opening over it (OysterReveal), then the planning dialog.
@@ -13,7 +13,7 @@ import { useSettings } from "@/data/profile";
 import { bowelLabel, waterLabel } from "@/lib/body-log";
 import { toISO } from "@/lib/dates";
 import { AREA_LABELS, type GoalWithSteps } from "@/lib/quarter-goals";
-import { areaRecap, habitPace, weeksLived } from "@/lib/quarter-results";
+import { areaRecap, habitPace, habitTotals, weeksLived } from "@/lib/quarter-results";
 import type { QuarterRow } from "@/lib/database.types";
 
 const web = Platform.OS === "web";
@@ -82,6 +82,7 @@ export function QuarterResults({
     quarter.start_date,
     toISO(today),
   );
+  const habitWins = useMemo(() => habitTotals(habits.map((h) => ({ id: h.id, text: h.text.trim(), times: times.get(h.id) ?? 0 })), weeks), [habits, times, weeks]);
   const recap = areaRecap(goals);
   const totalDone = recap.reduce((n, a) => n + a.done, 0);
   const total = recap.reduce((n, a) => n + a.total, 0);
@@ -178,18 +179,30 @@ export function QuarterResults({
             {step === "habits" ? (
               <View style={s.center}>
                 <Text style={s.eyebrow}>YOUR HABITS</Text>
-                <Text style={[s.headline, wide && s.headlineWide]}>
-                  {habits.length} habit{habits.length === 1 ? "" : "s"}, kept alive.
-                </Text>
-                <View style={s.habits}>
-                  {habits.map((h) => (
-                    <View key={h.id} style={s.habit}>
-                      <Text style={s.habitName}>{h.text.trim()}</Text>
-                      <Text style={s.habitPace}>{habitPace(times.get(h.id) ?? 0, weeks)}</Text>
+                {habitWins.total ? (
+                  <>
+                    <Text style={[s.headline, wide && s.headlineWide]}>
+                      You showed up {habitWins.total} time{habitWins.total === 1 ? "" : "s"}.
+                    </Text>
+                    <Text style={[s.message, { marginTop: 14 }]}>
+                      {habitWins.adopted
+                        ? `${habitWins.adopted} habit${habitWins.adopted === 1 ? "" : "s"} became part of your week.`
+                        : `Across ${habitWins.kept.length} habit${habitWins.kept.length === 1 ? "" : "s"}, in 12 weeks.`}
+                    </Text>
+                    <View style={s.habits}>
+                      {habitWins.kept.map((h) => (
+                        <View key={h.id} style={s.habit}>
+                          <Text style={s.habitName}>{h.text}</Text>
+                          <Text style={s.habitPace}>
+                            {h.times / Math.max(1, weeks) >= 0.75 ? `${h.times}× · ${habitPace(h.times, weeks)}` : `${h.times}×`}
+                          </Text>
+                        </View>
+                      ))}
                     </View>
-                  ))}
-                </View>
-                <Text style={[s.message, { marginTop: 28 }]}>{habitsNote(habits.filter((h) => h.carry_next).length, habits.length)}</Text>
+                  </>
+                ) : (
+                  <Text style={[s.headline, wide && s.headlineWide]}>A fresh start for your habits.</Text>
+                )}
               </View>
             ) : null}
 
@@ -218,13 +231,6 @@ export function QuarterResults({
       </View>
     </Layer>
   );
-}
-
-/** Which habits come along: the ones marked → do by themselves; the rest are picked on the next screen. */
-function habitsNote(marked: number, all: number) {
-  if (marked >= all) return "Marked →, so they come with you into the next 12 weeks.";
-  if (marked) return `${marked} marked → come${marked === 1 ? "s" : ""} with you. On the next screen, choose about the rest.`;
-  return "On the next screen, choose which come with you into the next 12 weeks.";
 }
 
 function Layer({ children, onRequestClose }: { children: ReactNode; onRequestClose: () => void }) {

@@ -10,6 +10,7 @@ import {
   openSteps,
   twelveWeekProgress,
   unfinishedToOffer,
+  leftoverPlan,
 } from "./quarter-cycle";
 import { fromISO, toISO } from "./dates";
 import type { GoalStepRow } from "./database.types";
@@ -156,4 +157,12 @@ describe("twelveWeekProgress", () => {
     ]);
   });
   it("is 0% with no goals", () => expect(twelveWeekProgress([]).percent).toBe(0));
+});
+
+describe("leftoverPlan", () => {
+  it("splits the choices; undecided goals aren't in any list", () => {
+    const m = new Map([["a", "next"], ["b", "bucket"], ["c", "remove"], ["d", "next"]] as const);
+    expect(leftoverPlan(m)).toEqual({ carry: ["a", "d"], bucket: ["b"], remove: ["c"] });
+    expect(leftoverPlan(new Map())).toEqual({ carry: [], bucket: [], remove: [] });
+  });
 });

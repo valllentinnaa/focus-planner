@@ -41,7 +41,7 @@ export default function QuarterScreen() {
   // Completing a 12W: The Grand Finale → the results (focus, goals, habits) → the page turns to
   // the next 12 weeks with the oyster opening over it → once it's gone, the planning dialog.
   const [completing, setCompleting] = useState<null | "finale" | "results" | "oyster" | "plan">(null);
-  const { goals: currentGoals } = useGoals(current?.id ?? null);
+  const { goals: currentGoals, goalOps: currentGoalOps } = useGoals(current?.id ?? null);
   const endFinale = useCallback(() => setCompleting("results"), []);
   const toNextCycle = async () => {
     // The oyster goes up straight away (no glimpse of the plain page while the next 12W opens).
@@ -141,6 +141,8 @@ export default function QuarterScreen() {
           onClose={endCompleting}
           onStartNext={startNext}
           onDump={dumpGoal}
+          // Removed: archived, so it's not offered under "Unfinished from before" either.
+          onRemove={async (id) => currentGoalOps.update(id, { archived: true })}
         />
       ) : null}
 
