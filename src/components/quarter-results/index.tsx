@@ -1,6 +1,6 @@
 // The 12W results, after The Grand Finale, on its burgundy-and-plum page and in its type:
 //   1. Your focus — tick it off if you got there.
-//   2. What you completed — per life area, the first 3 done goals (+N more to recap the rest).
+//   2. What you completed — per life area, the first 5 done goals (+N more to recap the rest).
 //   3. Your habits — how many, and about how often each was kept.
 //   4. Your body — water and bowel movements, if you track them.
 // One step at a time; the round arrow moves on. After the last, onDone: the 12W page shows the
@@ -17,7 +17,7 @@ import { areaRecap, habitPace, weeksLived } from "@/lib/quarter-results";
 import type { QuarterRow } from "@/lib/database.types";
 
 const web = Platform.OS === "web";
-const RECAP_FIRST = 3;
+const RECAP_FIRST = 5;
 
 // The Grand Finale's palette and type.
 const PAGE = "#251320";
@@ -88,7 +88,9 @@ export function QuarterResults({
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    // No fade of its own: it goes up under the fading Grand Finale (same page colours), so the
+    // 12W page never shows through in between.
+    <Modal visible transparent animationType="none" onRequestClose={onClose}>
       <View style={[s.page, web ? ({ backgroundImage: "radial-gradient(ellipse at 50% 42%,#432334 0%,#251320 48%,#100c16 100%)" } as object) : null]}>
         <View style={s.top}>
           <Text style={s.brand}>F O C U S {"  "} P L A N N E R</Text>
