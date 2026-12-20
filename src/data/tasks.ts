@@ -54,6 +54,8 @@ export function useTaskOps() {
   const timers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   // Id of a task just created from this screen, so its input can take focus once.
   const [focusId, setFocusId] = useState<string | null>(null);
+  // Id of a task just written in a blank line with "⋯": it opens its options (days, time…) once.
+  const [menuId, setMenuId] = useState<string | null>(null);
   // Lines written this visit: a full day box keeps showing them instead of folding them away.
   const [recent, setRecent] = useState<ReadonlySet<string>>(() => new Set());
 
@@ -113,7 +115,7 @@ export function useTaskOps() {
   const ops = useMemo(
     () => ({
       /** Create a task at a placement (area column, a day, or loose within a week). */
-      add(placement: Placement, weekStart: string, text = "", position = 0, opts: { done?: boolean; wasFocus?: boolean; focus?: boolean } = {}) {
+      add(placement: Placement, weekStart: string, text = "", position = 0, opts: { done?: boolean; wasFocus?: boolean; focus?: boolean | "menu" } = {}) {
         const id = Crypto.randomUUID();
         const cols = placementColumns(placement, weekStart);
         const row = { id, text, done: !!opts.done, position, ...(opts.wasFocus ? { was_focus: true } : {}), ...cols };
@@ -132,7 +134,10 @@ export function useTaskOps() {
         pending.current.set(id, p);
         p.catch(() => undefined).finally(() => pending.current.delete(id));
         if (!opts.done) setRecent((r) => new Set(r).add(id));
-        if (!opts.done && opts.focus !== false) setFocusId(id); // a new empty line gets the cursor; a filed done one or one written in a blank row doesn't
+        if (opts.focus === "menu") {
+          setMenuId(id);
+          setTimeout(() => setMenuId((m) => (m === id ? null : m)), 1500);
+        } else if (!opts.done && opts.focus !== false) setFocusId(id); // a new empty line gets the cursor; a filed done one or one written in a blank row doesn't
         return id;
       },
       setText(id: string, text: string) {
@@ -322,7 +327,7 @@ export function useTaskOps() {
     [add, persist, del, eachSlice, invalidate, cachedRows, qc, userId],
   );
 
-  return useMemo(() => ({ ...ops, focusId, recent }), [ops, focusId, recent]);
+  return useMemo(() => ({ ...ops, focusId, menuId, recent }), [ops, focusId, menuId, recent]);
 }
 
 export type TaskOps = ReturnType<typeof useTaskOps>;

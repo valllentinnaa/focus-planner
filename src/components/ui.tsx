@@ -271,6 +271,7 @@ export function BlankRows({
   onAdd,
   onWrite,
   startOnType,
+  withOptions,
   lead,
   placeholder,
   ruleless,
@@ -285,7 +286,10 @@ export function BlankRows({
   size?: number;
   onAdd?: () => void;
   /** `focus`: move the cursor into the new item (only when it was made from the first letter). */
-  onWrite?: (text: string, focus: boolean) => void;
+  /** `"menu"`: written with the line's ⋯ — open the new item's options (days, time…). */
+  onWrite?: (text: string, focus: boolean | "menu") => void;
+  /** Show a ⋯ on the line you're writing in (task lists): saves it and opens its options. */
+  withOptions?: boolean;
   /** The first letter typed makes the item (so its options show while you write); onWrite then gets that letter. */
   startOnType?: boolean;
 }) {
@@ -306,6 +310,7 @@ export function BlankRows({
             size={size}
             onWrite={onWrite}
             startOnType={live}
+            withOptions={withOptions ?? startOnType}
             lead={lead}
             placeholder={i === 0 ? placeholder : undefined}
             ruleless={ruleless}
@@ -339,6 +344,7 @@ function DraftRow({
   size,
   onWrite,
   startOnType,
+  withOptions,
   onFocus,
   onBlur,
   lead,
@@ -349,8 +355,9 @@ function DraftRow({
   placeholder?: string;
   lead?: ReactNode;
   size: number;
-  onWrite: (text: string, focus: boolean) => void;
+  onWrite: (text: string, focus: boolean | "menu") => void;
   startOnType?: boolean;
+  withOptions?: boolean;
   onFocus?: () => void;
   onBlur?: () => void;
 }) {
@@ -358,6 +365,11 @@ function DraftRow({
   // Live line: the first letter hands over to the new item (which takes the cursor). The line then
   // starts fresh (new key), so it can't hand over twice or keep stray letters.
   const [round, setRound] = useState(0);
+  // Tapping ⋯ blurs the line first; saving waits a moment so ⋯ can take it instead.
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (blurTimer.current) clearTimeout(blurTimer.current);
+  }, []);
   if (startOnType)
     return (
       <View style={[s.blankRow, lead ? s.blankRowLead : null]}>
@@ -393,7 +405,8 @@ function DraftRow({
         onSubmitEditing={commit}
         onFocus={onFocus}
         onBlur={() => {
-          commit();
+          if (withOptions) blurTimer.current = setTimeout(commit, 220);
+          else commit();
           onBlur?.();
         }}
         submitBehavior="submit"
@@ -402,11 +415,27 @@ function DraftRow({
         placeholder={placeholder}
         style={[{ flex: 1, fontSize: size <= 16 ? 13 : 14 }, ruleless && { borderBottomWidth: 0 }]}
       />
+      {/* While you write (phones save the line on Enter): ⋯ saves it and opens its options —
+          day, time, area — right away. */}
+      {withOptions && text.trim() ? (
+        <GhostButton
+          accessibilityLabel="Save and set day, time…"
+          onPress={() => {
+            if (blurTimer.current) clearTimeout(blurTimer.current);
+            const t = text.trim();
+            setText("");
+            if (t) onWrite(t, "menu");
+          }}
+        >
+          <Text style={s.draftMore}>⋯</Text>
+        </GhostButton>
+      ) : null}
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  draftMore: { fontFamily: fonts.sans, fontSize: 18, color: colors.gold, paddingHorizontal: 4 },
   display: { fontFamily: fonts.display, fontSize: 44, lineHeight: 46, color: colors.ink, letterSpacing: -0.5 },
   displayItalic: { fontFamily: fonts.displayItalic, color: colors.gold },
   eyebrow: { fontFamily: fonts.sans, fontSize: 10, letterSpacing: 4, textTransform: "uppercase", color: colors.mutedForeground },

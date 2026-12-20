@@ -48,7 +48,8 @@ export function TaskItem({
   /** In the Week's life-area lists: tag a task that's also on a day (THU). */
   showDay?: boolean;
 }) {
-  const [menu, setMenu] = useState(false);
+  // Written in a blank line with "⋯": open straight on its options.
+  const [menu, setMenu] = useState(() => ops.menuId === task.id);
   const [addingEvent, setAddingEvent] = useState(false);
   const calendar = useCalendarStatus();
   const canAddEvent = calendarAvailable && calendar.accounts.length > 0 && !!task.task_date;
