@@ -1,23 +1,42 @@
-// The 12W vision board: hidden until you add something. Once it has pictures it sits on the page as
-// a framed collage (pinned prints, slightly tilted, words on little cards) — tap a picture to see it
-// large. "Edit" turns it into the grid where you add and remove things.
+// The 12W vision board: hidden until you add something. Once it has something on it, it sits on
+// the page as a board in the app's own style (the highlighted-card look, a bolder gold border):
+// pictures in a loose collage, your words straight on the board. Tap a picture to see it large.
+// "Edit" opens the grid where you add and remove things and pick the board's background and each
+// line's colour (True Summer palette + almost black). The colours only show while editing.
 import { useState } from "react";
-import { Image, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { X } from "lucide-react-native";
+import { Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Check, X } from "lucide-react-native";
+import { useDocument } from "@/data/document";
 import { useVisionBoard, useVisionImageUrls } from "@/data/vision";
 import { canPickFiles, pickImages } from "@/lib/pick-file";
-import { alpha, colors, fonts, space } from "@/theme/tokens";
+import { isDark, isVisionColor, VISION_COLORS } from "@/lib/vision-colors";
+import { alpha, colors, fonts, radius, space } from "@/theme/tokens";
 import { useIsWide } from "./screen";
 import { GhostButton, OutlineButton, RuleInput } from "./ui";
+
+/** Picture widths in turn, so the board reads as a collage rather than a grid. */
+const SIZES = [1.15, 0.95, 1.05, 0.9, 1.2, 1];
+const LIGHT_TEXT = "#F2EFEC";
 
 export function VisionBoard({ quarterId }: { quarterId: string }) {
   const wide = useIsWide();
   const board = useVisionBoard(quarterId);
+  const style = useDocument<"quarters", { bg: string | null }>({
+    table: "quarters",
+    keyColumn: "id",
+    keyValue: quarterId,
+    conflictColumns: "id",
+    // The cycle row always exists: save with UPDATE.
+    updateOnly: true,
+    fromRow: (r) => ({ bg: r?.vision_bg ?? null }),
+    toRow: (d) => ({ vision_bg: d.bg }),
+  });
   const [opened, setOpened] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [note, setNote] = useState("");
   const [large, setLarge] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [colorFor, setColorFor] = useState<string | null>(null);
   const urls = useVisionImageUrls(board.items.map((i) => i.file_path).filter((p): p is string => !!p));
 
   const empty = board.items.length === 0 && board.uploading === 0;
@@ -30,6 +49,12 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
     );
   }
 
+  const bg = isVisionColor(style.doc.bg) ? style.doc.bg : null;
+  const dark = !!bg && isDark(bg);
+  const wordColor = (c: string | null | undefined) => (isVisionColor(c) ? c : dark ? LIGHT_TEXT : colors.ink);
+  const boardStyle = [s.board, bg ? { backgroundColor: bg } : null];
+  const labelStyle = [s.label, dark && { color: alpha("card", "B3") }];
+
   const addImages = async () => {
     setNote("");
     const picked = await pickImages();
@@ -38,68 +63,87 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
     const missed = picked.skipped + failed;
     if (missed) setNote(`${missed} image${missed === 1 ? "" : "s"} couldn't be added (images only, up to 10 MB).`);
   };
-  const tile = wide ? s.tileWide : s.tilePhone;
   const showable = board.items.filter((i) => (i.kind === "image" ? !!i.file_path : i.text.trim()));
+  const lightbox = (
+    <Modal visible={!!large} transparent animationType="fade" onRequestClose={() => setLarge(null)}>
+      <Pressable style={s.lightbox} onPress={() => setLarge(null)} accessibilityLabel="Close">
+        {large ? <Image source={{ uri: large }} style={s.lightboxImg} resizeMode="contain" /> : null}
+      </Pressable>
+    </Modal>
+  );
 
+  // The board as it lives on the page.
   if (!editing && !empty && showable.length && board.uploading === 0) {
     const base = wide ? 190 : 118;
     return (
-      <View style={s.frame}>
-        <View style={s.frameInner}>
-          <View style={s.head}>
-            <Text style={s.label}>Vision board</Text>
-            <GhostButton onPress={() => setEditing(true)}>Edit</GhostButton>
-          </View>
-          <View style={s.collage}>
-            {showable.map((item, i) => {
-              const tilt = tiltFor(item.id);
-              const size = base * SIZES[i % SIZES.length]!;
-              const url = item.file_path ? urls[item.file_path] : undefined;
-              return item.kind === "image" ? (
-                <Pressable
-                  key={item.id}
-                  accessibilityLabel="See larger"
-                  onPress={() => url && setLarge(url)}
-                  style={[s.print, { width: size, transform: [{ rotate: `${tilt}deg` }] }]}
-                >
-                  <View style={{ width: "100%", aspectRatio: i % 3 === 1 ? 0.8 : 1 }}>
-                    {url ? <Image source={{ uri: url }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <View style={[StyleSheet.absoluteFill, s.loadingTile]} />}
-                  </View>
-                  <View style={s.pin} />
-                </Pressable>
-              ) : (
-                <View key={item.id} style={[s.card, { maxWidth: base * 1.4, transform: [{ rotate: `${-tilt}deg` }] }]}>
-                  <Text style={s.cardText}>{item.text.trim()}</Text>
-                </View>
-              );
-            })}
-          </View>
+      <View style={boardStyle}>
+        <View style={s.head}>
+          <Text style={labelStyle}>Vision board</Text>
+          <GhostButton onPress={() => setEditing(true)}>
+            <Text style={[s.ghostText, dark && { color: alpha("card", "B3") }]}>Edit</Text>
+          </GhostButton>
         </View>
-        <Modal visible={!!large} transparent animationType="fade" onRequestClose={() => setLarge(null)}>
-          <Pressable style={s.lightbox} onPress={() => setLarge(null)} accessibilityLabel="Close">
-            {large ? <Image source={{ uri: large }} style={s.lightboxImg} resizeMode="contain" /> : null}
-          </Pressable>
-        </Modal>
+        <View style={s.collage}>
+          {showable.map((item, i) => {
+            const url = item.file_path ? urls[item.file_path] : undefined;
+            return item.kind === "image" ? (
+              <Pressable
+                key={item.id}
+                accessibilityLabel="See larger"
+                onPress={() => url && setLarge(url)}
+                style={[s.picture, { width: base * SIZES[i % SIZES.length]!, aspectRatio: i % 3 === 1 ? 0.8 : 1 }]}
+              >
+                {url ? <Image source={{ uri: url }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <View style={[StyleSheet.absoluteFill, s.loadingTile]} />}
+              </Pressable>
+            ) : (
+              <Text key={item.id} style={[s.words, { color: wordColor(item.color), maxWidth: base * 1.6 }]}>
+                {item.text.trim()}
+              </Text>
+            );
+          })}
+        </View>
+        {lightbox}
       </View>
     );
   }
 
+  const tile = wide ? s.tileWide : s.tilePhone;
   return (
-    <View style={s.box}>
+    <View style={boardStyle}>
       <View style={s.head}>
-        <Text style={s.label}>Vision board</Text>
+        <Text style={labelStyle}>Vision board</Text>
         <View style={s.headActions}>
-          {canPickFiles ? <GhostButton onPress={addImages}>+ Image</GhostButton> : null}
+          {canPickFiles ? <GhostButton onPress={addImages}><Text style={[s.ghostText, dark && { color: alpha("card", "B3") }]}>+ Image</Text></GhostButton> : null}
           <GhostButton
             onPress={() => {
               const id = board.addWords();
               if (id) setFocusId(id);
             }}
           >
-            + Words
+            <Text style={[s.ghostText, dark && { color: alpha("card", "B3") }]}>+ Words</Text>
           </GhostButton>
-          {empty ? <GhostButton onPress={() => setOpened(false)}>Close</GhostButton> : <GhostButton onPress={() => setEditing(false)}>Done</GhostButton>}
+          {empty ? (
+            <GhostButton onPress={() => setOpened(false)}><Text style={[s.ghostText, dark && { color: alpha("card", "B3") }]}>Close</Text></GhostButton>
+          ) : (
+            <GhostButton
+              onPress={() => {
+                setEditing(false);
+                setColorFor(null);
+              }}
+            >
+              <Text style={[s.ghostText, dark && { color: alpha("card", "B3") }]}>Done</Text>
+            </GhostButton>
+          )}
         </View>
+      </View>
+
+      {/* Background: the default (like a highlighted card) or one of the palette colours. */}
+      <View style={s.swatchRow}>
+        <Text style={[s.swatchLabel, dark && { color: alpha("card", "B3") }]}>Background</Text>
+        <Swatch label="Default" selected={!bg} onPress={() => style.patch({ bg: null })} />
+        {VISION_COLORS.map((c) => (
+          <Swatch key={c.hex} hex={c.hex} label={c.name} selected={bg === c.hex} onPress={() => style.patch({ bg: c.hex })} />
+        ))}
       </View>
 
       {empty ? (
@@ -121,7 +165,7 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
                   )}
                 </Pressable>
               ) : (
-                <View style={s.words}>
+                <View style={[s.wordsTile, bg ? { backgroundColor: bg } : null]}>
                   <RuleInput
                     italicGold
                     lines={3}
@@ -130,7 +174,13 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
                     maxLength={300}
                     onChangeText={(t) => board.setText(item.id, t)}
                     placeholder="A word, a line…"
-                    style={s.wordsInput}
+                    style={[s.wordsInput, { color: wordColor(item.color) }]}
+                  />
+                  <Pressable
+                    accessibilityLabel="Text colour"
+                    onPress={() => setColorFor(colorFor === item.id ? null : item.id)}
+                    style={[s.colorDot, { backgroundColor: wordColor(item.color) }]}
+                    hitSlop={6}
                   />
                 </View>
               )}
@@ -146,75 +196,76 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
           ))}
         </View>
       )}
-      {note ? <Text style={s.error}>{note}</Text> : null}
 
-      <Modal visible={!!large} transparent animationType="fade" onRequestClose={() => setLarge(null)}>
-        <Pressable style={s.lightbox} onPress={() => setLarge(null)} accessibilityLabel="Close">
-          {large ? <Image source={{ uri: large }} style={s.lightboxImg} resizeMode="contain" /> : null}
-        </Pressable>
-      </Modal>
+      {/* Text colour for the words card picked above (its dot). */}
+      {colorFor ? (
+        <View style={s.swatchRow}>
+          <Text style={[s.swatchLabel, dark && { color: alpha("card", "B3") }]}>Text colour</Text>
+          <Swatch label="Automatic" selected={!isVisionColor(board.items.find((i) => i.id === colorFor)?.color)} onPress={() => board.setColor(colorFor, null)} />
+          {VISION_COLORS.map((c) => (
+            <Swatch
+              key={c.hex}
+              hex={c.hex}
+              label={c.name}
+              selected={board.items.find((i) => i.id === colorFor)?.color === c.hex}
+              onPress={() => board.setColor(colorFor, c.hex)}
+            />
+          ))}
+        </View>
+      ) : null}
+      {note ? <Text style={s.error}>{note}</Text> : null}
+      {lightbox}
     </View>
   );
 }
 
-/** A slight, steady tilt per item (from its id), like prints pinned by hand. */
-function tiltFor(id: string) {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
-  return ((Math.abs(h) % 9) - 4) * 0.6;
+/** One colour to pick; without `hex` it's the "default / automatic" choice. */
+function Swatch({ hex, label, selected, onPress }: { hex?: string; label: string; selected: boolean; onPress: () => void }) {
+  const tick = hex && isDark(hex) ? LIGHT_TEXT : colors.ink;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      accessibilityLabel={label}
+      hitSlop={4}
+      style={[s.swatch, hex ? { backgroundColor: hex } : s.swatchDefault, selected && s.swatchOn]}
+    >
+      {selected ? <Check size={12} color={tick} strokeWidth={2.4} /> : null}
+    </Pressable>
+  );
 }
-/** Print sizes in turn, so the collage isn't a plain grid. */
-const SIZES = [1.15, 0.95, 1.05, 0.9, 1.2, 1];
 
 const s = StyleSheet.create({
-  // The framed board: a warm wooden frame with a thin gold line inside, on linen.
-  frame: {
-    borderWidth: 10,
-    borderColor: "#a89272",
-    borderRadius: 3,
-    marginBottom: space.xl,
-    backgroundColor: "#efe8da",
-    ...(Platform.OS === "web" ? ({ boxShadow: "0 8px 24px rgba(60,45,30,0.18), inset 0 0 0 1px rgba(255,255,255,0.25)" } as object) : null),
-  },
-  frameInner: { margin: 6, borderWidth: 1, borderColor: alpha("gold", "80"), padding: space.lg, gap: space.md },
-  collage: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: space.lg, paddingVertical: space.md },
-  print: {
-    backgroundColor: "#fdfbf6",
-    padding: 8,
-    paddingBottom: 18,
-    ...(Platform.OS === "web" ? ({ boxShadow: "0 3px 10px rgba(40,30,20,0.22)" } as object) : { elevation: 3 }),
-  },
-  pin: { position: "absolute", top: -5, left: "50%", marginLeft: -5, width: 10, height: 10, borderRadius: 5, backgroundColor: "#b5715f", borderWidth: 1, borderColor: "#8e5242" },
-  card: {
-    backgroundColor: "#fdfbf6",
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-    ...(Platform.OS === "web" ? ({ boxShadow: "0 2px 8px rgba(40,30,20,0.18)" } as object) : { elevation: 2 }),
-  },
-  cardText: { fontFamily: fonts.displayItalic, fontSize: 22, lineHeight: 26, color: colors.ink, textAlign: "center" },
   reveal: { alignSelf: "flex-start", marginBottom: space.lg },
-  box: {
-    borderWidth: 1,
+  // Like a highlighted card (the week's focus), with a bolder gold border.
+  board: {
+    borderWidth: 2,
     borderColor: colors.gold,
-    borderRadius: 4,
-    backgroundColor: alpha("card", "66"),
+    borderRadius: radius.md,
+    backgroundColor: alpha("card", "80"),
     padding: space.lg,
     marginBottom: space.xl,
     gap: space.md,
   },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: space.sm },
   headActions: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  ghostText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },
   label: { fontFamily: fonts.sans, fontSize: 10, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },
   hint: { fontFamily: fonts.sans, fontSize: 13, color: colors.mutedForeground },
   error: { fontFamily: fonts.sans, fontSize: 12, color: colors.destructive },
+  collage: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: space.lg, paddingVertical: space.sm },
+  picture: { borderRadius: radius.md, overflow: "hidden", borderWidth: 1, borderColor: colors.rule },
+  words: { fontFamily: fonts.displayItalic, fontSize: 30, lineHeight: 34, textAlign: "center", paddingHorizontal: space.md },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
-  tile: { aspectRatio: 1, borderRadius: 4, overflow: "hidden", borderWidth: 1, borderColor: colors.rule },
+  tile: { aspectRatio: 1, borderRadius: radius.md, overflow: "hidden", borderWidth: 1, borderColor: colors.rule },
   tileWide: { width: 172 },
   tilePhone: { width: "47%" },
   loadingTile: { backgroundColor: alpha("gold", "18") },
   center: { alignItems: "center", justifyContent: "center" },
-  words: { flex: 1, backgroundColor: colors.paper, padding: space.md, justifyContent: "center" },
+  wordsTile: { flex: 1, backgroundColor: colors.paper, padding: space.md, justifyContent: "center" },
   wordsInput: { textAlign: "center", borderBottomWidth: 0, fontSize: 18, lineHeight: 24 },
+  colorDot: { position: "absolute", bottom: 8, left: 8, width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: colors.card },
   remove: {
     position: "absolute",
     top: 6,
@@ -226,6 +277,11 @@ const s = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: alpha("card", "B3"),
   },
+  swatchRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
+  swatchLabel: { fontFamily: fonts.sans, fontSize: 10, letterSpacing: 1.6, textTransform: "uppercase", color: colors.mutedForeground, marginRight: 6 },
+  swatch: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: alpha("ink", "22") },
+  swatchDefault: { backgroundColor: alpha("card", "80"), borderColor: colors.gold },
+  swatchOn: { borderWidth: 2, borderColor: colors.gold },
   lightbox: { flex: 1, backgroundColor: alpha("ink", "B3"), alignItems: "center", justifyContent: "center", padding: space.xl },
   lightboxImg: { width: "100%", height: "100%", maxWidth: 1200 },
 });

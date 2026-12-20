@@ -80,6 +80,8 @@ export function QuarterComplete({
   const [busy, setBusy] = useState(false);
   const [enter] = useState(() => new Animated.Value(0));
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  // Two steps: the unfinished goals, then the vision board (only when there is one).
+  const [step, setStep] = useState<"goals" | "vision">("goals");
   const { width } = useWindowDimensions();
   const wide = width >= 900;
 
@@ -119,9 +121,11 @@ export function QuarterComplete({
         <View style={s.sheet}>
           <ScrollView contentContainerStyle={s.body}>
             <Animated.View style={{ opacity: enter }}>
-              <Eyebrow>Your next 12 weeks</Eyebrow>
-              <Display italic style={s.title}>{offer.length ? "What comes with you?" : "Ready for the next 12 weeks"}</Display>
-              {offer.length ? (
+              <Eyebrow>Your next 12 weeks{board.length ? ` · ${step === "goals" ? 1 : 2} of 2` : ""}</Eyebrow>
+              <Display italic style={s.title}>
+                {step === "vision" ? "Your vision board" : offer.length ? "What comes with you?" : "Ready for the next 12 weeks"}
+              </Display>
+              {step === "goals" && offer.length ? (
                 <View style={s.legend}>
                   {CHOICES.map(({ value, label, Icon }) => (
                     <View key={value} style={s.legendItem}>
@@ -133,7 +137,7 @@ export function QuarterComplete({
               ) : null}
             </Animated.View>
 
-            {areas.length ? (
+            {step === "goals" && areas.length ? (
               <View style={[s.cols, wide && s.colsWide]}>
                 {areas.map(({ area, list }) => {
                   const all = expanded.has(area);
@@ -199,7 +203,7 @@ export function QuarterComplete({
               </View>
             ) : null}
 
-            {offer.length ? (
+            {step === "goals" && offer.length ? (
               allMenu ? (
                 <View style={s.allMenu}>
                   <Body muted style={{ fontSize: 13 }}>All of them:</Body>
@@ -215,9 +219,8 @@ export function QuarterComplete({
               )
             ) : null}
 
-            {board.length ? (
+            {step === "vision" ? (
               <View style={{ gap: space.sm }}>
-                <SectionLabel>Vision board</SectionLabel>
                 <Body muted style={s.hint}>
                   It comes with you into the next 12 weeks. Tap a piece to leave it behind — you can edit the board any time on the 12W page.
                 </Body>
@@ -251,6 +254,13 @@ export function QuarterComplete({
             ) : null}
 
             <View style={s.footer}>
+              {step === "goals" && board.length ? (
+                <View style={{ flexShrink: 1 }}>
+                  {undecided && choices.size ? (
+                    <Body muted style={s.hint}>The {undecided} you haven&apos;t chosen for will wait under “Unfinished from before”.</Body>
+                  ) : null}
+                </View>
+              ) : (
               <View style={{ gap: 6, flexShrink: 1 }}>
                 <Eyebrow>Next 12 weeks</Eyebrow>
                 <DateNav
@@ -268,11 +278,18 @@ export function QuarterComplete({
                 ) : null}
                 {error ? <Text style={s.error}>{error}</Text> : null}
               </View>
+              )}
               <View style={s.actions}>
-                <GhostButton onPress={onClose}>Not yet</GhostButton>
-                <GoldButton disabled={busy || !!error} onPress={start} style={{ paddingHorizontal: space.xl }}>
-                  {busy ? "Starting…" : "Start next 12 weeks"}
-                </GoldButton>
+                {step === "vision" ? <GhostButton onPress={() => setStep("goals")}>← Back</GhostButton> : <GhostButton onPress={onClose}>Not yet</GhostButton>}
+                {step === "goals" && board.length ? (
+                  <GoldButton onPress={() => setStep("vision")} style={{ paddingHorizontal: space.xl }}>
+                    Next →
+                  </GoldButton>
+                ) : (
+                  <GoldButton disabled={busy || !!error} onPress={start} style={{ paddingHorizontal: space.xl }}>
+                    {busy ? "Starting…" : "Start next 12 weeks"}
+                  </GoldButton>
+                )}
               </View>
             </View>
           </ScrollView>

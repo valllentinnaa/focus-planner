@@ -239,6 +239,8 @@ export type VisionItemRow = {
   /** Image in the private vision-board bucket: "<user id>/<uuid>.<ext>". */
   file_path: string | null;
   text: string;
+  /** Words: the text colour (#RRGGBB from the vision palette); null = automatic. */
+  color?: string | null;
   position: number;
 } & Timestamps;
 
@@ -254,6 +256,8 @@ export type QuarterRow = {
   notes: string;
   /** Opened ahead to plan the next 12W; not active until the current cycle is completed. */
   planned?: boolean;
+  /** The vision board's background (#RRGGBB from the vision palette); null = the default. */
+  vision_bg?: string | null;
 } & Timestamps;
 
 export type GoalRow = {

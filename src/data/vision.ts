@@ -78,6 +78,8 @@ export function useVisionBoard(quarterId: string | null) {
     addImages,
     addWords,
     setText: (id: string, text: string) => list.update(id, { text }),
+    /** A words card's text colour (#RRGGBB from the vision palette, or null for automatic). */
+    setColor: (id: string, color: string | null) => list.update(id, { color }),
     remove,
   };
 }

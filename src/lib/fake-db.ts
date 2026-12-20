@@ -216,7 +216,8 @@ async function rpc(fn: string, args: Record<string, unknown>): Promise<Result<un
         const from = vision
           .filter((v) => v.quarter_id === current.id && keep.has(String(v.id)) && (v.kind !== "text" || String(v.text).trim()))
           .sort((a, b) => Number(a.position) - Number(b.position));
-        for (const v of from) vision.push(stamp("vision_items", { quarter_id: next.id, kind: v.kind, file_path: v.file_path ?? null, text: v.text, position: pos++ }));
+        for (const v of from) vision.push(stamp("vision_items", { quarter_id: next.id, kind: v.kind, file_path: v.file_path ?? null, text: v.text, color: v.color ?? null, position: pos++ }));
+        next.vision_bg = next.vision_bg ?? current.vision_bg ?? null;
         await store("vision_items", vision);
       }
     }
