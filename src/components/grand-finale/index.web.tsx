@@ -17,7 +17,7 @@ const CSS = `
 .gf-finale canvas{position:absolute;inset:0;width:100%;height:100%}
 .gf-finale .brand,.gf-finale .week{position:absolute;top:24px;font:9px Arial,sans-serif;letter-spacing:1.6px;color:#dac2c4}
 .gf-finale .brand{left:24px}.gf-finale .week{right:24px}
-.gf-finale .achievement{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;pointer-events:none;animation:gf-arrival 12s 1 both;padding:24px}
+.gf-finale .achievement{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;pointer-events:none;animation:gf-arrival 12s 1 both;padding:24px;will-change:opacity,transform,filter}
 .gf-finale .eyebrow{font:10px Arial,sans-serif;letter-spacing:4px;color:#ddc1bc;margin-bottom:20px}
 .gf-finale .headline{font-size:clamp(34px,7vw,62px);line-height:1.12;letter-spacing:-1.5px;background:linear-gradient(145deg,#fffdf1,#e9cbb9 50%,#b08797);background-clip:text;-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 0 25px #f2c8a83d)}
 .gf-finale .message{font-size:19px;font-style:italic;margin-top:24px;color:#d5b5c3;letter-spacing:.5px}
@@ -63,6 +63,28 @@ export function fireworks(cv: HTMLCanvasElement) {
       particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 2.4 + rand() * 2.2, col: rand() < 0.25 ? "#fff5dc" : col, size: 0.4 + rand() * 1.25, phase: rand() * 8 });
     }
   }
+  // A soft glowing dot per colour, drawn once. Stamping it is far cheaper than shadowBlur on every
+  // particle every frame (that's what made the finale stutter on big, high-density screens).
+  const SPR = 32;
+  const sprites = new Map<string, HTMLCanvasElement>();
+  const sprite = (col: string) => {
+    let c = sprites.get(col);
+    if (c) return c;
+    c = document.createElement("canvas");
+    c.width = c.height = SPR;
+    const g = c.getContext("2d")!;
+    const grad = g.createRadialGradient(SPR / 2, SPR / 2, 0, SPR / 2, SPR / 2, SPR / 2);
+    grad.addColorStop(0, col);
+    grad.addColorStop(0.18, col);
+    grad.addColorStop(0.32, col + "88");
+    grad.addColorStop(1, col + "00");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, SPR, SPR);
+    sprites.set(col, c);
+    return c;
+  };
+  // The twinkling background stars never move: their positions are worked out once.
+  const stars = Array.from({ length: 60 }, (_, i) => [((i * 173.7) % 100) / 100, ((i * 73.9) % 100) / 100] as const);
   let raf = 0;
   function draw(now: number) {
     const elapsed = (now - start) / 1000, t = elapsed, dt = Math.min((now - prev) / 1000 || 0.016, 0.035);
@@ -73,10 +95,10 @@ export function fireworks(cv: HTMLCanvasElement) {
       if (t > e[0] && !launched.has(i)) { launched.add(i); burst(w * e[1], h * e[2], e[3] * Math.min(1, w / 450), palette[e[4]]!, i === 2 ? 210 : 135); }
     });
     particles = particles.filter((p) => p.age < p.life);
+    const drag = Math.exp(-0.65 * dt);
     for (const p of particles) {
       p.age += dt;
       const fade = Math.pow(Math.max(0, 1 - p.age / p.life), 1.45);
-      const drag = Math.exp(-0.65 * dt);
       p.vx *= drag; p.vy = p.vy * drag + 15 * dt;
       p.x += p.vx * dt; p.y += p.vy * dt;
       const shimmer = 0.75 + 0.25 * Math.sin(p.age * 12 + p.phase);
@@ -84,15 +106,16 @@ export function fireworks(cv: HTMLCanvasElement) {
       ctx!.strokeStyle = p.col; ctx!.lineWidth = p.size * 0.55;
       ctx!.beginPath(); ctx!.moveTo(p.x - p.vx * 0.085, p.y - p.vy * 0.085); ctx!.lineTo(p.x, p.y); ctx!.stroke();
       ctx!.globalAlpha = fade * shimmer;
-      ctx!.fillStyle = p.col; ctx!.shadowColor = p.col; ctx!.shadowBlur = 5;
-      ctx!.beginPath(); ctx!.arc(p.x, p.y, p.size * 0.75, 0, Math.PI * 2); ctx!.fill(); ctx!.shadowBlur = 0;
+      const d = p.size * 5.5;
+      ctx!.drawImage(sprite(p.col), p.x - d / 2, p.y - d / 2, d, d);
     }
     ctx!.globalAlpha = 1;
     ctx!.globalCompositeOperation = "source-over";
-    for (let i = 0; i < 60; i++) {
-      const x = (((i * 173.7) % 100) / 100) * w, y = (((i * 73.9) % 100) / 100) * h;
-      ctx!.globalAlpha = 0.13 + 0.1 * Math.sin(elapsed * 0.6 + i); ctx!.fillStyle = "#ffe6ce"; ctx!.beginPath(); ctx!.arc(x, y, 0.55, 0, 7); ctx!.fill();
-    }
+    ctx!.fillStyle = "#ffe6ce";
+    stars.forEach(([sx, sy], i) => {
+      ctx!.globalAlpha = 0.13 + 0.1 * Math.sin(elapsed * 0.6 + i);
+      ctx!.fillRect(sx * w - 0.55, sy * h - 0.55, 1.1, 1.1);
+    });
     ctx!.globalAlpha = 1;
     raf = requestAnimationFrame(draw);
   }

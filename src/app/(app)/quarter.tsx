@@ -214,8 +214,9 @@ type GoalOps = ReturnType<typeof useGoals>["goalOps"];
 type StepOps = ReturnType<typeof useGoals>["stepOps"];
 
 /**
- * One 12W goal. A project's actions are folded away: hovering opens them (they close 5 s after
- * the pointer leaves), the "› 2/4" toggle opens and keeps them open, or closes them.
+ * One 12W goal. A project's actions are folded away: the "› 2/4" arrow opens them and keeps them
+ * open (or closes them); resting on the goal — pointer or cursor — for 2 s opens them too, and they
+ * close 5 s after you leave.
  * A project with no actions yet stays open so the first one can be added.
  */
 function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSteps; autoFocus: boolean; goalOps: GoalOps; stepOps: StepOps }) {
@@ -234,6 +235,16 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
     if (hideTimer.current) clearTimeout(hideTimer.current);
   }, []);
   const active = hovered || editing || scheduling || !g.text.trim();
+  // "› 2/4": opens the actions at once and keeps them open; again closes them.
+  const toggle =
+    g.is_project && g.steps.length ? (
+      <GhostButton accessibilityLabel={pinned ? "Hide actions" : open ? "Keep actions open" : "Show actions"} onPress={() => send("toggle")}>
+        <View style={s.toggle}>
+          <ChevronRight size={14} color={colors.gold} strokeWidth={2} style={{ transform: [{ rotate: open ? "90deg" : "0deg" }] }} />
+          <Text style={s.toggleCount}>{done}/{written.length}</Text>
+        </View>
+      </GhostButton>
+    ) : null;
   return (
     <Pressable
       accessible={false}
@@ -262,30 +273,22 @@ function GoalBlock({ goal: g, autoFocus, goalOps, stepOps }: { goal: GoalWithSte
           onFocus={() => {
             if (hideTimer.current) clearTimeout(hideTimer.current);
             setEditing(true);
+            if (g.is_project) send("focus");
           }}
           onBlur={() => {
             hideTimer.current = setTimeout(() => setEditing(false), 250);
+            if (g.is_project) send("blur");
           }}
           style={[s.goalText, g.done && s.done, postponed && s.postponed]}
         />
 
-        {g.is_project && g.steps.length ? (
-          <GhostButton accessibilityLabel={pinned ? "Hide actions" : "Keep actions open"} onPress={() => send("toggle")}>
-            <View style={s.toggle}>
-              <ChevronRight
-                size={12}
-                color={colors.gold}
-                strokeWidth={2}
-                style={{ transform: [{ rotate: open ? "90deg" : "0deg" }] }}
-              />
-              <Text style={s.toggleCount}>{done}/{written.length}</Text>
-            </View>
-          </GhostButton>
-        ) : null}
+        {/* Not covered by the hover buttons: they include it themselves while they're up. */}
+        {!active ? toggle : null}
         {/* The buttons float over the end of the row (on the page colour) instead of taking room:
             hovering a goal never pushes the rows below it around. */}
         {active ? (
           <View style={s.goalActions}>
+          {toggle}
         <GhostButton
             accessibilityLabel={g.is_project ? "Make simple goal" : "Make it a project"}
             onPress={() => goalOps.update(g.id, { is_project: !g.is_project })}

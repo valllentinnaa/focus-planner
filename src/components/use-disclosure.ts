@@ -1,6 +1,6 @@
-// React glue for lib/disclosure: keeps the state and runs the 5-second close timer.
+// React glue for lib/disclosure: keeps the state and runs its timer (open after 2 s / close after 5 s).
 import { useEffect, useRef, useState } from "react";
-import { CLOSE_AFTER_MS, disclose, initialDisclosure, type DisclosureEvent } from "@/lib/disclosure";
+import { CLOSE_AFTER_MS, OPEN_AFTER_MS, disclose, initialDisclosure, type DisclosureEvent } from "@/lib/disclosure";
 
 export function useDisclosure() {
   const [state, setState] = useState(initialDisclosure);
@@ -23,6 +23,7 @@ export function useDisclosure() {
       timer.current = null;
     }
     if (r.timer === "start") timer.current = setTimeout(() => send("timeout"), CLOSE_AFTER_MS);
+    if (r.timer === "wait") timer.current = setTimeout(() => send("dwell"), OPEN_AFTER_MS);
   }
 
   return { open: state.open, pinned: state.pinned, send };
