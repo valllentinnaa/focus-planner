@@ -1,7 +1,9 @@
 import { parseSchedule } from "@/lib/shapes";
 import { useDocument } from "./document";
 import { shoppingChanges, shoppingSummary } from "@/lib/shopping";
-import { useItems } from "./items";
+import { useQueryClient } from "@tanstack/react-query";
+import { rawDb } from "@/lib/supabase";
+import { newId, useItems } from "./items";
 import { mealMove } from "@/lib/food";
 import type { FoodItemRow } from "@/lib/database.types";
 
@@ -56,5 +58,20 @@ export function useShopping(weekStart: string) {
   return {
     ...summary,
     setAllDone: (done: boolean) => shoppingChanges(items, done).forEach((c) => update(c.id, { done: c.done })),
+  };
+}
+
+/**
+ * A planned meal back to Food ideas (the Move sheet's "Back to Food ideas"): it becomes a food idea
+ * and leaves the cooking list. The idea is saved first, so nothing is lost if that fails.
+ */
+export function useMealToIdeas() {
+  const qc = useQueryClient();
+  return async (meal: FoodItemRow) => {
+    const { error } = await rawDb.from("ideas").insert({ id: newId(), area: "food", text: meal.text, position: 0 });
+    if (error) throw error;
+    const del = await rawDb.from("food_items").delete().eq("id", meal.id);
+    if (del.error) throw del.error;
+    await Promise.all([qc.invalidateQueries({ queryKey: ["food_items"] }), qc.invalidateQueries({ queryKey: ["ideas"] })]);
   };
 }
