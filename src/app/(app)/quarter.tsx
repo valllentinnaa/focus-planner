@@ -396,7 +396,7 @@ function Leftovers({ quarterId, plannedId }: { quarterId: string; plannedId: str
       </SectionLabel>
       {hidden ? null : (
         <View style={{ gap: space.sm }}>
-          <Body muted style={{ fontSize: 13 }}>Still matters? Bring it into these 12 weeks. Not now? Put it in the 12W dump. Or let it go.</Body>
+          <Body muted style={{ fontSize: 13 }}>Still matters? Bring it into these 12 weeks. Not now? Put it in the 12W Bucket. Or let it go.</Body>
           {list.map((g) => {
             const steps = g.is_project ? openSteps(g.steps).length : 0;
             return (
@@ -418,7 +418,7 @@ function Leftovers({ quarterId, plannedId }: { quarterId: string; plannedId: str
                     Bring in
                   </OutlineButton>
                   <GhostButton disabled={!!busy} onPress={() => run(g.id, () => dump.dumpGoal(g.id))}>
-                    To dump
+                    To 12W Bucket
                   </GhostButton>
                   <GhostButton disabled={!!busy} onPress={() => run(g.id, () => open.letGo(g))}>
                     Let go
@@ -463,7 +463,7 @@ function GoalDump({ currentId, nextId, openNext }: { currentId: string; nextId: 
         style={({ pressed }) => [s.dumpToggle, pressed && { opacity: 0.6 }]}
       >
         <ChevronRight size={14} color={colors.gold} strokeWidth={2} style={{ transform: [{ rotate: shown ? "90deg" : "0deg" }] }} />
-        <Text style={s.dumpTitle}>12W dump</Text>
+        <Text style={s.dumpTitle}>12W Bucket</Text>
         {d.dump.length ? <Text style={s.dumpCount}>{d.dump.length}</Text> : null}
       </Pressable>
       {shown ? (
@@ -480,7 +480,7 @@ function GoalDump({ currentId, nextId, openNext }: { currentId: string; nextId: 
                 <GhostButton accessibilityLabel="Move…" onPress={() => setMoving(row)}>
                   <ArrowRight size={15} color={colors.gold} strokeWidth={1.7} />
                 </GhostButton>
-                <RemoveButton accessibilityLabel="Delete from the dump" onPress={() => d.remove(row.id)} />
+                <RemoveButton accessibilityLabel="Delete from the 12W Bucket" onPress={() => d.remove(row.id)} />
               </View>
             </View>
           ))}
@@ -492,7 +492,7 @@ function GoalDump({ currentId, nextId, openNext }: { currentId: string; nextId: 
               </Pressable>
             ))}
           </View>
-          <RuleInput value={draft} onChangeText={setDraft} onSubmitEditing={add} placeholder="Add to the dump… (Enter)" accessibilityLabel="Add to the 12W dump" />
+          <RuleInput value={draft} onChangeText={setDraft} onSubmitEditing={add} placeholder="Add to the 12W Bucket… (Enter)" accessibilityLabel="Add to the 12W Bucket" />
           {moving ? (
             <MoveSheet
               text={moving.text}

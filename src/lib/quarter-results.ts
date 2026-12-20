@@ -3,12 +3,17 @@ import { AREAS, type Area, type GoalWithSteps } from "./quarter-goals";
 
 export type AreaRecap = { area: Exclude<Area, "habits">; done: number; total: number; doneGoals: string[] };
 
-/** Goals per life area (habits apart): how many done of how many, and the done ones' text. */
-export function areaRecap(goals: Pick<GoalWithSteps, "area" | "text" | "done">[]): AreaRecap[] {
+/**
+ * Goals per life area (habits apart): how many done of how many, and the done ones' text. A project's
+ * written actions count too (each one done is something you finished), listed as "action · project".
+ */
+export function areaRecap(goals: (Pick<GoalWithSteps, "area" | "text" | "done"> & { steps?: Pick<GoalWithSteps["steps"][number], "text" | "done">[] })[]): AreaRecap[] {
   return AREAS.filter((a): a is AreaRecap["area"] => a !== "habits").map((area) => {
     const mine = goals.filter((g) => g.area === area && g.text.trim());
-    const done = mine.filter((g) => g.done);
-    return { area, done: done.length, total: mine.length, doneGoals: done.map((g) => g.text.trim()) };
+    const steps = mine.flatMap((g) => (g.steps ?? []).filter((st) => st.text.trim()).map((st) => ({ ...st, project: g.text.trim() })));
+    const doneGoals = mine.filter((g) => g.done).map((g) => g.text.trim());
+    const doneSteps = steps.filter((st) => st.done).map((st) => `${st.text.trim()} · ${st.project}`);
+    return { area, done: doneGoals.length + doneSteps.length, total: mine.length + steps.length, doneGoals: [...doneGoals, ...doneSteps] };
   });
 }
 
