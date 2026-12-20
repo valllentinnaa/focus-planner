@@ -5,7 +5,7 @@
 //   4. Your body — water and bowel movements, if you track them.
 // One step at a time; the round arrow moves on. After the last, onDone: the 12W page shows the
 // next 12 weeks with the oyster opening over it (OysterReveal), then the planning dialog.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useHabitTimes } from "@/data/habits";
 import { useBodyTotals } from "@/data/body-log";
@@ -88,9 +88,10 @@ export function QuarterResults({
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
 
   return (
-    // No fade of its own: it goes up under the fading Grand Finale (same page colours), so the
-    // 12W page never shows through in between.
-    <Modal visible transparent animationType="none" onRequestClose={onClose}>
+    // It goes up under the fading Grand Finale (same page colours), so the 12W page never shows
+    // through in between. On the web it's a fixed full-page layer rather than a Modal: a Modal
+    // only appears a few frames after it mounts, long enough for the 12W page to flash.
+    <Layer onRequestClose={onClose}>
       <View style={[s.page, web ? ({ backgroundImage: "radial-gradient(ellipse at 50% 42%,#432334 0%,#251320 48%,#100c16 100%)" } as object) : null]}>
         <View style={s.top}>
           <Text style={s.brand}>F O C U S {"  "} P L A N N E R</Text>
@@ -215,11 +216,21 @@ export function QuarterResults({
             </Pressable>
         </View>
       </View>
+    </Layer>
+  );
+}
+
+function Layer({ children, onRequestClose }: { children: ReactNode; onRequestClose: () => void }) {
+  if (web) return <View style={s.layer}>{children}</View>;
+  return (
+    <Modal visible transparent animationType="none" onRequestClose={onRequestClose}>
+      {children}
     </Modal>
   );
 }
 
 const s = StyleSheet.create({
+  layer: { position: "fixed" as "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 9000 },
   page: { flex: 1, backgroundColor: PAGE, paddingHorizontal: 24, paddingTop: 24, paddingBottom: 24 },
   top: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
   brand: { fontFamily: SANS, fontSize: 9, letterSpacing: 1.6, color: "#dac2c4" },
