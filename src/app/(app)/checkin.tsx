@@ -17,7 +17,9 @@ import { AREA_LABELS } from "@/lib/tasks";
 import type { TaskArea } from "@/lib/database.types";
 import { alpha, colors, fonts, radius, space } from "@/theme/tokens";
 import { CheckBox, Eyebrow, GhostButton, GoldButton, RuledArea } from "@/components/ui";
-import { CheckinCard } from "@/components/checkin/checkin-card";
+import { MonthCard } from "@/components/checkin/month-card";
+import { useCurrentQuarter, useGoals } from "@/data/quarter";
+import { twelveWeekProgress } from "@/lib/quarter-cycle";
 import { TogetherPanel } from "@/components/checkin/together";
 import { Reveal, TwelveWeekCelebration } from "@/components/checkin/twelve-week-celebration";
 
@@ -80,7 +82,7 @@ export default function CheckinScreen() {
           {step > 0 ? <GhostButton onPress={() => go(step - 1)}>‹ Back</GhostButton> : <View />}
           {step < STEPS.length - 1 ? (
             <GoldButton style={s.next} onPress={() => go(step + 1)}>
-              {step === 0 ? "I’ve sat with it" : "Next"}
+              Next
             </GoldButton>
           ) : (
             <GoldButton style={s.next} onPress={ready}>
@@ -113,7 +115,8 @@ type Doc = ReturnType<typeof useCheckin>["doc"];
 type Patch = ReturnType<typeof useCheckin>["patch"];
 
 // ---------- 1. sit with the month ----------
-function LookBack({ month }: { month: string }) {
+/** The month in the planner: done, open, per area, journal… (Look back and the share card). */
+function useMonthReview(month: string) {
   const { settings } = useSettings();
   const weeks = useMemo(() => monthWeeks(fromISO(month)), [month]);
   const first = toISO(mondayOf(weeks[0]!.start));
@@ -134,6 +137,12 @@ function LookBack({ month }: { month: string }) {
     birthdays: settings.showPresents ? people.items.map((p) => ({ name: p.name, month: p.birth_month })) : [],
     eventCount,
   });
+  return { review, loading };
+}
+
+function LookBack({ month }: { month: string }) {
+  const { settings } = useSettings();
+  const { review, loading } = useMonthReview(month);
 
   return (
     <View style={{ gap: space.lg }}>
@@ -231,7 +240,10 @@ function ShareStep({ month, doc, patch }: { month: string; doc: Doc; patch: Patc
   const shown = doc.share.includes("note") && !!note.trim();
   const cheeredBy = useMyCheers(month, shown);
   const [msg, setMsg] = useState<string | null>(null);
-  const name = settings.ownerName.trim() || "Me";
+  const { review } = useMonthReview(month);
+  const { quarter } = useCurrentQuarter();
+  const { goals } = useGoals(quarter?.id ?? null);
+  const progress = useMemo(() => twelveWeekProgress(goals), [goals]);
 
   const send = async () => {
     const text = shareText(month, settings.ownerName.trim(), note.trim() ? ["note"] : [], doc.answers);
@@ -251,7 +263,7 @@ function ShareStep({ month, doc, patch }: { month: string; doc: Doc; patch: Patc
 
   return (
     <View style={{ gap: space.lg }}>
-      <Text style={s.calm}>Want to share your month? Add a note if you like.</Text>
+      <Text style={s.calm}>Your month, as a card. Add a note if you like, then send it or screenshot it.</Text>
       <RuledArea
         lines={3}
         value={note}
@@ -270,9 +282,17 @@ function ShareStep({ month, doc, patch }: { month: string; doc: Doc; patch: Patc
           <Text style={[s.text, !note.trim() && { color: colors.mutedForeground }]}>Show it to my people (circles and connections)</Text>
         </Pressable>
       ) : null}
-      {note.trim() ? (
-        <CheckinCard month={month} name={name} cheeredBy={shown ? cheeredBy : undefined} answers={[{ key: "note", text: note }]} />
-      ) : null}
+      <MonthCard
+        data={{
+          month,
+          name: settings.ownerName.trim(),
+          twelveWeeks: progress.total ? { percent: progress.percent, done: progress.doneCount, total: progress.total } : null,
+          doneCount: review.doneCount,
+          areas: review.byArea.map((a) => ({ label: AREA_LABELS[a.area as TaskArea] ?? a.area, done: a.done, total: a.total })),
+          note,
+        }}
+      />
+      {shown && cheeredBy.length ? <Text style={s.meta}>🥂 {cheeredBy.join(", ")}</Text> : null}
       <View style={s.rowWrap}>
         <GhostButton onPress={send}>Send as a message</GhostButton>
       </View>

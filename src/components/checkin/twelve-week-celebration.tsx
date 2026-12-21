@@ -9,7 +9,6 @@ import { openingLoaderGone } from "@/lib/opening-loader";
 import { twelveWeekProgress } from "@/lib/quarter-cycle";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { OysterLoader } from "@/components/oyster-loader";
-import { Glows } from "@/components/welcome-intro";
 
 const web = Platform.OS === "web";
 /** The pearl shows ~2.3 s into the oyster's opening (web); phones have no oyster, so start soon. */
@@ -141,7 +140,6 @@ export function TwelveWeekCelebration() {
 
   return (
     <View style={s.wrap}>
-      {reduce ? null : <Glows big={wide} />}
       <View style={s.oyster}>
         {started ? <OysterLoader size={wide ? 132 : 112} hint={false} /> : null}
       </View>
@@ -206,18 +204,8 @@ function Results({ progress }: { progress: ReturnType<typeof twelveWeekProgress>
 }
 
 const s = StyleSheet.create({
-  wrap: {
-    position: "relative",
-    overflow: "hidden",
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: alpha("rule", "99"),
-    backgroundColor: alpha("card", "66"),
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: space.xl,
-    gap: space.md,
-  },
+  // No box of its own: it sits straight on the full-screen check-in page.
+  wrap: { position: "relative", paddingBottom: space.md, gap: space.md },
   oyster: { alignItems: "center", minHeight: 120, justifyContent: "center" },
   eyebrow: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 2.4, textTransform: "uppercase", color: colors.mutedForeground },
   pct: { fontFamily: fonts.display, fontSize: 64, lineHeight: 70, color: colors.ink, marginTop: 4 },
