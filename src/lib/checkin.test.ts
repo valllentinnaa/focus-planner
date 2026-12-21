@@ -66,7 +66,7 @@ describe("buildReview", () => {
 });
 
 describe("sharing", () => {
-  const answers = { went_well: "Shipped", felt_heavy: "", try_next: "Walk" };
+  const answers = { went_well: "Shipped", felt_heavy: "", try_next: "Walk", note: "Big month" };
   it("shares only ticked answers that have something in them", () => {
     expect(shareableFields(["went_well", "felt_heavy"], answers)).toEqual(["went_well"]);
     expect(shareableFields(["felt_heavy"], answers, { felt_heavy: "a/b.webm" })).toEqual(["felt_heavy"]);
@@ -77,6 +77,10 @@ describe("sharing", () => {
     expect(text).toContain("Val’s November check-in");
     expect(text).toContain("Shipped");
     expect(text).not.toContain("Walk");
+  });
+  it("shares the note like any answer", () => {
+    expect(shareableFields(["note"], answers)).toEqual(["note"]);
+    expect(shareText("2026-11-01", "", ["note"], answers)).toContain("Big month");
   });
 });
 
