@@ -5,7 +5,8 @@ import { addMonths, endOfMonth, format, startOfMonth } from "date-fns";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Lock, X } from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Glows } from "@/components/welcome-intro";
 import { togetherAvailable, useCheckin, useCheckinsBetween, useDailyInMonth, useMyCheers } from "@/data/checkins";
 import { useCalendarEvents } from "@/data/calendar";
 import { usePeople } from "@/data/presents";
@@ -21,7 +22,7 @@ import { MonthCard } from "@/components/checkin/month-card";
 import { useCurrentQuarter, useGoals } from "@/data/quarter";
 import { twelveWeekProgress } from "@/lib/quarter-cycle";
 import { TogetherPanel } from "@/components/checkin/together";
-import { Reveal, TwelveWeekCelebration } from "@/components/checkin/twelve-week-celebration";
+import { Reveal, TwelveWeekCelebration, useReducedMotion } from "@/components/checkin/twelve-week-celebration";
 
 const STEPS = ["Look back", "Share", "Look ahead"] as const;
 
@@ -101,12 +102,22 @@ export default function CheckinScreen() {
   );
 }
 
-/** The check-in takes the whole screen (over the app's header and tabs). */
+/** The check-in takes the whole screen (over the app's header and tabs), on the soft glowing
+ *  background of the welcome screen, edge to edge. */
 function FullScreen({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
-  if (Platform.OS === "web") return <View style={s.layer}>{children}</View>;
+  const reduce = useReducedMotion();
+  const wide = useWindowDimensions().width >= 720;
+  const body = (
+    <>
+      <View style={[StyleSheet.absoluteFill, s.tint]} pointerEvents="none" />
+      {reduce ? null : <Glows big={wide} />}
+      {children}
+    </>
+  );
+  if (Platform.OS === "web") return <View style={s.layer}>{body}</View>;
   return (
     <Modal visible animationType="fade" onRequestClose={onClose}>
-      <View style={[s.layer, { position: "relative" }]}>{children}</View>
+      <View style={[s.layer, { position: "relative" }]}>{body}</View>
     </Modal>
   );
 }
@@ -383,6 +394,7 @@ const s = StyleSheet.create({
     zIndex: 50,
     backgroundColor: colors.paper,
   },
+  tint: { backgroundColor: alpha("card", "66") },
   page: { paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.xxl, width: "100%", maxWidth: 760, alignSelf: "center" },
   top: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: space.md },
   title: { fontFamily: fonts.displayItalic, fontSize: 54, lineHeight: 58, color: colors.gold, marginTop: 4 },

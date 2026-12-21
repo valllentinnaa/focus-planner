@@ -16,7 +16,7 @@ const PEARL_MS = web ? 2300 : 250;
 const TICK_GAP_MS = 220;
 const MAX_LISTED = 12;
 
-function useReducedMotion() {
+export function useReducedMotion() {
   const [reduce, setReduce] = useState(false);
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled()

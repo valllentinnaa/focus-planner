@@ -1,14 +1,14 @@
 // The share card for a month's check-in: a little keepsake to screenshot or send — the open oyster,
-// how far the 12 weeks have come, the month in numbers, life areas, and your note. Dark and festive
-// like the 12W celebration; sized like a phone story so it shares well.
+// how far the 12 weeks have come, the month in numbers, life areas, and your note. On the check-in's
+// own background (paper with soft gold glows); sized like a phone story so it shares well.
 import { format } from "date-fns";
 import { Image, Platform, StyleSheet, Text, View } from "react-native";
 import { fromISO } from "@/lib/dates";
-import { fonts, space } from "@/theme/tokens";
+import { alpha, colors, fonts, space } from "@/theme/tokens";
 
-const INK = "#f6ede4";
-const SOFT = "rgba(246,237,228,0.62)";
-const GOLD = "#d9b99b";
+const INK = colors.ink;
+const SOFT = colors.mutedForeground;
+const GOLD = colors.gold;
 
 export type MonthCardData = {
   month: string;
@@ -81,12 +81,16 @@ const s = StyleSheet.create({
     paddingHorizontal: space.xl,
     gap: space.lg,
     alignItems: "center",
-    backgroundColor: "#2a1b25",
+    backgroundColor: colors.paper,
+    borderWidth: 1,
+    borderColor: alpha("gold", "55"),
     overflow: "hidden",
     ...(Platform.OS === "web"
       ? ({
-          backgroundImage: "radial-gradient(ellipse at 50% 18%, rgba(217,185,155,0.28), transparent 55%), linear-gradient(180deg, #3a2532 0%, #1f141c 100%)",
-          boxShadow: "0 18px 40px rgba(31,20,28,0.35)",
+          // The check-in's glows, still: soft gold light on paper.
+          backgroundImage:
+            "radial-gradient(circle at 20% 8%, rgba(166,155,133,0.30), transparent 45%), radial-gradient(circle at 85% 45%, rgba(166,155,133,0.26), transparent 50%), radial-gradient(circle at 10% 90%, rgba(166,155,133,0.22), transparent 45%), linear-gradient(180deg, rgba(246,243,236,0.6), rgba(246,243,236,0.6))",
+          boxShadow: "0 14px 34px rgba(80,70,50,0.16)",
         } as object)
       : null),
   },
@@ -97,7 +101,7 @@ const s = StyleSheet.create({
   pct: { fontFamily: fonts.display, fontSize: 64, lineHeight: 66, color: INK },
   big: { fontFamily: fonts.display, fontSize: 40, lineHeight: 44, color: GOLD },
   soft: { fontFamily: fonts.sans, fontSize: 12, letterSpacing: 0.4, color: SOFT, textAlign: "center" },
-  track: { height: 3, borderRadius: 2, backgroundColor: "rgba(246,237,228,0.18)", overflow: "hidden", marginTop: 6 },
+  track: { height: 3, borderRadius: 2, backgroundColor: colors.rule, overflow: "hidden", marginTop: 6 },
   fill: { height: "100%", backgroundColor: GOLD, borderRadius: 2 },
   areas: { alignSelf: "stretch", gap: 10 },
   areaRow: { flexDirection: "row", alignItems: "center", gap: 10 },
