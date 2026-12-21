@@ -53,13 +53,15 @@ export function AppHeader() {
 
         <View style={s.nav}>
           {settings.showDaily ? (
-            // One shortcut that flips: "Week" while you're on Today, "Today" everywhere else.
+            // Phone: one shortcut that flips — "Week" while you're on Today, "Today" everywhere else.
+            // Laptop: always "Today"; filled as a shortcut, outlined while you're on Today.
             <Pressable
-              accessibilityLabel={onToday ? "Week" : "Today"}
-              onPress={() => router.push(onToday ? "/" : "/today")}
-              style={({ pressed }) => [s.todayBtn, { height: iconSize }, pressed && { opacity: 0.8 }]}
+              accessibilityLabel={isPhone && onToday ? "Week" : "Today"}
+              accessibilityState={isPhone ? undefined : { selected: onToday }}
+              onPress={() => router.push(isPhone && onToday ? "/" : "/today")}
+              style={({ pressed }) => [s.todayBtn, { height: iconSize }, !isPhone && onToday && s.todayBtnActive, pressed && { opacity: 0.8 }]}
             >
-              <Text style={s.todayText}>{onToday ? "Week" : "Today"}</Text>
+              <Text style={[s.todayText, !isPhone && onToday && s.todayTextActive]}>{isPhone && onToday ? "Week" : "Today"}</Text>
             </Pressable>
           ) : null}
           {isPhone ? null : <DesktopTabs />}
@@ -252,7 +254,9 @@ const s = StyleSheet.create({
   // marginLeft + the nav's 6px gap = the original 8px (space.sm) spacing.
   iconBtnOutline: { borderWidth: 1, borderColor: colors.gold, marginLeft: space.sm - 6 },
   todayBtn: { borderRadius: 6, borderWidth: 1, borderColor: colors.gold, backgroundColor: colors.gold, paddingHorizontal: 16, alignItems: "center", justifyContent: "center", marginLeft: space.xs },
-  // On the Today page: inverted (outline + gold text) to show where you are.
+  // Laptop, on the Today page: inverted (outline + gold text) to show where you are.
+  todayBtnActive: { backgroundColor: "transparent" },
+  todayTextActive: { color: colors.gold },
   todayText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: colors.paper },
   dropdown: {
     position: "absolute",
