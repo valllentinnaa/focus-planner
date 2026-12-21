@@ -3,9 +3,9 @@
 // pictures in a loose collage, your words straight on the board. Tap a picture to see it large.
 // "Edit" opens the grid where you add and remove things and pick the board's background and each
 // line's colour (True Summer palette + almost black). The colours only show while editing.
-import { useState } from "react";
-import { Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import { Check, X } from "lucide-react-native";
+import React, { useEffect, useRef, useState, type ReactNode } from "react";
+import { Image, Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Check, ChevronLeft, ChevronRight, X } from "lucide-react-native";
 import { useDocument } from "@/data/document";
 import { useVisionBoard, useVisionImageUrls } from "@/data/vision";
 import { canPickFiles, pickImages } from "@/lib/pick-file";
@@ -37,6 +37,7 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
   const [large, setLarge] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [colorFor, setColorFor] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState<string | null>(null);
   const urls = useVisionImageUrls(board.items.map((i) => i.file_path).filter((p): p is string => !!p));
 
   const empty = board.items.length === 0 && board.uploading === 0;
@@ -53,7 +54,10 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
   const dark = !!bg && isDark(bg);
   const wordColor = (c: string | null | undefined) => (isVisionColor(c) ? c : dark ? LIGHT_TEXT : colors.ink);
   const boardStyle = [s.board, bg ? { backgroundColor: bg } : null];
-  const labelStyle = [s.label, dark && { color: alpha("card", "B3") }];
+  // Labels and buttons on a chosen colour: light on dark ones, ink on light ones (the default
+  // muted grey disappears on mid tones like mauve).
+  const onBg = bg ? { color: dark ? LIGHT_TEXT : colors.ink, opacity: 0.8 } : null;
+  const labelStyle = [s.label, onBg];
 
   const addImages = async () => {
     setNote("");
@@ -63,7 +67,9 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
     const missed = picked.skipped + failed;
     if (missed) setNote(`${missed} image${missed === 1 ? "" : "s"} couldn't be added (images only, up to 10 MB).`);
   };
-  const showable = board.items.filter((i) => (i.kind === "image" ? !!i.file_path : i.text.trim()));
+  // In position order (an optimistic move updates positions before the list re-sorts).
+  const items = [...board.items].sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at));
+  const showable = items.filter((i) => (i.kind === "image" ? !!i.file_path : i.text.trim()));
   const lightbox = (
     <Modal visible={!!large} transparent animationType="fade" onRequestClose={() => setLarge(null)}>
       <Pressable style={s.lightbox} onPress={() => setLarge(null)} accessibilityLabel="Close">
@@ -80,7 +86,7 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
         <View style={s.head}>
           <Text style={labelStyle}>Vision board</Text>
           <GhostButton onPress={() => setEditing(true)}>
-            <Text style={[s.ghostText, dark && { color: alpha("card", "B3") }]}>Edit</Text>
+            <Text style={[s.ghostText, onBg]}>Edit</Text>
           </GhostButton>
         </View>
         <View style={s.collage}>
@@ -113,17 +119,17 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
       <View style={s.head}>
         <Text style={labelStyle}>Vision board</Text>
         <View style={s.headActions}>
-          {canPickFiles ? <GhostButton onPress={addImages}><Text style={[s.ghostText, dark && { color: alpha("card", "B3") }]}>+ Image</Text></GhostButton> : null}
+          {canPickFiles ? <GhostButton onPress={addImages}><Text style={[s.ghostText, onBg]}>+ Image</Text></GhostButton> : null}
           <GhostButton
             onPress={() => {
               const id = board.addWords();
               if (id) setFocusId(id);
             }}
           >
-            <Text style={[s.ghostText, dark && { color: alpha("card", "B3") }]}>+ Words</Text>
+            <Text style={[s.ghostText, onBg]}>+ Words</Text>
           </GhostButton>
           {empty ? (
-            <GhostButton onPress={() => setOpened(false)}><Text style={[s.ghostText, dark && { color: alpha("card", "B3") }]}>Close</Text></GhostButton>
+            <GhostButton onPress={() => setOpened(false)}><Text style={[s.ghostText, onBg]}>Close</Text></GhostButton>
           ) : (
             <GhostButton
               onPress={() => {
@@ -131,7 +137,7 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
                 setColorFor(null);
               }}
             >
-              <Text style={[s.ghostText, dark && { color: alpha("card", "B3") }]}>Done</Text>
+              <Text style={[s.ghostText, onBg]}>Done</Text>
             </GhostButton>
           )}
         </View>
@@ -139,7 +145,7 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
 
       {/* Background: the default (like a highlighted card) or one of the palette colours. */}
       <View style={s.swatchRow}>
-        <Text style={[s.swatchLabel, dark && { color: alpha("card", "B3") }]}>Background</Text>
+        <Text style={[s.swatchLabel, onBg]}>Background</Text>
         <Swatch label="Default" selected={!bg} onPress={() => style.patch({ bg: null })} />
         {VISION_COLORS.map((c) => (
           <Swatch key={c.hex} hex={c.hex} label={c.name} selected={bg === c.hex} onPress={() => style.patch({ bg: c.hex })} />
@@ -150,8 +156,8 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
         <Text style={s.hint}>Pictures and words that pull you toward these 12 weeks.</Text>
       ) : (
         <View style={s.grid}>
-          {board.items.map((item) => (
-            <View key={item.id} style={[s.tile, tile]}>
+          {items.map((item, idx) => (
+            <DragTile key={item.id} id={item.id} over={dragOver === item.id} onOver={setDragOver} onDrop={(from, to) => board.move(from, { before: to })} style={[s.tile, tile]}>
               {item.kind === "image" ? (
                 <Pressable
                   style={StyleSheet.absoluteFill}
@@ -187,7 +193,16 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
               <Pressable accessibilityLabel="Remove" style={s.remove} onPress={() => void board.remove(item)} hitSlop={6}>
                 <X size={12} color={colors.ink} strokeWidth={2} />
               </Pressable>
-            </View>
+              {/* Order: drag a tile onto another (laptop), or the arrows. */}
+              <View style={s.order}>
+                <Pressable accessibilityLabel="Move earlier" disabled={idx === 0} onPress={() => board.move(item.id, { step: -1 })} style={[s.orderBtn, idx === 0 && { opacity: 0.35 }]} hitSlop={4}>
+                  <ChevronLeft size={14} color={colors.ink} strokeWidth={2} />
+                </Pressable>
+                <Pressable accessibilityLabel="Move later" disabled={idx === items.length - 1} onPress={() => board.move(item.id, { step: 1 })} style={[s.orderBtn, idx === items.length - 1 && { opacity: 0.35 }]} hitSlop={4}>
+                  <ChevronRight size={14} color={colors.ink} strokeWidth={2} />
+                </Pressable>
+              </View>
+            </DragTile>
           ))}
           {Array.from({ length: board.uploading }, (_, i) => (
             <View key={`up-${i}`} style={[s.tile, tile, s.loadingTile, s.center]}>
@@ -200,7 +215,7 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
       {/* Text colour for the words card picked above (its dot). */}
       {colorFor ? (
         <View style={s.swatchRow}>
-          <Text style={[s.swatchLabel, dark && { color: alpha("card", "B3") }]}>Text colour</Text>
+          <Text style={[s.swatchLabel, onBg]}>Text colour</Text>
           <Swatch label="Automatic" selected={!isVisionColor(board.items.find((i) => i.id === colorFor)?.color)} onPress={() => board.setColor(colorFor, null)} />
           {VISION_COLORS.map((c) => (
             <Swatch
@@ -215,6 +230,56 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
       ) : null}
       {note ? <Text style={s.error}>{note}</Text> : null}
       {lightbox}
+    </View>
+  );
+}
+
+/**
+ * A tile you can drag onto another to swap order — on the web (laptop), using the browser's own
+ * drag and drop on the tile's element. On phones the arrows do it.
+ */
+function DragTile({ id, over, onOver, onDrop, style, children }: { id: string; over: boolean; onOver: (id: string | null) => void; onDrop: (from: string, to: string) => void; style: StyleProp<ViewStyle>; children: ReactNode }) {
+  const ref = useRef<React.ComponentRef<typeof View>>(null);
+  const cb = useRef({ onOver, onDrop });
+  useEffect(() => {
+    cb.current = { onOver, onDrop };
+  });
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const el = ref.current as unknown as HTMLElement | null;
+    if (!el) return;
+    el.draggable = true;
+    const start = (e: DragEvent) => {
+      e.dataTransfer?.setData("text/x-vision", id);
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+    };
+    const enter = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes("text/x-vision")) return;
+      e.preventDefault();
+      cb.current.onOver(id);
+    };
+    const drop = (e: DragEvent) => {
+      const from = e.dataTransfer?.getData("text/x-vision");
+      cb.current.onOver(null);
+      if (!from) return;
+      e.preventDefault();
+      if (from !== id) cb.current.onDrop(from, id);
+    };
+    const end = () => cb.current.onOver(null);
+    el.addEventListener("dragstart", start);
+    el.addEventListener("dragover", enter);
+    el.addEventListener("drop", drop);
+    el.addEventListener("dragend", end);
+    return () => {
+      el.removeEventListener("dragstart", start);
+      el.removeEventListener("dragover", enter);
+      el.removeEventListener("drop", drop);
+      el.removeEventListener("dragend", end);
+    };
+  }, [id]);
+  return (
+    <View ref={ref} style={[style, over && { borderColor: colors.gold, borderWidth: 2 }, Platform.OS === "web" ? ({ cursor: "grab" } as object) : null]}>
+      {children}
     </View>
   );
 }
@@ -266,6 +331,8 @@ const s = StyleSheet.create({
   wordsTile: { flex: 1, backgroundColor: colors.paper, padding: space.md, justifyContent: "center" },
   wordsInput: { textAlign: "center", borderBottomWidth: 0, fontSize: 18, lineHeight: 24 },
   colorDot: { position: "absolute", bottom: 8, left: 8, width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: colors.card },
+  order: { position: "absolute", bottom: 6, right: 6, flexDirection: "row", gap: 4 },
+  orderBtn: { width: 22, height: 22, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: alpha("card", "B3") },
   remove: {
     position: "absolute",
     top: 6,

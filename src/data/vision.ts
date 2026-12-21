@@ -5,6 +5,7 @@ import { env } from "@/lib/env";
 import type { PickedFile } from "@/lib/pick-file";
 import { shrinkImage } from "@/lib/resize-image";
 import { rawDb, supabase } from "@/lib/supabase";
+import { reorder } from "@/lib/reorder";
 import type { VisionItemRow } from "@/lib/database.types";
 import { useUserId } from "./auth";
 import { newId, useItems } from "./items";
@@ -78,6 +79,17 @@ export function useVisionBoard(quarterId: string | null) {
     addImages,
     addWords,
     setText: (id: string, text: string) => list.update(id, { text }),
+    /**
+     * Put item `id` where `targetId` is (drag and drop), or one step earlier/later (the arrows).
+     * Positions are renumbered 0..n-1 so the order is stable; only changed rows are saved.
+     */
+    move: (id: string, to: { before: string } | { step: -1 | 1 }) => {
+      const sorted = [...list.items].sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at));
+      reorder(sorted.map((x) => x.id), id, to).forEach((itemId, i) => {
+        const it = sorted.find((x) => x.id === itemId);
+        if (it && it.position !== i) list.update(itemId, { position: i });
+      });
+    },
     /** A words card's text colour (#RRGGBB from the vision palette, or null for automatic). */
     setColor: (id: string, color: string | null) => list.update(id, { color }),
     remove,
