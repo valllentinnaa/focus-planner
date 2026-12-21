@@ -1,4 +1,4 @@
-import { buildReview, inCheckinSeason, meetupSuggestions, monthKey, nudgeFor, nudgeText, reviewIsEmpty, shareText, shareableFields, checkinMonthForWeek, friendsLine } from "./checkin";
+import { buildReview, inCheckinSeason, meetupSuggestions, monthKey, nudgeFor, nudgeText, reviewIsEmpty, shareText, shareableFields, checkinMonthForWeek, friendsLine, parseCard } from "./checkin";
 
 const never = () => false;
 
@@ -103,5 +103,22 @@ describe("friendsLine", () => {
     expect(friendsLine(["Ana", "Mira"])).toBe("Ana or Mira");
     expect(friendsLine(["Ana", "Mira", "Lea", "Zoe"])).toBe("Ana, Mira or Lea");
     expect(friendsLine([])).toBe("");
+  });
+});
+
+describe("parseCard", () => {
+  it("keeps a good card", () => {
+    const c = { twelveWeeks: { percent: 63, done: 5, total: 8 }, doneCount: 55, areas: [{ label: "Work life", done: 21, total: 28 }] };
+    expect(parseCard(c)).toEqual(c);
+  });
+  it("drops what doesn't fit", () => {
+    expect(parseCard(null)).toBeNull();
+    expect(parseCard([1])).toBeNull();
+    expect(parseCard({ doneCount: "lots" })).toBeNull();
+    expect(parseCard({ doneCount: 3, twelveWeeks: { percent: 900 }, areas: [{ label: 1 }, { label: "Ok", done: 1, total: 2 }] })).toEqual({
+      doneCount: 3,
+      twelveWeeks: null,
+      areas: [{ label: "Ok", done: 1, total: 2 }],
+    });
   });
 });

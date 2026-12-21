@@ -9,10 +9,11 @@ import { Linking, Platform, Pressable, Share, StyleSheet, Text, View } from "rea
 import { useCircles } from "@/data/circles";
 import { useMates } from "@/data/connections";
 import { togetherAvailable, useMatesCheckins, useMeetups, useVoiceUrls, type Meetup } from "@/data/checkins";
-import { isWebLink, meetupSuggestions, PROMPT_KEYS } from "@/lib/checkin";
+import { isWebLink, meetupSuggestions, PROMPT_KEYS , parseCard } from "@/lib/checkin";
 import { alpha, colors, fonts, radius, space } from "@/theme/tokens";
 import { Hint } from "../screen";
 import { GhostButton, RuleInput, SectionLabel, SolidButton } from "../ui";
+import { FriendMonthCard } from "./friends-shared";
 import { CheckinCard } from "./checkin-card";
 
 const when = (d: Date) => `${isToday(d) ? "Today" : isTomorrow(d) ? "Tomorrow" : format(d, "EEE d MMM")} · ${format(d, "HH:mm")}`;
@@ -205,7 +206,10 @@ function FriendsCards({ month }: { month: string }) {
   return (
     <View style={{ gap: space.md }}>
       <Text style={s.group}>Shared with you</Text>
-      {checkins.map((c) => (
+      {checkins.map((c) =>
+        parseCard(c.card) ? (
+          <FriendMonthCard key={c.id} c={c} month={month} onCheer={() => cheer(c.id)} />
+        ) : (
         <CheckinCard
           key={c.id}
           month={month}
@@ -218,7 +222,8 @@ function FriendsCards({ month }: { month: string }) {
             return { key: k, text: c[k] ?? "", hasAudio: !!audio, audioUrl: audio ? urls[audio] : undefined };
           })}
         />
-      ))}
+        ),
+      )}
     </View>
   );
 }

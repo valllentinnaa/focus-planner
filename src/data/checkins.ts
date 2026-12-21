@@ -8,7 +8,7 @@ import { endOfMonth } from "date-fns";
 import { env } from "@/lib/env";
 import { fromISO, toISO } from "@/lib/dates";
 import type { MonthCheckinRow } from "@/lib/database.types";
-import { PROMPT_KEYS, type CheckinAnswers, type PromptKey } from "@/lib/checkin";
+import { parseCard, PROMPT_KEYS, type CardSnapshot, type CheckinAnswers, type PromptKey } from "@/lib/checkin";
 import { rawDb, supabase } from "@/lib/supabase";
 import type { Recording } from "@/lib/voice";
 import { useUserId } from "./auth";
@@ -23,6 +23,9 @@ export type CheckinDoc = {
   answers: CheckinAnswers;
   audio: Record<PromptKey, string | null>;
   share: PromptKey[];
+  /** The month card is shown to friends (with `card` as its numbers). */
+  shareCard: boolean;
+  card: CardSnapshot | null;
   doneAt: string | null;
 };
 
@@ -38,6 +41,8 @@ export function useCheckin(month: string) {
       answers: { went_well: r?.went_well ?? "", felt_heavy: r?.felt_heavy ?? "", try_next: r?.try_next ?? "", note: r?.note ?? "" },
       audio: { went_well: r?.went_well_audio ?? null, felt_heavy: r?.felt_heavy_audio ?? null, try_next: r?.try_next_audio ?? null, note: null },
       share: asKeys(r?.share_fields),
+      shareCard: Array.isArray(r?.share_fields) && r!.share_fields.includes("card"),
+      card: parseCard(r?.card),
       doneAt: r?.done_at ?? null,
     }),
     toRow: (d) => ({
@@ -48,7 +53,8 @@ export function useCheckin(month: string) {
       went_well_audio: d.audio.went_well,
       felt_heavy_audio: d.audio.felt_heavy,
       try_next_audio: d.audio.try_next,
-      share_fields: d.share,
+      share_fields: d.shareCard ? [...d.share, "card"] : d.share,
+      card: d.shareCard ? d.card : null,
       done_at: d.doneAt,
     }),
   });
@@ -163,6 +169,10 @@ export type MateCheckin = {
   note?: string | null;
   /** Notes have no voice; here so every answer key has an "_audio" partner. */
   note_audio?: null;
+  /** The month card's numbers, when they shared the card (raw — read it with parseCard). */
+  card?: unknown;
+  month?: string;
+  done_at?: string;
   cheers: number;
   cheered: boolean;
 };

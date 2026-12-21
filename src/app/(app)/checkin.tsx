@@ -4,7 +4,7 @@
 import { addMonths, endOfMonth, format, startOfMonth } from "date-fns";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Lock, X } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Glows } from "@/components/welcome-intro";
 import { togetherAvailable, useCheckin, useCheckinsBetween, useDailyInMonth, useMyCheers } from "@/data/checkins";
@@ -12,7 +12,7 @@ import { useCalendarEvents } from "@/data/calendar";
 import { usePeople } from "@/data/presents";
 import { useSettings } from "@/data/profile";
 import { useMonthTasks, useTaskOps } from "@/data/tasks";
-import { buildReview, isMonthKey, monthKey, reviewIsEmpty, shareText } from "@/lib/checkin";
+import { buildReview, isMonthKey, monthKey, reviewIsEmpty, shareText, type CardSnapshot } from "@/lib/checkin";
 import { fromISO, mondayOf, monthWeeks, toISO } from "@/lib/dates";
 import { AREA_LABELS } from "@/lib/tasks";
 import type { TaskArea } from "@/lib/database.types";
@@ -249,7 +249,8 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
 function ShareStep({ month, doc, patch }: { month: string; doc: Doc; patch: Patch }) {
   const { settings } = useSettings();
   const note = doc.answers.note;
-  const shown = doc.share.includes("note") && !!note.trim();
+  // Shown to friends: the card (its numbers) and the note, if there is one.
+  const shown = doc.shareCard;
   const cheeredBy = useMyCheers(month, shown);
   const [msg, setMsg] = useState<string | null>(null);
   const { review } = useMonthReview(month);
@@ -305,7 +306,18 @@ function ShareStep({ month, doc, patch }: { month: string; doc: Doc; patch: Patc
       setMsg("Copied — paste it to a friend.");
     } else await Share.share({ message: text });
   };
-  const showToPeople = (on: boolean) => patch((cur) => ({ ...cur, share: on ? ["note"] : [] }));
+  const snapshotKey = JSON.stringify({ twelveWeeks: card.twelveWeeks, doneCount: card.doneCount, areas: card.areas });
+  const snapshot = useMemo(() => JSON.parse(snapshotKey) as CardSnapshot, [snapshotKey]);
+  const showToPeople = (on: boolean) =>
+    patch((cur) => ({ ...cur, shareCard: on, card: on ? snapshot : null, share: on && cur.answers.note.trim() ? ["note"] : [] }));
+  // While shared, friends see what you see: keep the saved card and the note's sharing up to date.
+  useEffect(() => {
+    if (!doc.shareCard) return;
+    const wantShare = note.trim() ? ["note"] : [];
+    if (JSON.stringify(doc.card) !== JSON.stringify(snapshot) || doc.share.join() !== wantShare.join()) {
+      patch((cur) => ({ ...cur, card: snapshot, share: cur.answers.note.trim() ? ["note"] : [] }));
+    }
+  }, [doc.shareCard, doc.card, doc.share, note, snapshot, patch]);
 
   return (
     <View style={{ gap: space.lg }}>
@@ -319,13 +331,13 @@ function ShareStep({ month, doc, patch }: { month: string; doc: Doc; patch: Patc
       />
       {togetherAvailable ? (
         <Pressable
-          onPress={() => note.trim() && showToPeople(!shown)}
+          onPress={() => showToPeople(!shown)}
           style={s.shareRow}
           accessibilityRole="checkbox"
-          accessibilityState={{ checked: shown, disabled: !note.trim() }}
+          accessibilityState={{ checked: shown }}
         >
-          <CheckBox checked={shown} onChange={(v) => note.trim() && showToPeople(v)} />
-          <Text style={[s.text, !note.trim() && { color: colors.mutedForeground }]}>Show it to my people (circles and connections)</Text>
+          <CheckBox checked={shown} onChange={showToPeople} />
+          <Text style={s.text}>Show my card to my people (circles and connections)</Text>
         </Pressable>
       ) : null}
       <MonthCard data={card} />

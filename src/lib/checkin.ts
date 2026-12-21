@@ -178,3 +178,34 @@ export function friendsLine(names: string[]): string {
   if (n.length <= 1) return n[0] ?? "";
   return `${n.slice(0, -1).join(", ")} or ${n[n.length - 1]}`;
 }
+
+/** The numbers on a shared month card (name, month and note come with the check-in itself). */
+export type CardSnapshot = {
+  twelveWeeks: { percent: number; done: number; total: number } | null;
+  doneCount: number;
+  areas: { label: string; done: number; total: number }[];
+};
+
+const num = (v: unknown, max = 100000) => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v) : null);
+
+/** A friend's card from the server, checked field by field (anything odd → null, the card is skipped). */
+export function parseCard(raw: unknown): CardSnapshot | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const doneCount = num(r.doneCount);
+  if (doneCount == null) return null;
+  let twelveWeeks: CardSnapshot["twelveWeeks"] = null;
+  const t = r.twelveWeeks as Record<string, unknown> | null | undefined;
+  if (t && typeof t === "object") {
+    const percent = num(t.percent, 100), done = num(t.done), total = num(t.total);
+    if (percent != null && done != null && total != null) twelveWeeks = { percent, done, total };
+  }
+  const areas = Array.isArray(r.areas)
+    ? (r.areas as unknown[]).slice(0, 6).flatMap((a) => {
+        const x = a as Record<string, unknown>;
+        const done = num(x?.done), total = num(x?.total);
+        return typeof x?.label === "string" && done != null && total != null ? [{ label: x.label.slice(0, 40), done, total }] : [];
+      })
+    : [];
+  return { twelveWeeks, doneCount, areas };
+}
