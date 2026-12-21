@@ -18,7 +18,8 @@ import { AREA_LABELS } from "@/lib/tasks";
 import type { TaskArea } from "@/lib/database.types";
 import { alpha, colors, fonts, radius, space } from "@/theme/tokens";
 import { CheckBox, Eyebrow, GhostButton, GoldButton, RuledArea } from "@/components/ui";
-import { MonthCard } from "@/components/checkin/month-card";
+import { MonthCard, type MonthCardData } from "@/components/checkin/month-card";
+import { STORY_LINK, storyCardPng } from "@/lib/story-card";
 import { useCurrentQuarter, useGoals } from "@/data/quarter";
 import { twelveWeekProgress } from "@/lib/quarter-cycle";
 import { TogetherPanel } from "@/components/checkin/together";
@@ -256,6 +257,40 @@ function ShareStep({ month, doc, patch }: { month: string; doc: Doc; patch: Patc
   const { goals } = useGoals(quarter?.id ?? null);
   const progress = useMemo(() => twelveWeekProgress(goals), [goals]);
 
+  const card: MonthCardData = {
+    month,
+    name: settings.ownerName.trim(),
+    twelveWeeks: progress.total ? { percent: progress.percent, done: progress.doneCount, total: progress.total } : null,
+    doneCount: review.doneCount,
+    areas: review.byArea.map((a) => ({ label: AREA_LABELS[a.area as TaskArea] ?? a.area, done: a.done, total: a.total })),
+    note,
+  };
+
+  // The card as a 1080×1920 picture: on a phone it goes to the share sheet (pick Instagram → Story);
+  // elsewhere it downloads. The link is copied too, for Instagram's link sticker.
+  const story = async () => {
+    setMsg(null);
+    const png = await storyCardPng(card);
+    if (!png) return setMsg("Couldn't make the picture. Try a screenshot instead.");
+    const file = new File([png], `focus-planner-${month.slice(0, 7)}.png`, { type: "image/png" });
+    await navigator.clipboard?.writeText(STORY_LINK).catch(() => undefined);
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        setMsg("Link copied — in Instagram, add it with the link sticker.");
+      } catch {
+        /* closed the share sheet */
+      }
+      return;
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    setMsg("Saved the picture. Post it as a story from your phone — the link is copied for the link sticker.");
+  };
+
   const send = async () => {
     const text = shareText(month, settings.ownerName.trim(), note.trim() ? ["note"] : [], doc.answers);
     if (Platform.OS === "web" && typeof navigator !== "undefined") {
@@ -293,18 +328,10 @@ function ShareStep({ month, doc, patch }: { month: string; doc: Doc; patch: Patc
           <Text style={[s.text, !note.trim() && { color: colors.mutedForeground }]}>Show it to my people (circles and connections)</Text>
         </Pressable>
       ) : null}
-      <MonthCard
-        data={{
-          month,
-          name: settings.ownerName.trim(),
-          twelveWeeks: progress.total ? { percent: progress.percent, done: progress.doneCount, total: progress.total } : null,
-          doneCount: review.doneCount,
-          areas: review.byArea.map((a) => ({ label: AREA_LABELS[a.area as TaskArea] ?? a.area, done: a.done, total: a.total })),
-          note,
-        }}
-      />
+      <MonthCard data={card} />
       {shown && cheeredBy.length ? <Text style={s.meta}>🥂 {cheeredBy.join(", ")}</Text> : null}
       <View style={s.rowWrap}>
+        {Platform.OS === "web" ? <GoldButton style={{ paddingHorizontal: space.xl }} onPress={story}>Share as a story</GoldButton> : null}
         <GhostButton onPress={send}>Send as a message</GhostButton>
       </View>
       {msg ? <Text style={s.meta}>{msg}</Text> : null}
