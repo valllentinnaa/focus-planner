@@ -1,4 +1,4 @@
-import { buildReview, inCheckinSeason, meetupSuggestions, monthKey, nudgeFor, nudgeText, reviewIsEmpty, shareText, shareableFields } from "./checkin";
+import { buildReview, inCheckinSeason, meetupSuggestions, monthKey, nudgeFor, nudgeText, reviewIsEmpty, shareText, shareableFields, checkinMonthForWeek, friendsLine } from "./checkin";
 
 const never = () => false;
 
@@ -88,4 +88,20 @@ it("suggests a few upcoming times", () => {
   const times = meetupSuggestions(new Date(2026, 10, 22, 10));
   expect(times).toHaveLength(4);
   expect(times.every((d) => d > new Date(2026, 10, 22, 10))).toBe(true);
+});
+
+describe("checkinMonthForWeek", () => {
+  it("the last week of a month → that month", () => expect(checkinMonthForWeek("2026-11-23")).toBe("2026-11-01"));
+  it("the week across month end → the month that ends", () => expect(checkinMonthForWeek("2026-11-30")).toBe("2026-11-01"));
+  it("the first days of a month → the month before", () => expect(checkinMonthForWeek("2026-12-07")).toBe("2026-11-01"));
+  it("mid-month → none", () => expect(checkinMonthForWeek("2026-12-14")).toBeNull());
+});
+
+describe("friendsLine", () => {
+  it("joins up to three names with 'or'", () => {
+    expect(friendsLine(["Ana"])).toBe("Ana");
+    expect(friendsLine(["Ana", "Mira"])).toBe("Ana or Mira");
+    expect(friendsLine(["Ana", "Mira", "Lea", "Zoe"])).toBe("Ana, Mira or Lea");
+    expect(friendsLine([])).toBe("");
+  });
 });
