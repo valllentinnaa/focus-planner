@@ -1,6 +1,6 @@
 // Monthly check-in: when to nudge, what the month looked like, and what a shared card says.
 // Pure logic (no React, no network) so it's easy to test.
-import { addMonths, differenceInCalendarDays, endOfMonth, format, startOfMonth } from "date-fns";
+import { addDays, addMonths, differenceInCalendarDays, endOfMonth, format, startOfMonth } from "date-fns";
 import { fromISO, toISO } from "./dates";
 
 export const PROMPTS = [
@@ -154,3 +154,27 @@ export function meetupSuggestions(now: Date, count = 4): Date[] {
 }
 
 export const isWebLink = (raw: string) => /^https?:\/\/\S+$/i.test(raw.trim());
+
+/**
+ * The month whose check-in falls in this week (its last week, or the first days of the next), or
+ * null. The week page uses it to suggest planning the check-in together with friends.
+ */
+export function checkinMonthForWeek(weekStartISO: string): string | null {
+  const start = fromISO(weekStartISO);
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(start, i);
+    if (differenceInCalendarDays(endOfMonth(d), d) < NUDGE_DAYS_BEFORE + 4) return monthKey(d);
+  }
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(start, i);
+    if (d.getDate() <= NUDGE_DAYS_AFTER) return monthKey(addMonths(d, -1));
+  }
+  return null;
+}
+
+/** "Ana", "Ana or Mira", "Ana, Mira or Lea" — up to three friends, for the suggestion line. */
+export function friendsLine(names: string[]): string {
+  const n = names.filter((x) => x.trim()).slice(0, 3);
+  if (n.length <= 1) return n[0] ?? "";
+  return `${n.slice(0, -1).join(", ")} or ${n[n.length - 1]}`;
+}

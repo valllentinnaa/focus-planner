@@ -11,6 +11,7 @@ import { useCalendarEvents, useCalendarOps } from "@/data/calendar";
 import type { DayEvent } from "@/lib/calendar-events";
 import { CalendarEventRow, EventsLoading } from "@/components/calendar-event";
 import { ShoppingLine } from "@/components/shopping-line";
+import { CheckinDateLine } from "@/components/checkin/checkin-date-line";
 import { blankRowsFor, eventRoomFor, foldLabel, pickEvents, pickTasks, taskRoomFor } from "@/lib/day-box";
 import { asAgendaMeal, dayAgenda, isAgendaMeal } from "@/lib/task-time";
 import type { FoodItemRow, TaskRow } from "@/lib/database.types";
@@ -261,6 +262,9 @@ export default function WeekScreen() {
               <SectionLabel>{AREA_LABELS[area]}</SectionLabel>
               <View style={{ gap: 4 }}>
                 {area === "personal" && settings.showFood ? <ShoppingLine weekStart={key} /> : null}
+                {area === "personal" && !freshWeek ? (
+                  <CheckinDateLine weekStart={key} onAdd={(text) => ops.add({ kind: "area", area: "personal" }, key, text, 0)} />
+                ) : null}
                 {(() => {
                   // Open first, then done; the first 5 show and the rest fold into "+N more".
                   // A new item pushes the last shown one into the fold.
