@@ -1,7 +1,7 @@
 import { Link, usePathname, useRouter } from "expo-router";
 import { CalendarDays, CalendarRange, ClipboardList, Gift, House, Lightbulb, MoreHorizontal, Plus, Settings as SettingsIcon, Target, UtensilsCrossed, type LucideIcon } from "lucide-react-native";
-import { type ComponentRef, useRef, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
+import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSettings } from "@/data/profile";
 import { splitMenu, type PageKey } from "@/lib/menu";
@@ -190,31 +190,56 @@ export function BottomNav() {
         {more.length ? item("More", moreActive || moreOpen, MoreHorizontal, () => setMoreOpen(true)) : null}
       </View>
 
-      <Modal visible={moreOpen} transparent animationType="slide" onRequestClose={() => setMoreOpen(false)}>
-        <Pressable style={s.sheetBackdrop} onPress={() => setMoreOpen(false)} accessibilityLabel="Close">
-          <Pressable style={[s.sheet, { paddingBottom: insets.bottom + space.xl }]}>
-            <View style={s.grabber} />
-            <Text style={s.sheetLabel}>More</Text>
-            {more.map((t) => {
-              const active = pathname === t.href;
-              return (
-                <Pressable
-                  key={t.href}
-                  style={s.sheetRow}
-                  onPress={() => {
-                    setMoreOpen(false);
-                    router.navigate(t.href);
-                  }}
-                >
-                  <Icon k={t.key} size={20} color={active ? colors.gold : colors.ink} />
-                  <Text style={[s.sheetItem, active && s.sheetItemActive]}>{t.label}</Text>
-                </Pressable>
-              );
-            })}
-          </Pressable>
+      <BottomSheet open={moreOpen} onClose={() => setMoreOpen(false)}>
+        <Pressable style={[s.sheet, { paddingBottom: insets.bottom + space.xl }]}>
+          <View style={s.grabber} />
+          <Text style={s.sheetLabel}>More</Text>
+          {more.map((t) => {
+            const active = pathname === t.href;
+            return (
+              <Pressable
+                key={t.href}
+                style={s.sheetRow}
+                onPress={() => {
+                  setMoreOpen(false);
+                  router.navigate(t.href);
+                }}
+              >
+                <Icon k={t.key} size={20} color={active ? colors.gold : colors.ink} />
+                <Text style={[s.sheetItem, active && s.sheetItemActive]}>{t.label}</Text>
+              </Pressable>
+            );
+          })}
         </Pressable>
-      </Modal>
+      </BottomSheet>
     </>
+  );
+}
+
+/**
+ * The dim fades in place while only the sheet slides up (a "slide" Modal moved the dim with
+ * it, so it crept up the page and lingered over the bottom bar when closing).
+ */
+function BottomSheet({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+  const [shown, setShown] = useState(open);
+  // Mount as soon as it opens; unmount only after the closing slide.
+  if (open && !shown) setShown(true);
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(t, { toValue: open ? 1 : 0, duration: open ? 260 : 200, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== "web" }).start(({ finished }) => {
+      if (finished && !open) setShown(false);
+    });
+  }, [open, t]);
+  const slide = t.interpolate({ inputRange: [0, 1], outputRange: [480, 0] });
+  return (
+    <Modal visible={shown} transparent animationType="none" statusBarTranslucent onRequestClose={onClose}>
+      <Animated.View style={[StyleSheet.absoluteFill, s.sheetDim, { opacity: t }]}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+      </Animated.View>
+      <Animated.View pointerEvents="box-none" style={[s.sheetWrap, { transform: [{ translateY: slide }] }]}>
+        {children}
+      </Animated.View>
+    </Modal>
   );
 }
 
@@ -286,7 +311,8 @@ const s = StyleSheet.create({
   },
   bottomItem: { flex: 1, alignItems: "center", gap: 4, paddingVertical: 10 },
   bottomLabel: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 1.8, textTransform: "uppercase" },
-  sheetBackdrop: { flex: 1, backgroundColor: alpha("ink", "4d"), justifyContent: "flex-end" },
+  sheetDim: { backgroundColor: alpha("ink", "4d") },
+  sheetWrap: { position: "absolute", left: 0, right: 0, bottom: 0 },
   sheet: { backgroundColor: colors.paper, borderTopWidth: 1, borderColor: colors.rule, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: space.xl, paddingTop: space.lg },
   grabber: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: colors.rule, marginBottom: space.lg },
   sheetLabel: { fontFamily: fonts.sans, fontSize: 10, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground, marginBottom: space.md },
