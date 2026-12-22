@@ -70,6 +70,21 @@ export default function Welcome() {
     }
   };
 
+  // If you open Google and come back without finishing (back button, closed tab, cancelled), the
+  // browser can restore this page as it was — stuck on "Opening Google…". Coming back resets it.
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    const reset = () => setSaving(false);
+    const onShow = (e: PageTransitionEvent) => e.persisted && reset();
+    const onVisible = () => document.visibilityState === "visible" && setTimeout(reset, 400);
+    window.addEventListener("pageshow", onShow);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("pageshow", onShow);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+
   const name = answers.name.trim();
   const setup = onboardingSetup(answers);
   const habits = chosenHabits(ticked, own);
@@ -231,11 +246,12 @@ export default function Welcome() {
                 <Text style={s.lead}>Your events show up in your planner by themselves. We only read them, unless you allow more in Settings.</Text>
                 {error ? <Text style={s.error}>{error}</Text> : null}
                 <Gold disabled={saving} onPress={connectCalendar}>{saving ? "Opening Google…" : "Connect it now"}</Gold>
+                {/* Always works, even while Google is opening (or if that never finished). */}
                 <GhostButton
                   style={s.skip}
-                  disabled={saving}
                   onPress={() => {
                     setError(null);
+                    setSaving(false);
                     answer();
                   }}
                 >
