@@ -65,13 +65,8 @@ export default function DailySettingsScreen() {
                 />
               </Pressable>
             ))}
-          </View>
-        </View>
-
-        <View>
-          <SectionLabel>Body</SectionLabel>
-          <Text style={s.hint}>Tap the icons on Today to fill them in. Your 12W adds them up. Only you can see this.</Text>
-          <View style={{ marginTop: space.sm }}>
+            {/* Water and bowel are trackers (tap the icons on Today; your 12W adds them up), but they're
+                switched on and off with the rest. */}
             <SwitchRow label="Water" value={settings.trackWater} onChange={(trackWater) => update({ trackWater })} />
             {settings.trackWater ? <GlassSize ml={settings.glassMl} unit={settings.waterUnit} onChange={update} /> : null}
             <SwitchRow label="Bowel movements" value={settings.trackBowel} onChange={(trackBowel) => update({ trackBowel })} />
