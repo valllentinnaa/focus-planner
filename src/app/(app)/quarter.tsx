@@ -6,6 +6,7 @@ import { useCurrentQuarter, useGoals, useOpenGoals } from "@/data/quarter";
 import { fromISO, mondayOf, toISO } from "@/lib/dates";
 import { AREAS, AREA_LABELS, isPostponed, type GoalWithSteps } from "@/lib/quarter-goals";
 import { useGoalDump } from "@/data/ideas";
+import { useIsPhone } from "@/components/app-header";
 import { MoveSheet } from "@/components/move-sheet";
 import { ClipMedia } from "@/components/clip-media";
 import type { GoalDumpRow } from "@/lib/database.types";
@@ -37,6 +38,7 @@ export default function QuarterScreen() {
   const { quarter: current, next, openNext, opening, saveNext, loading, save, startNext } = useCurrentQuarter();
   // Viewing the next 12W (planned ahead); the current one stays active.
   const [viewNext, setViewNext] = useState(false);
+  const isPhone = useIsPhone();
   const planning = viewNext && !!next;
   const quarter = planning ? next : current;
   const { goals, goalOps, stepOps, loading: goalsLoading } = useGoals(quarter?.id ?? null);
@@ -108,13 +110,15 @@ export default function QuarterScreen() {
         eyebrow={planning ? "Next 12 weeks" : "12 Weeks"}
         title="Q Plan"
         right={
-          <View style={s.titleRight}>
-            <DateNav
-              printable
-              label={`${format(start, "MMM d")}  →  ${format(end, "MMM d, yyyy")}`}
-              isoValue={quarter?.start_date ?? toISO(start)}
-              onPick={(iso) => (planning && next ? saveNext(next.id, iso) : save({ start_date: iso }))}
-            />
+          <View style={[s.titleRight, isPhone && s.titleRightPhone]}>
+            <View style={isPhone && s.fullRow}>
+              <DateNav
+                printable
+                label={`${format(start, "MMM d")}  →  ${format(end, "MMM d, yyyy")}`}
+                isoValue={quarter?.start_date ?? toISO(start)}
+                onPick={(iso) => (planning && next ? saveNext(next.id, iso) : save({ start_date: iso }))}
+              />
+            </View>
             {/* This 12W ⇄ the next one (opened for planning). */}
             {planning ? (
               <OutlineButton onPress={() => setViewNext(false)}>← This 12W</OutlineButton>
@@ -628,6 +632,9 @@ const s = StyleSheet.create({
   toggleCount: { fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground, fontVariant: ["tabular-nums"] },
   schedule: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 0.6, color: colors.gold },
   titleRight: { flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap", justifyContent: "flex-end" },
+  // Phones: the dates on their own line from the left, the buttons side by side below.
+  titleRightPhone: { justifyContent: "flex-start", gap: space.sm },
+  fullRow: { width: "100%" },
   // The dump: one line when folded; the dashed box only when open.
   dump: { marginTop: space.xl },
   dumpOpen: { borderWidth: 1, borderStyle: "dashed", borderColor: colors.gold, borderRadius: 4, padding: space.lg, gap: space.sm },
