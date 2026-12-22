@@ -1,10 +1,11 @@
-import { QueryClient, useQueryClient } from "@tanstack/react-query";
+import { focusManager, QueryClient, useQueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
+import { AppState, Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider, useAuth } from "@/data/auth";
@@ -41,6 +42,12 @@ export default function RootLayout() {
   useEffect(() => {
     if (fontsReady) SplashScreen.hideAsync();
   }, [fontsReady]);
+  // Phones: coming back to the app counts as focus, so stale data (e.g. calendar events) reloads.
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    const sub = AppState.addEventListener("change", (st) => focusManager.setFocused(st === "active"));
+    return () => sub.remove();
+  }, []);
   // Web: lets the installed app appear in Android's Share menu (shares go to the Clipboard).
   useEffect(registerShareWorker, []);
 
@@ -56,6 +63,11 @@ export default function RootLayout() {
             maxAge: CACHE_MAX_AGE,
             // Only Google Calendar data is kept on the device between launches.
             dehydrateOptions: { shouldDehydrateQuery: (q) => q.queryKey[0] === "gcal" && q.state.status === "success" },
+          }}
+          onSuccess={() => {
+            // Back from Google (?calendar=…): what the account allowed just changed, so the copy
+            // kept on the device is out of date. Without this the app asks for the same access again.
+            if (Platform.OS === "web" && /[?&]calendar=/.test(window.location.search)) void queryClient.invalidateQueries({ queryKey: ["gcal"] });
           }}
         >
           <AuthProvider>

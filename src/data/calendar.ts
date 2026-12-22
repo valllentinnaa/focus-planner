@@ -18,9 +18,12 @@ import { useUserId } from "./auth";
 import { useItems } from "./items";
 import { useSettings } from "./profile";
 
-/** Events/calendars count as fresh for 30 min: no refetch within that; afterwards the cached
+/** Calendars and account status count as fresh for 30 min: no refetch within that; afterwards the cached
  * copy shows instantly while a fresh one loads in the background. */
 const FRESH_MS = 30 * 60_000;
+/** Events go stale fast: coming back to the tab (e.g. after deleting one in Google Calendar)
+ * reloads them, while the cached copy keeps showing meanwhile. */
+const EVENTS_FRESH_MS = 15_000;
 
 export const calendarAvailable = !env.demo;
 
@@ -77,7 +80,7 @@ export function useCalendarEvents(firstISO: string, lastISO: string) {
     queryKey: ["gcal", userId, "events", firstISO, lastISO],
     enabled: calendarAvailable && !!userId && connected,
     queryFn: () => call<{ events: CalendarEvent[]; errors: AccountError[] }>("events", rangeBounds(firstISO, lastISO)),
-    staleTime: FRESH_MS,
+    staleTime: EVENTS_FRESH_MS,
     gcTime: CACHE_MAX_AGE,
   });
   // Birthdays from Presents ride along as all-day events (they work without Google, too).
