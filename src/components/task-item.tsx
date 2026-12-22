@@ -52,7 +52,8 @@ export function TaskItem({
   const [menu, setMenu] = useState(() => ops.menuId === task.id);
   const [addingEvent, setAddingEvent] = useState(false);
   const calendar = useCalendarStatus();
-  const canAddEvent = calendarAvailable && calendar.accounts.length > 0 && !!task.task_date;
+  // Any task can go into Google Calendar (Week lists too); one without a day starts on today.
+  const canAddEvent = calendarAvailable && calendar.accounts.length > 0;
   // ↪ ⋯ ✕ show only while you're working on the task (clicked into it / typing). Hiding waits a
   // moment after the text loses focus, so a click on one of the buttons still lands.
   const [active, setActive] = useState(false);
@@ -173,8 +174,8 @@ export function TaskItem({
           onPress={() => (inDay && task.area ? ops.unschedule(task) : ops.remove(task.id))} />
       ) : null}
 
-      {addingEvent && task.task_date ? (
-        <AddEventSheet initial={{ title: task.text, date: task.task_date, time: task.task_time }} onClose={() => setAddingEvent(false)} />
+      {addingEvent ? (
+        <AddEventSheet initial={{ title: task.text, date: task.task_date ?? toISO(new Date()), time: task.task_time }} onClose={() => setAddingEvent(false)} />
       ) : null}
       {timeSheet ? (
         <TimeSheet
