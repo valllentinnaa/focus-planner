@@ -41,7 +41,7 @@ export function CheckinDateLine({ weekStart, onAdd }: { weekStart: string; onAdd
     <View style={s.row} accessibilityRole="summary">
       <Sparkles size={14} color={colors.gold} strokeWidth={1.8} />
       <Text style={s.text}>
-        Plan your {monthName} check-in with {names} — a quick call, a spa, a nice dinner?
+        Plan your {monthName} check-in with {names} - a quick call, a spa, a nice dinner?
       </Text>
       <Pressable
         onPress={() => {
