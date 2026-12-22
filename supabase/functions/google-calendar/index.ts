@@ -382,6 +382,7 @@ async function handle(req: Request, action: string) {
         resourceName: string;
         names?: { displayName?: string; metadata?: { primary?: boolean } }[];
         birthdays?: { date?: { year?: number; month?: number; day?: number }; metadata?: { primary?: boolean } }[];
+        emailAddresses?: { value?: string; metadata?: { primary?: boolean } }[];
       };
       const contacts: { id: string; name: string; month: number | null; day: number | null; year: number | null; account: string }[] = [];
       const needsAccess: string[] = [];
@@ -392,7 +393,7 @@ async function handle(req: Request, action: string) {
           const token = await accessTokenFor(c);
           let pageToken = "";
           for (let page = 0; page < MAX_CONTACT_PAGES; page++) {
-            const q = new URLSearchParams({ personFields: "names,birthdays", pageSize: "1000", sortOrder: "FIRST_NAME_ASCENDING" });
+            const q = new URLSearchParams({ personFields: "names,birthdays,emailAddresses", pageSize: "1000", sortOrder: "FIRST_NAME_ASCENDING" });
             if (pageToken) q.set("pageToken", pageToken);
             const res = await fetch(`${PEOPLE}/people/me/connections?${q}`, { headers: { Authorization: `Bearer ${token}` } });
             if (res.status === 403) {
@@ -411,7 +412,10 @@ async function handle(req: Request, action: string) {
             if (!res.ok) throw new HttpError(res.status === 401 ? 409 : 502, `google_people_${res.status}`);
             const body = (await res.json()) as { connections?: GPerson[]; nextPageToken?: string };
             for (const p of body.connections ?? []) {
-              const name = (p.names?.find((n) => n.metadata?.primary) ?? p.names?.[0])?.displayName?.trim();
+              // Contacts saved with only an email (no name) still count: show the email.
+              const name =
+                (p.names?.find((n) => n.metadata?.primary) ?? p.names?.[0])?.displayName?.trim() ||
+                (p.emailAddresses?.find((e) => e.metadata?.primary) ?? p.emailAddresses?.[0])?.value?.trim();
               if (!name) continue;
               const b = (p.birthdays?.find((x) => x.metadata?.primary && x.date?.month) ?? p.birthdays?.find((x) => x.date?.month))?.date;
               contacts.push({
