@@ -73,6 +73,11 @@ export function useFinishOnboarding() {
       });
       if (error) throw error;
       qc.setQueryData(["profiles", userId, userId], data);
+      // Gender sits outside the setup transaction (one column; harmless if it fails).
+      if (x.gender) {
+        const row = await saveRow(rawDb, { table: "profiles", keyColumn: "id", keyValue: userId, columns: { gender: x.gender }, updateOnly: true }).catch(() => null);
+        if (row) qc.setQueryData(["profiles", userId, userId], row);
+      }
       // The habits may have opened the first 12W.
       if (x.habits.length) await Promise.all([qc.invalidateQueries({ queryKey: ["quarters"] }), qc.invalidateQueries({ queryKey: ["goals"] })]);
     },

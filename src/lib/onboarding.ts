@@ -11,12 +11,17 @@ export const GENDERS: { value: Gender; label: string }[] = [
   { value: "undisclosed", label: "Prefer not to say" },
 ];
 
-export type Step = "food" | "presents" | "name" | "habits" | "calm" | "colors" | "shared" | "calendar" | "done";
+/** The planner's look picked from the answer: dark for men, light otherwise (changeable in Settings). */
+export const themeForGender = (g: Gender): "light" | "dark" => (g === "man" ? "dark" : "light");
+
+export type Step = "food" | "presents" | "name" | "gender" | "habits" | "calm" | "colors" | "shared" | "calendar" | "done";
 
 export type Answers = {
   food: boolean;
   presents: boolean;
   name: string;
+  /** null: skipped. */
+  gender: Gender | null;
   habits: string[];
   /** Prefers a calmer planner: fewer menus, a shorter Today, soft colours. Never a health question. */
   calm: boolean;
@@ -27,13 +32,13 @@ export type Answers = {
 };
 
 export const NO_ANSWERS: Answers = {
-  food: false, presents: false, name: "", habits: [], calm: false, colors: SUGGESTED, shareShopping: false, shareFamily: false,
+  food: false, presents: false, name: "", gender: null, habits: [], calm: false, colors: SUGGESTED, shareShopping: false, shareFamily: false,
 };
 
 /** Colours come only after "keep it calm"; the calendar question only where it can be connected. */
 export function stepsFor(a: Pick<Answers, "calm">, calendar: boolean): Step[] {
   return [
-    "food", "presents", "name", "habits", "calm",
+    "food", "presents", "name", "gender", "habits", "calm",
     ...(a.calm ? (["colors"] as const) : []),
     "shared",
     ...(calendar ? (["calendar"] as const) : []),
@@ -69,6 +74,7 @@ export function onboardingSetup(a: Answers, current: { calm: boolean; layout: Da
     : current.calm ? { ...current.layout, hidden: [] } : current.layout;
   return {
     name: a.name.trim().slice(0, 80),
+    gender: a.gender,
     food,
     presents: a.presents,
     family: a.shareFamily,

@@ -1,11 +1,11 @@
 import { SUGGESTED } from "./area-colors";
-import { chosenHabits, NO_ANSWERS, onboardingSetup, setupPages, stepsFor } from "./onboarding";
+import { chosenHabits, NO_ANSWERS, onboardingSetup, setupPages, stepsFor, themeForGender } from "./onboarding";
 
 const layout = { hidden: ["steps" as const], custom: [{ id: "a", label: "Mood", size: "short" as const }] };
 
 describe("stepsFor", () => {
   it("asks for colours only after calm, and about the calendar last", () => {
-    expect(stepsFor({ calm: false }, true)).toEqual(["food", "presents", "name", "habits", "calm", "shared", "calendar", "done"]);
+    expect(stepsFor({ calm: false }, true)).toEqual(["food", "presents", "name", "gender", "habits", "calm", "shared", "calendar", "done"]);
     expect(stepsFor({ calm: true }, true)).toContain("colors");
     expect(stepsFor({ calm: false }, false)).not.toContain("calendar");
   });
@@ -60,5 +60,13 @@ describe("onboardingSetup", () => {
 
   it("trims and caps the name to what the database allows", () => {
     expect(onboardingSetup({ ...NO_ANSWERS, name: "  " + "x".repeat(100) }).name).toHaveLength(80);
+  });
+});
+
+describe("themeForGender", () => {
+  it("dark for men, light otherwise", () => {
+    expect(themeForGender("man")).toBe("dark");
+    expect(themeForGender("woman")).toBe("light");
+    expect(themeForGender("undisclosed")).toBe("light");
   });
 });
