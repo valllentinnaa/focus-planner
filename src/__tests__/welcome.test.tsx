@@ -11,6 +11,8 @@ jest.mock("@/data/calendar", () => ({ calendarAvailable: true, useCalendarOps: (
 jest.mock("@/data/circles", () => ({ circlesAvailable: false }));
 jest.mock("@/data/connections", () => ({ useProfileLink: jest.fn(), profileUrl: jest.fn(), sharingErrorText: jest.fn() }));
 jest.mock("@/components/share-profile", () => ({ shareInvite: jest.fn() }));
+const mockTheme = jest.fn();
+jest.mock("@/theme/theme", () => ({ ...jest.requireActual("@/theme/theme"), setThemePref: (t: string) => mockTheme(t) }));
 
 const press = (t: string) => fireEvent.press(screen.getByText(t));
 
@@ -26,6 +28,8 @@ describe("All about you", () => {
     await press("Not now"); // food
     await press("Not now"); // presents
     await press("Skip"); // name
+    await press("Prefer not to say"); // gender
+    expect(mockTheme).toHaveBeenCalledWith("light");
     await press("Not now"); // habits
     await press("No, show me everything");
     expect(screen.queryByText("Pick your colours.")).toBeNull();
@@ -42,6 +46,8 @@ describe("All about you", () => {
     await press("Yes, I do");
     await fireEvent.changeText(screen.getByPlaceholderText("Your name"), "Val");
     await press("That's me");
+    await press("Man");
+    expect(mockTheme).toHaveBeenCalledWith("dark");
     await press("Read");
     await fireEvent.changeText(screen.getByLabelText("Your own habit"), "Piano");
     await press("Track 2 habits");
@@ -51,14 +57,14 @@ describe("All about you", () => {
     await press("Continue");
     await press("Connect it now");
     await waitFor(() => expect(mockConnect).toHaveBeenCalled());
-    expect(mockFinish.mock.calls[0][0]).toMatchObject({ food: true, presents: true, name: "Val", habits: ["Read", "Piano"], calm: true, shareFamily: true });
+    expect(mockFinish.mock.calls[0][0]).toMatchObject({ food: true, presents: true, name: "Val", gender: "man", habits: ["Read", "Piano"], calm: true, shareFamily: true });
     expect(mockFinish.mock.invocationCallOrder[0]).toBeLessThan(mockConnect.mock.invocationCallOrder[0]!);
   });
 
   test("if saving fails, it says so and doesn't leave for Google", async () => {
     mockFinish.mockRejectedValue(new Error("offline"));
     await renderScreen(<Welcome />);
-    for (const t of ["Not now", "Not now", "Skip", "Not now", "No, show me everything", "Just me for now", "Connect it now"]) await press(t);
+    for (const t of ["Not now", "Not now", "Skip", "Woman", "Not now", "No, show me everything", "Just me for now", "Connect it now"]) await press(t);
     await waitFor(() => expect(screen.getByText("offline")).toBeTruthy());
     expect(mockConnect).not.toHaveBeenCalled();
   });

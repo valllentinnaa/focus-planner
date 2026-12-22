@@ -11,7 +11,8 @@ import { calendarAvailable, useCalendarOps } from "@/data/calendar";
 import { circlesAvailable } from "@/data/circles";
 import { sharingErrorText, useProfileLink, profileUrl } from "@/data/connections";
 import { useFinishOnboarding } from "@/data/profile";
-import { chosenHabits, HABIT_IDEAS, MAX_HABITS, NO_ANSWERS, onboardingSetup, setupPages, stepsFor, type Answers, type Step } from "@/lib/onboarding";
+import { chosenHabits, GENDERS, HABIT_IDEAS, MAX_HABITS, NO_ANSWERS, onboardingSetup, setupPages, stepsFor, themeForGender, type Answers, type Step } from "@/lib/onboarding";
+import { setThemePref } from "@/theme/theme";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { CheckBox, Display, Eyebrow, GhostButton, GoldButton, OutlineButton, RuleInput } from "@/components/ui";
 
@@ -146,6 +147,25 @@ export default function Welcome() {
                   <Text style={s.previewSub}> planner</Text>
                 </View>
                 <Gold onPress={() => answer()}>{name ? "That's me" : "Skip"}</Gold>
+              </>
+            ) : null}
+
+            {step === "gender" ? (
+              <>
+                <Eyebrow>About you</Eyebrow>
+                <Display italic style={s.title}>Which fits you?</Display>
+                <Text style={s.lead}>It sets your planner’s look: light or dark. You can change it any time in Settings.</Text>
+                {GENDERS.map((g) => (
+                  <Gold
+                    key={g.value}
+                    onPress={() => {
+                      void setThemePref(themeForGender(g.value));
+                      answer({ gender: g.value });
+                    }}
+                  >
+                    {g.label}
+                  </Gold>
+                ))}
               </>
             ) : null}
 
