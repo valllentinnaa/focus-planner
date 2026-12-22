@@ -13,7 +13,7 @@ import { shareBase } from "./wishlist";
 export const circlesAvailable = !env.demo;
 
 export type CircleMember = { user_id: string; name: string; is_me: boolean; is_owner: boolean };
-export type Circle = { id: string; name: string; is_owner: boolean; invite_token: string | null; members: CircleMember[] };
+export type Circle = { id: string; name: string; is_owner: boolean; invite_token: string | null; members: CircleMember[]; /** The family circle (managed in Settings → Family). */ is_family?: boolean };
 
 const rpc = async <T>(fn: string, args: Record<string, unknown> = {}) => {
   const { data, error } = await supabase.rpc(fn as never, args as never);
