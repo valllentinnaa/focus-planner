@@ -40,7 +40,16 @@ function FoodDump() {
   const n = ideas.ideas.filter((i) => i.area === "food").length;
   return (
     <View style={{ marginTop: space.xl, maxWidth: 760 }}>
-      <SectionLabel large right={<GhostButton onPress={() => setOpen(!open)}>{open ? "Hide" : n ? `Show ${n}` : "Open"}</GhostButton>}>Food ideas</SectionLabel>
+      <SectionLabel large right={open ? <GhostButton onPress={() => setOpen(false)}>Hide</GhostButton> : undefined}>Food ideas</SectionLabel>
+      {!open ? (
+        // Folded: say what's in here, with the way in right under the title.
+        <Pressable onPress={() => setOpen(true)} accessibilityRole="button" style={{ marginTop: space.xs }}>
+          <Text style={s.ideasHint}>
+            {n ? `${n} saved ${n === 1 ? "idea" : "ideas"} to shop or cook another week. ` : "Park meals and ingredients here for another week. "}
+            <Text style={s.ideasOpen}>{n ? "Show ↓" : "Add one ↓"}</Text>
+          </Text>
+        </Pressable>
+      ) : null}
       {open ? (
         <View style={{ marginTop: space.sm }}>
           <IdeaList
@@ -407,6 +416,8 @@ const s = StyleSheet.create({
   done: { textDecorationLine: "line-through", color: colors.mutedForeground },
   moreBtn: { alignSelf: "flex-end", paddingVertical: 6 },
   moreText: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 0.6, color: colors.gold },
+  ideasHint: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.mutedForeground },
+  ideasOpen: { fontFamily: fonts.sansMedium, color: colors.gold },
   itemInput: { flex: 1, borderBottomWidth: 0, paddingVertical: 2 },
   x: { fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground },
   schedRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.rule },
