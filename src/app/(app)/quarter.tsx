@@ -1,6 +1,7 @@
 import { addDays, format } from "date-fns";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View, Platform } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import { useCurrentQuarter, useGoals, useOpenGoals } from "@/data/quarter";
 import { fromISO, mondayOf, toISO } from "@/lib/dates";
 import { AREAS, AREA_LABELS, isPostponed, type GoalWithSteps } from "@/lib/quarter-goals";
@@ -38,7 +39,7 @@ export default function QuarterScreen() {
   const [viewNext, setViewNext] = useState(false);
   const planning = viewNext && !!next;
   const quarter = planning ? next : current;
-  const { goals, goalOps, stepOps } = useGoals(quarter?.id ?? null);
+  const { goals, goalOps, stepOps, loading: goalsLoading } = useGoals(quarter?.id ?? null);
   // Completing a 12W: The Grand Finale → the results (focus, goals, habits) → the page turns to
   // the next 12 weeks with the oyster opening over it → once it's gone, the planning dialog.
   const [completing, setCompleting] = useState<null | "finale" | "results" | "oyster" | "plan">(null);
@@ -72,6 +73,19 @@ export default function QuarterScreen() {
   const addGoal = (area: (typeof AREAS)[number], position: number) => {
     if (quarter) setFocusGoal(goalOps.add({ quarter_id: quarter.id, area, text: "", position }));
   };
+
+  // Arriving from "Start your first 12 weeks": a short welcome and the first goal line ready to type.
+  const params = useLocalSearchParams<{ first?: string }>();
+  const firstVisit = params.first === "1" && !planning;
+  const firstLine = useRef(false);
+  useEffect(() => {
+    if (!firstVisit || firstLine.current || !quarter || goalsLoading) return;
+    firstLine.current = true;
+    // One-off on arrival (guarded by firstLine), not a render loop.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!goals.some((g) => g.area !== "habits" && g.text.trim()) && !goals.some((g) => g.area === "personal")) addGoal("personal", 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firstVisit, quarter, goalsLoading]);
 
   if (!loading && !quarter) {
     return (
@@ -150,6 +164,13 @@ export default function QuarterScreen() {
           // Removed: archived, so it's not offered under "Unfinished from before" either.
           onRemove={async (id) => currentGoalOps.update(id, { archived: true })}
         />
+      ) : null}
+
+      {firstVisit && quarter ? (
+        <Text style={s.firstIntro}>
+          Your 12 weeks run {format(start, "MMM d")} → {format(end, "MMM d")}. Write a goal or two in each part of your life: what would make these weeks
+          feel well spent? Big goals can be projects with smaller actions (▣). You can add more any time.
+        </Text>
       ) : null}
 
       {quarter ? <QuarterTheme id={quarter.id} /> : null}
@@ -593,6 +614,7 @@ function BodyTotals({ start }: { start: string }) {
 }
 
 const s = StyleSheet.create({
+  firstIntro: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.mutedForeground, marginBottom: space.lg, maxWidth: 720 },
   dumpAdd: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: space.sm },
   dumpChip: { borderWidth: 1, borderColor: colors.rule, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 },
   dumpChipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
