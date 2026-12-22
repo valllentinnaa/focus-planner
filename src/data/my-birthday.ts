@@ -13,7 +13,8 @@ export type MyBirthday = {
   dismissed: string[];
 };
 
-export type Prompt = "presents" | "wishlist";
+/** One-time prompts the user has waved away (profiles.dismissed_prompts). */
+export type Prompt = "presents" | "wishlist" | "first-12w";
 
 export function useMyBirthday() {
   const userId = useUserId();

@@ -34,6 +34,7 @@ import { useHabitsToPlace } from "@/data/habits";
 import { NewWeekDialog } from "@/components/new-week-dialog";
 import { ClipboardNudge } from "@/components/clipboard-nudge";
 import { CheckinNudge } from "@/components/checkin/nudge";
+import { First12wCard } from "@/components/first-12w";
 import { FriendsSharedLine } from "@/components/checkin/friends-shared";
 import { WeekReview } from "@/components/week-review";
 import { canReopenWeek, completeWeekButton, openOnLastWeek, weekBefore, weekSummary } from "@/lib/week-review";
@@ -223,6 +224,7 @@ export default function WeekScreen() {
       />
 
       <RevealOnce target={todayBox} when={showToday} />
+      <First12wCard />
       <CheckinNudge />
       <FriendsSharedLine />
       <ClipboardNudge />

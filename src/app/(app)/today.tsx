@@ -1,3 +1,4 @@
+import { First12wCard } from "@/components/first-12w";
 import { addDays, format, startOfMonth } from "date-fns";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
@@ -221,6 +222,8 @@ export default function TodayScreen() {
     <DayFocusLink.Provider value={dayFocusLink}>
     {/* Phone: swipe right to the week (Today sits after the week, like one strip). */}
     <Screen touch={isPhone ? swipeToWeek : undefined}>
+      {/* Phones open on Today, so new people see the first-12W invite here too. */}
+      <First12wCard />
       <PageTitle
         eyebrow={iso === todayISO ? "Today" : format(date, "EEEE")}
         title="Daily Journal"
