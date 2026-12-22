@@ -89,7 +89,7 @@ export default function PresentsScreen() {
         </View>
       ) : (
       <View style={[s.tabBody, { gap: space.xl }]}>
-      {importing ? <ImportPanel onClose={() => setImporting(false)} /> : null}
+      {importing ? <ImportPanel added={people.items} onClose={() => setImporting(false)} /> : null}
 
       <BirthdayPrompt context="presents" />
 
@@ -627,7 +627,9 @@ function MyWishlist() {
   );
 }
 
-function ImportPanel({ onClose }: { onClose: () => void }) {
+function ImportPanel({ added, onClose }: { added: { external_id: string | null }[]; onClose: () => void }) {
+  // Contacts already in People show as "Added" (no checkbox), so it's clear what's left.
+  const addedIds = useMemo(() => new Set(added.map((p) => p.external_id).filter(Boolean)), [added]);
   const ops = useCalendarOps();
   const imp = useImportContacts();
   const q = useQuery({ queryKey: ["google-contacts"], queryFn: fetchGoogleContacts, staleTime: 0, gcTime: 0, retry: false });
@@ -697,13 +699,21 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
                   : "No contacts match."}
             </Body>
           ) : null}
-          {list.slice(0, 300).map((c) => (
-            <Pressable key={c.id} onPress={() => toggle(c)} style={s.contact}>
-              <CheckBox size={16} checked={picked.has(c.id)} onChange={() => toggle(c)} />
-              <Body style={{ flex: 1 }}>{c.name}</Body>
-              <Text style={s.meta}>{c.month && c.day ? formatBirthday(c.month, c.day) : "—"}</Text>
-            </Pressable>
-          ))}
+          {list.slice(0, 300).map((c) =>
+            addedIds.has(c.id) ? (
+              <View key={c.id} style={s.contact}>
+                <Text style={[s.meta, s.addedTag]}>Added</Text>
+                <Body muted style={{ flex: 1 }}>{c.name}</Body>
+                <Text style={s.meta}>{c.month && c.day ? formatBirthday(c.month, c.day) : "—"}</Text>
+              </View>
+            ) : (
+              <Pressable key={c.id} onPress={() => toggle(c)} style={s.contact}>
+                <CheckBox size={16} checked={picked.has(c.id)} onChange={() => toggle(c)} />
+                <Body style={{ flex: 1 }}>{c.name}</Body>
+                <Text style={s.meta}>{c.month && c.day ? formatBirthday(c.month, c.day) : "—"}</Text>
+              </Pressable>
+            ),
+          )}
           {list.length > 300 ? <Hint>{`Showing 300 of ${list.length}. Search to narrow down.`}</Hint> : null}
         </ScrollView>
         {done !== null ? <Hint>{done ? `Added ${done}.` : "Those are already in your list."}</Hint> : null}
@@ -711,8 +721,8 @@ function ImportPanel({ onClose }: { onClose: () => void }) {
           <SolidButton disabled={!picked.size || imp.isPending} onPress={save}>
             {picked.size ? `Add ${picked.size}` : "Pick people"}
           </SolidButton>
-          {list.length && picked.size < list.length ? (
-            <GhostButton onPress={() => setPicked(new Set(list.map((c) => c.id)))}>Select all shown</GhostButton>
+          {list.some((c) => !addedIds.has(c.id) && !picked.has(c.id)) ? (
+            <GhostButton onPress={() => setPicked(new Set(list.filter((c) => !addedIds.has(c.id)).map((c) => c.id)))}>Select all shown</GhostButton>
           ) : null}
         </View>
         <Hint>Missing birthdays? Add them later on each person.</Hint>
@@ -785,5 +795,6 @@ const s = StyleSheet.create({
   shareTitle: { fontFamily: fonts.sansSemiBold, fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },
   shareUrl: { fontFamily: fonts.sans, fontSize: 13, color: colors.ink },
   contactList: { maxHeight: 360 },
+  addedTag: { color: colors.gold, letterSpacing: 1, textTransform: "uppercase" },
   contact: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: colors.rule },
 });
