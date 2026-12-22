@@ -33,11 +33,12 @@ describe("All about you", () => {
     await press("Not now"); // habits
     await press("No, show me everything");
     expect(screen.queryByText("Pick your colours.")).toBeNull();
+    await press("Just tasks and calendar");
     await press("Just me for now");
     await press("Not now"); // calendar
     await press("Start planning");
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/"));
-    expect(mockFinish.mock.calls[0][0]).toMatchObject({ food: false, presents: false, habits: [], calm: false, shareShopping: false, shareFamily: false });
+    expect(mockFinish.mock.calls[0][0]).toMatchObject({ food: false, presents: false, habits: [], calm: false, shareShopping: false, shareFamily: false, daily: [] });
   });
 
   test("calm, habits and a shared list; answers are saved before going to Google", async () => {
@@ -53,18 +54,21 @@ describe("All about you", () => {
     await press("Track 2 habits");
     await press("Yes, keep it calm");
     await press("Looks good");
+    // Calm: only gratitude is pre-ticked; add the diary.
+    await press("Diary");
+    await press("Continue");
     await press("Family to-dos");
     await press("Continue");
     await press("Connect it now");
     await waitFor(() => expect(mockConnect).toHaveBeenCalled());
-    expect(mockFinish.mock.calls[0][0]).toMatchObject({ food: true, presents: true, name: "Val", gender: "man", habits: ["Read", "Piano"], calm: true, shareFamily: true });
+    expect(mockFinish.mock.calls[0][0]).toMatchObject({ food: true, presents: true, name: "Val", gender: "man", habits: ["Read", "Piano"], calm: true, shareFamily: true, daily: ["gratitude", "notes"] });
     expect(mockFinish.mock.invocationCallOrder[0]).toBeLessThan(mockConnect.mock.invocationCallOrder[0]!);
   });
 
   test("if saving fails, it says so and doesn't leave for Google", async () => {
     mockFinish.mockRejectedValue(new Error("offline"));
     await renderScreen(<Welcome />);
-    for (const t of ["Not now", "Not now", "Skip", "Woman", "Not now", "No, show me everything", "Just me for now", "Connect it now"]) await press(t);
+    for (const t of ["Not now", "Not now", "Skip", "Woman", "Not now", "No, show me everything", "Continue", "Just me for now", "Connect it now"]) await press(t);
     await waitFor(() => expect(screen.getByText("offline")).toBeTruthy());
     expect(mockConnect).not.toHaveBeenCalled();
   });

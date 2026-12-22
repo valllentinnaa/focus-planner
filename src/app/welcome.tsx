@@ -1,7 +1,7 @@
 // First-run setup, "All about you": quick, tappable, one question per screen. The answers decide
 // which parts of the planner are on (see lib/onboarding); anything skipped stays off.
 import { useRouter } from "expo-router";
-import { CakeSlice, CalendarDays, Check, Gift, Leaf, Lightbulb, ListChecks, ShoppingBasket, Sparkles, Users, UtensilsCrossed, type LucideIcon } from "lucide-react-native";
+import { CakeSlice, CalendarDays, Check, Gift, Leaf, Lightbulb, ListChecks, ShoppingBasket, Sparkles, Sun, Users, UtensilsCrossed, type LucideIcon } from "lucide-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,7 +11,7 @@ import { calendarAvailable, useCalendarOps } from "@/data/calendar";
 import { circlesAvailable } from "@/data/circles";
 import { sharingErrorText, useProfileLink, profileUrl } from "@/data/connections";
 import { useFinishOnboarding } from "@/data/profile";
-import { chosenHabits, GENDERS, HABIT_IDEAS, MAX_HABITS, NO_ANSWERS, onboardingSetup, setupPages, stepsFor, themeForGender, type Answers, type Step } from "@/lib/onboarding";
+import { chosenHabits, DAILY_CHOICES, defaultDaily, GENDERS, HABIT_IDEAS, MAX_HABITS, NO_ANSWERS, onboardingSetup, setupPages, stepsFor, themeForGender, type Answers, type Step } from "@/lib/onboarding";
 import { setThemePref } from "@/theme/theme";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { CheckBox, Display, Eyebrow, GhostButton, GoldButton, OutlineButton, RuleInput } from "@/components/ui";
@@ -30,6 +30,7 @@ export default function Welcome() {
   const steps = stepsFor(answers, calendarAvailable);
   const i = steps.indexOf(step);
   const back = () => setStep(steps[Math.max(0, i - 1)]!);
+  const daily = answers.daily ?? defaultDaily(answers.calm);
   const answer = (change: Partial<Answers> = {}) => {
     const next = { ...answers, ...change };
     const list = stepsFor(next, calendarAvailable);
@@ -239,6 +240,31 @@ export default function Welcome() {
                 </View>
                 <Gold onPress={() => answer()}>Looks good</Gold>
                 <GhostButton style={s.skip} onPress={() => answer({ colors: {} })}>No colours</GhostButton>
+              </>
+            ) : null}
+
+            {step === "today" ? (
+              <>
+                <Hero icon={Sun} />
+                <Eyebrow>Your Today</Eyebrow>
+                <Display italic style={s.title}>What do you want on your Today page?</Display>
+                <Text style={s.lead}>Tasks and your calendar are always there. Pick the rest. You can change it any time in Settings.</Text>
+                <View style={s.list}>
+                  {DAILY_CHOICES.map((c) => {
+                    const on = daily.includes(c.key);
+                    return (
+                      <Tick
+                        key={c.key}
+                        checked={on}
+                        label={c.label}
+                        note={c.note}
+                        onPress={() => setAnswers((a) => ({ ...a, daily: on ? daily.filter((k) => k !== c.key) : [...daily, c.key] }))}
+                      />
+                    );
+                  })}
+                </View>
+                <Gold onPress={() => answer({ daily })}>Continue</Gold>
+                <GhostButton style={s.skip} onPress={() => answer({ daily: [] })}>Just tasks and calendar</GhostButton>
               </>
             ) : null}
 

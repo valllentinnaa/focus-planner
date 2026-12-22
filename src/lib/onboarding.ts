@@ -14,7 +14,7 @@ export const GENDERS: { value: Gender; label: string }[] = [
 /** The planner's look picked from the answer: dark for men, light otherwise (changeable in Settings). */
 export const themeForGender = (g: Gender): "light" | "dark" => (g === "man" ? "dark" : "light");
 
-export type Step = "food" | "presents" | "name" | "gender" | "habits" | "calm" | "colors" | "shared" | "calendar" | "done";
+export type Step = "food" | "presents" | "name" | "gender" | "habits" | "calm" | "colors" | "today" | "shared" | "calendar" | "done";
 
 export type Answers = {
   food: boolean;
@@ -26,13 +26,15 @@ export type Answers = {
   /** Prefers a calmer planner: fewer menus, a shorter Today, soft colours. Never a health question. */
   calm: boolean;
   colors: AreaColors;
+  /** Sections picked for the Today page; null: not asked (keep the current ones). */
+  daily: BuiltinKey[] | null;
   /** Shared lists: the shopping list (lives in Food) and the family to-dos (the Family page). */
   shareShopping: boolean;
   shareFamily: boolean;
 };
 
 export const NO_ANSWERS: Answers = {
-  food: false, presents: false, name: "", gender: null, habits: [], calm: false, colors: SUGGESTED, shareShopping: false, shareFamily: false,
+  food: false, presents: false, name: "", gender: null, habits: [], calm: false, colors: SUGGESTED, daily: null, shareShopping: false, shareFamily: false,
 };
 
 /** Colours come only after "keep it calm"; the calendar question only where it can be connected. */
@@ -40,6 +42,7 @@ export function stepsFor(a: Pick<Answers, "calm">, calendar: boolean): Step[] {
   return [
     "food", "presents", "name", "gender", "habits", "calm",
     ...(a.calm ? (["colors"] as const) : []),
+    "today",
     "shared",
     ...(calendar ? (["calendar"] as const) : []),
     "done",
@@ -60,6 +63,20 @@ export function chosenHabits(ticked: ReadonlySet<string>, own: readonly string[]
     .slice(0, MAX_HABITS);
 }
 
+/** The Today sections setup asks about. Tasks and the calendar are always on. */
+export const DAILY_CHOICES: { key: BuiltinKey; label: string; note: string }[] = [
+  { key: "gratitude", label: "Gratitude", note: "What you're grateful for today" },
+  { key: "start", label: "Start of the day", note: "When your day began" },
+  { key: "sleep", label: "Sleep", note: "How you slept" },
+  { key: "vitamins", label: "Vitamins", note: "Tick off the ones you took" },
+  { key: "screenTime", label: "Screen time", note: "Time on your phone" },
+  { key: "steps", label: "Steps", note: "Steps you walked" },
+  { key: "notes", label: "Diary", note: "A few lines about the day" },
+];
+
+/** Pre-ticked on the Today question: everything, or just gratitude for a calm planner. */
+export const defaultDaily = (calm: boolean): BuiltinKey[] => (calm ? ["gratitude"] : DAILY_CHOICES.map((c) => c.key));
+
 /** What a calm Today leaves out: just gratitude, calendar and tasks (and Practices, with habits). */
 const CALM_HIDDEN: BuiltinKey[] = ["start", "sleep", "vitamins", "screenTime", "steps", "notes"];
 
@@ -69,9 +86,13 @@ export function onboardingSetup(a: Answers, current: { calm: boolean; layout: Da
   // Calm: everything but Week, Today and the + button sits under "More".
   const menu: MenuPage[] = a.calm ? ["clipboard"] : [...DEFAULT_MENU, ...(food ? (["food"] as const) : []), ...(a.presents ? (["presents"] as const) : [])];
   // Their own journal fields always stay. Leaving calm brings the hidden sections back.
-  const layout: DailyLayout = a.calm
-    ? { ...current.layout, hidden: [...CALM_HIDDEN, ...(a.habits.length ? [] : (["practices"] as const))] }
-    : current.calm ? { ...current.layout, hidden: [] } : current.layout;
+  // Practices (habits) shows when there are habits, or when not calm (as before).
+  const practices: BuiltinKey[] = a.calm && !a.habits.length ? ["practices"] : [];
+  const layout: DailyLayout = a.daily
+    ? { ...current.layout, hidden: [...DAILY_CHOICES.map((c) => c.key).filter((k) => !a.daily!.includes(k)), ...practices] }
+    : a.calm
+      ? { ...current.layout, hidden: [...CALM_HIDDEN, ...practices] }
+      : current.calm ? { ...current.layout, hidden: [] } : current.layout;
   return {
     name: a.name.trim().slice(0, 80),
     gender: a.gender,

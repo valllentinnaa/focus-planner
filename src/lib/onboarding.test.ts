@@ -1,11 +1,11 @@
 import { SUGGESTED } from "./area-colors";
-import { chosenHabits, NO_ANSWERS, onboardingSetup, setupPages, stepsFor, themeForGender } from "./onboarding";
+import { chosenHabits, defaultDaily, NO_ANSWERS, onboardingSetup, setupPages, stepsFor, themeForGender } from "./onboarding";
 
 const layout = { hidden: ["steps" as const], custom: [{ id: "a", label: "Mood", size: "short" as const }] };
 
 describe("stepsFor", () => {
   it("asks for colours only after calm, and about the calendar last", () => {
-    expect(stepsFor({ calm: false }, true)).toEqual(["food", "presents", "name", "gender", "habits", "calm", "shared", "calendar", "done"]);
+    expect(stepsFor({ calm: false }, true)).toEqual(["food", "presents", "name", "gender", "habits", "calm", "today", "shared", "calendar", "done"]);
     expect(stepsFor({ calm: true }, true)).toContain("colors");
     expect(stepsFor({ calm: false }, false)).not.toContain("calendar");
   });
@@ -56,6 +56,15 @@ describe("onboardingSetup", () => {
     expect(onboardingSetup(NO_ANSWERS, { calm: false, layout }).layout).toEqual(layout);
     expect(onboardingSetup({ ...NO_ANSWERS, calm: true }, { calm: false, layout }).layout.custom).toEqual(layout.custom);
     expect(onboardingSetup(NO_ANSWERS, { calm: true, layout }).layout).toEqual({ ...layout, hidden: [] });
+  });
+
+  it("the Today question decides which sections show; your own fields stay", () => {
+    const x = onboardingSetup({ ...NO_ANSWERS, daily: ["sleep", "notes"] }, { calm: false, layout });
+    expect(x.layout.hidden).toEqual(["gratitude", "start", "vitamins", "screenTime", "steps"]);
+    expect(x.layout.custom).toEqual(layout.custom);
+    expect(onboardingSetup({ ...NO_ANSWERS, calm: true, daily: [] }).layout.hidden).toContain("practices");
+    expect(defaultDaily(true)).toEqual(["gratitude"]);
+    expect(stepsFor({ calm: false }, false)).toContain("today");
   });
 
   it("trims and caps the name to what the database allows", () => {
