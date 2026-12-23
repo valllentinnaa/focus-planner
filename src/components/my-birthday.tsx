@@ -1,6 +1,7 @@
 // Your birthday: a Settings section, and gentle one-time prompts (first visit to Presents, and
 // once you start a wishlist). Friends and circle-mates see the day automatically; the year only
 // if you choose.
+import { textPx } from "@/lib/text-size";
 import { Cake } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
@@ -28,7 +29,7 @@ function BirthdayInput({ initial, onSave, saveLabel = "Save" }: { initial: strin
           placeholder="dd.mm or dd.mm.yyyy"
           keyboardType="numbers-and-punctuation"
           accessibilityLabel="Your birthday"
-          style={[{ flex: 1 }, invalid && { borderBottomColor: colors.destructive }]}
+          style={[{ flex: 1, minWidth: textPx(180) }, invalid && { borderBottomColor: colors.destructive }]}
         />
         <OutlineButton gold onPress={save} disabled={invalid || !text.trim()}>{saveLabel}</OutlineButton>
       </View>
@@ -94,7 +95,7 @@ export function BirthdayPrompt({ context }: { context: Exclude<Prompt, "first-12
 }
 
 const s = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  row: { flexWrap: "wrap", flexDirection: "row", alignItems: "center", gap: space.sm },
   error: { fontFamily: fonts.sans, fontSize: 12, color: colors.destructive, marginTop: 4 },
   toggle: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: space.sm, marginTop: space.xs },
   toggleLabel: { fontFamily: fonts.sans, fontSize: 14, color: colors.ink },

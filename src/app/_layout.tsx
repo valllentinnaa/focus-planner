@@ -17,6 +17,13 @@ import { UpdateBanner } from "@/components/update-banner";
 import { colors } from "@/theme/tokens";
 import { FONT_WAIT_MS, FONTS } from "@/theme/fonts";
 import { isDarkNative } from "@/theme/theme";
+import { watchModalFit } from "@/lib/modal-fit";
+import { applyTextSize } from "@/lib/text-size";
+
+// Text size (Settings → Accessibility); the built page already set it before loading. Dialogs
+// taller than the screen then scroll instead of being cut off.
+applyTextSize();
+watchModalFit();
 
 SplashScreen.preventAutoHideAsync();
 

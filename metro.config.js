@@ -18,9 +18,15 @@ config.transformer.getTransformOptions = async (_entryPoints, options) => ({
 // stand-in that reports "not installed". Phones are unaffected.
 const NOT_ON_WEB = new Set(["react-native-reanimated", "react-native-worklets"]);
 const stub = path.resolve(__dirname, "src/lib/web-stubs/not-on-web.js");
+// Text size (Settings → Accessibility): on web, react-native-web's style converter is swapped for
+// one that writes font sizes and line heights in rem, so all text follows the root font size.
+const remValues = path.resolve(__dirname, "src/lib/web-stubs/normalize-value.js");
 const resolve = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (platform === "web" && NOT_ON_WEB.has(moduleName)) return { type: "sourceFile", filePath: stub };
+  if (platform === "web" && moduleName === "./normalizeValueWithProperty" && /react-native-web[\\/]dist[\\/]exports[\\/]StyleSheet/.test(context.originModulePath)) {
+    return { type: "sourceFile", filePath: remValues };
+  }
   return (resolve ?? context.resolveRequest)(context, moduleName, platform);
 };
 

@@ -6,6 +6,7 @@ import { useAuth } from "@/data/auth";
 import { addDays } from "date-fns";
 import { calendarAvailable, useCalendarAreas, useCalendarEvents, useCalendarOps, useCalendarStatus } from "@/data/calendar";
 import { AREA_NAMES } from "@/components/calendar-event";
+import { getTextSize, setTextSize, TEXT_SIZES, type TextSize, textPx, textSizeSupported } from "@/lib/text-size";
 import { mondayOf, toISO } from "@/lib/dates";
 import { useRestartOnboarding, useSettings } from "@/data/profile";
 import { env } from "@/lib/env";
@@ -95,6 +96,7 @@ export default function SettingsScreen() {
       <Column>
       <View style={s.col}>
         <AppearanceSection />
+        <AccessibilitySection />
 
         <View>
           <SectionLabel>Week</SectionLabel>
@@ -243,6 +245,53 @@ function AppearanceSection() {
         />
       </View>
       <Hint>Auto follows your device’s light / dark setting.{Platform.OS === "web" ? "" : " The app restarts once to apply it."}</Hint>
+    </View>
+  );
+}
+
+/** Text size for the whole app (web). Saved on this device. */
+function AccessibilitySection() {
+  const [size, setSize] = useState<TextSize>(getTextSize());
+  const pick = (v: TextSize) => {
+    setSize(v);
+    setTextSize(v);
+  };
+  if (!textSizeSupported) {
+    return (
+      <View>
+        <SectionLabel>Accessibility</SectionLabel>
+        <Hint>Text follows your phone’s text size (Settings → Display / Accessibility on your phone).</Hint>
+      </View>
+    );
+  }
+  return (
+    <View>
+      <SectionLabel>Accessibility</SectionLabel>
+      <Text style={s.toggleLabel} nativeID="text-size-label">Text size</Text>
+      <View style={s.sizes} accessibilityRole="radiogroup" aria-labelledby="text-size-label">
+        {TEXT_SIZES.map((t) => {
+          const active = t.key === size;
+          return (
+            <Pressable
+              key={t.key}
+              onPress={() => pick(t.key)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: active, checked: active }}
+              accessibilityLabel={`${t.label}, ${t.pct}%`}
+              style={[s.sizeItem, active && s.segItemActive]}
+            >
+              <Text style={[s.segText, active && s.segTextActive]}>{t.label}</Text>
+              <Text style={[s.fixed, active && s.segTextActive]}>{t.pct}%</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={s.preview} accessibilityLabel="Preview">
+        <Text style={s.previewTitle}>Plan the week ahead</Text>
+        <Text style={s.previewBody}>This is how text looks across the planner: tasks, buttons and dialogs.</Text>
+      </View>
+      {size !== "default" ? <GhostButton onPress={() => pick("default")} style={{ alignSelf: "flex-start" }}>Reset to default</GhostButton> : null}
+      <Hint>Saved on this device. Pinch-zoom works too, and your browser’s own text size is respected.</Hint>
     </View>
   );
 }
@@ -488,10 +537,15 @@ const s = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: space.sm },
   chip: { borderWidth: 1, borderColor: colors.rule, borderRadius: 6, paddingVertical: 6, paddingHorizontal: 12 },
   chipOn: { backgroundColor: colors.gold, borderColor: colors.gold },
-  pageRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 7, gap: space.md },
+  pageRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", paddingVertical: 7, gap: space.md },
   fixed: { fontFamily: fonts.sans, fontSize: 12, color: colors.mutedForeground },
+  sizes: { flexDirection: "row", flexWrap: "wrap", gap: space.xs, marginTop: space.sm },
+  sizeItem: { paddingVertical: 6, paddingHorizontal: space.sm, minWidth: textPx(64), alignItems: "center", borderRadius: 4, borderWidth: 1, borderColor: colors.rule },
+  preview: { marginTop: space.md, padding: space.md, borderWidth: 1, borderColor: colors.rule, borderRadius: 6, gap: 4 },
+  previewTitle: { fontFamily: fonts.displayItalic, fontSize: 22, color: colors.ink },
+  previewBody: { fontFamily: fonts.sans, fontSize: 14, lineHeight: 21, color: colors.ink },
   seg: { flexDirection: "row", borderWidth: 1, borderColor: colors.rule, borderRadius: 6, padding: 2 },
-  segItem: { paddingVertical: 5, minWidth: 64, alignItems: "center", borderRadius: 4 },
+  segItem: { paddingVertical: 5, minWidth: textPx(64), alignItems: "center", borderRadius: 4 },
   segItemActive: { backgroundColor: colors.gold },
   segText: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 1.5, textTransform: "uppercase", color: colors.mutedForeground },
   segTextActive: { color: colors.paper },

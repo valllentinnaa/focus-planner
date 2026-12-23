@@ -22,11 +22,11 @@ if (html.includes('rel="manifest"')) {
   process.exit(0);
 }
 
-// The exported page ignores +html.tsx, so set the viewport here: maximum-scale=1 stops iPhone
-// zooming in (and staying zoomed) when you tap a field with small text; pinch-zoom still works.
+// The exported page ignores +html.tsx, so set the viewport here. No maximum-scale: people must be
+// able to pinch-zoom (WCAG 1.4.4); viewport-fit=cover keeps the notch / home-bar padding.
 html = html.replace(
   /<meta name="viewport"[^>]*>/,
-  '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />',
+  '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />',
 );
 
 // ---------- opening loader ----------
@@ -57,7 +57,8 @@ const glints = burst
   .map(([dx, dy, s, d, u]) => `<span class="oyster-loader__bspark" style="--dx:${dx};--dy:${dy};--ss:${s};--bdl:${d}s;--bd:${u}s"></span>`)
   .join("");
 // Dark theme before the app's CSS arrives; and never leave the loader up if the app fails to start.
-const bootJs = `(function(){try{var p=localStorage.getItem("fp.theme");if(p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-fp-boot","dark")}catch(e){}setTimeout(function(){var b=document.getElementById("fp-boot");if(b)b.remove()},15000);var stale=function(m){return /Unexpected token '<'|Requiring unknown module|Loading chunk|Failed to fetch dynamically imported module|error loading dynamically imported module/.test(m||"")};var reload=function(){try{var k="fp.staleReload",t=+sessionStorage.getItem(k)||0;if(Date.now()-t<30000)return;sessionStorage.setItem(k,String(Date.now()))}catch(e){}location.reload()};addEventListener("error",function(e){if(stale(e&&e.message)||(e&&e.target&&e.target.tagName==="SCRIPT"))reload()},true);addEventListener("unhandledrejection",function(e){var r=e&&e.reason;if(stale(r&&(r.message||String(r))))reload()})})()`;
+// Text size (Settings → Accessibility) too, so the first frame is already the right size.
+const bootJs = `(function(){try{var p=localStorage.getItem("fp.theme");if(p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.setAttribute("data-fp-boot","dark");var t={medium:"115%",large:"130%",xl:"150%",max:"200%"}[localStorage.getItem("fp.textSize")];if(t)document.documentElement.style.fontSize=t}catch(e){}setTimeout(function(){var b=document.getElementById("fp-boot");if(b)b.remove()},15000);var stale=function(m){return /Unexpected token '<'|Requiring unknown module|Loading chunk|Failed to fetch dynamically imported module|error loading dynamically imported module/.test(m||"")};var reload=function(){try{var k="fp.staleReload",t=+sessionStorage.getItem(k)||0;if(Date.now()-t<30000)return;sessionStorage.setItem(k,String(Date.now()))}catch(e){}location.reload()};addEventListener("error",function(e){if(stale(e&&e.message)||(e&&e.target&&e.target.tagName==="SCRIPT"))reload()},true);addEventListener("unhandledrejection",function(e){var r=e&&e.reason;if(stale(r&&(r.message||String(r))))reload()})})()`;
 // After a new deploy, a page loaded from an older index.html asks for code files that no longer
 // exist and the app stays blank. The boot script spots that and reloads once (at most every 30 s).
 const loader =

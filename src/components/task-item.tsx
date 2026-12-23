@@ -1,4 +1,5 @@
 import { addDays, format } from "date-fns";
+import { textPx } from "@/lib/text-size";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import type { TaskRow } from "@/lib/database.types";
@@ -288,8 +289,8 @@ export function TaskItem({
               </Pressable>
             </View>
 
-            <View style={[s.postpone, s.groupRow]}>
-              <Pressable style={{ flex: 1 }} onPress={() => { ops.postpone(task, -1); setMenu(false); }}>
+            <View style={[s.postpone, s.groupRow, { flexWrap: "wrap" }]}>
+              <Pressable style={{ flexGrow: 1 }} onPress={() => { ops.postpone(task, -1); setMenu(false); }}>
                 <Text style={s.postponeText}>↩  Back a week</Text>
               </Pressable>
               <Pressable onPress={() => { ops.postpone(task); setMenu(false); }}>
@@ -349,8 +350,8 @@ export function TimeSheet({ initial, title, onClose, onSave }: { initial: string
 
 const s = StyleSheet.create({
   // Text box is 20px lines + 8px padding + 1px rule.
-  oneLine: { maxHeight: 29, overflow: "hidden", ...(Platform.OS === "web" ? ({ whiteSpace: "nowrap" } as object) : null) },
-  twoLines: { maxHeight: 49, overflow: "hidden" },
+  oneLine: { maxHeight: textPx(29), overflow: "hidden", ...(Platform.OS === "web" ? ({ whiteSpace: "nowrap" } as object) : null) },
+  twoLines: { maxHeight: textPx(49), overflow: "hidden" },
   count: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.gold, fontVariant: ["tabular-nums"] },
   tintDone: { opacity: 0.65 },
   time: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 0.5, color: colors.gold, fontVariant: ["tabular-nums"] },

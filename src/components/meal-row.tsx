@@ -3,6 +3,7 @@
 // end); a meal always counts as personal life. Ticking it here ticks it in the Food lists too
 // (same row). × takes it off the day (it stays on the cooking list). While you're on it, like a
 // task: the clock sets a time, ↪ moves it to the next day, ⋯ to any day (other weeks too).
+import { textPx } from "@/lib/text-size";
 import { addDays, format } from "date-fns";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
@@ -196,7 +197,7 @@ function MealMoveSheet({ meal, onClose, onPick, onIdeas }: { meal: FoodItemRow; 
 
 const s = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 6 },
-  oneLine: { maxHeight: 29, overflow: "hidden", ...(Platform.OS === "web" ? ({ whiteSpace: "nowrap" } as object) : null) },
+  oneLine: { maxHeight: textPx(29), overflow: "hidden", ...(Platform.OS === "web" ? ({ whiteSpace: "nowrap" } as object) : null) },
   text: { flex: 1, fontFamily: fonts.sans, fontSize: 14, color: colors.ink },
   time: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 0.5, color: colors.gold, fontVariant: ["tabular-nums"] },
   act: { fontFamily: fonts.sans, fontSize: 15, color: colors.gold },

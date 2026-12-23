@@ -1,7 +1,7 @@
 import { Link, usePathname, useRouter } from "expo-router";
 import { CalendarDays, CalendarRange, ClipboardList, Gift, House, Lightbulb, MoreHorizontal, Plus, Settings as SettingsIcon, Target, UtensilsCrossed, type LucideIcon } from "lucide-react-native";
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
-import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSettings } from "@/data/profile";
 import { splitMenu, type PageKey } from "@/lib/menu";
@@ -165,6 +165,7 @@ function DesktopTabs() {
 /** Phone-only bottom bar: Week · 12W · More (a sheet with the other pages). */
 export function BottomNav() {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const pathname = usePathname();
   const router = useRouter();
   const isPhone = useIsPhone();
@@ -191,7 +192,9 @@ export function BottomNav() {
       </View>
 
       <BottomSheet open={moreOpen} onClose={() => setMoreOpen(false)}>
-        <Pressable style={[s.sheet, { paddingBottom: insets.bottom + space.xl }]}>
+        {/* Scrolls when it's taller than the screen (large text sizes). */}
+        <Pressable style={[s.sheet, { paddingBottom: insets.bottom + space.xl, maxHeight: height * 0.9 }]}>
+          <ScrollView bounces={false} contentContainerStyle={{ flexGrow: 0 }}>
           <View style={s.grabber} />
           <Text style={s.sheetLabel}>More</Text>
           {more.map((t) => {
@@ -210,6 +213,7 @@ export function BottomNav() {
               </Pressable>
             );
           })}
+          </ScrollView>
         </Pressable>
       </BottomSheet>
     </>

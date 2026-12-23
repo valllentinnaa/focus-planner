@@ -1,4 +1,5 @@
 import { addDays, addWeeks, format } from "date-fns";
+import { textPx } from "@/lib/text-size";
 import { useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { Archive, CalendarDays, Settings2, Share2, X } from "lucide-react-native";
@@ -422,5 +423,5 @@ const s = StyleSheet.create({
   x: { fontFamily: fonts.sans, fontSize: 11, color: colors.mutedForeground },
   schedRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.rule },
   dayShort: { fontFamily: fonts.display, fontSize: 18, color: colors.ink, width: 36 },
-  dayLong: { fontFamily: fonts.sans, fontSize: 10, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground, width: 90 },
+  dayLong: { fontFamily: fonts.sans, fontSize: 10, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground, width: textPx(90) },
 });

@@ -211,6 +211,11 @@ export function SwipePager({
       const t = e.touches[0];
       const node = scroller();
       if (!drag || !t || !node) return;
+      // A second finger means pinch-zoom: let the browser have it.
+      if (e.touches.length > 1) {
+        drag = null;
+        return;
+      }
       const dx = t.clientX - drag.x0;
       const dy = t.clientY - drag.y0;
       drag.dir ??= Math.abs(dx) > 8 || Math.abs(dy) > 8 ? (Math.abs(dx) > Math.abs(dy) ? "x" : "y") : undefined;
