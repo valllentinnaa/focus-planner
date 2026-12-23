@@ -17,7 +17,7 @@ import { useIsPhone } from "@/components/app-header";
 import { DayFocus, DayFocusLink, dayFocusActions } from "@/components/day-focus";
 import type { TaskRow } from "@/lib/database.types";
 import { FromMyWeek } from "@/components/from-my-week";
-import { AddEventButton } from "@/components/calendar-write";
+import { CalendarReturn } from "@/components/calendar-write";
 import { DateNav } from "@/components/date-nav";
 import { BlankRows, RuledArea, SectionLabel } from "@/components/ui";
 import { TaskItem } from "@/components/task-item";
@@ -343,7 +343,7 @@ export default function TodayScreen() {
                   <BlankRows count={1} startOnType lead={<GripSpace />} onWrite={(text, focus) => ops.add({ kind: "day", date: iso }, toISO(monday), text, tasks.length, { focus })} />
                   <View style={s.addRow}>
                     <FromMyWeek iso={iso} weekStart={toISO(monday)} ops={ops} />
-                    <AddEventButton date={iso} />
+                    <CalendarReturn date={iso} />
                   </View>
                 </>
               ) : null}

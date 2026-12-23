@@ -265,8 +265,11 @@ const s = StyleSheet.create({
   link: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.gold },
 });
 
-/** "+ Calendar event" (Today, under the day's list): only once a Google account is connected. */
-export function AddEventButton({ date }: { date: string }) {
+/**
+ * Back from Google on Today (after allowing edits): says how it went, and reopens the add sheet
+ * if that's where you came from. Events are added from a task's menu ("Add to Google Calendar").
+ */
+export function CalendarReturn({ date }: { date: string }) {
   const status = useCalendarStatus();
   const ops = useCalendarOps();
   const router = useRouter();
@@ -294,7 +297,6 @@ export function AddEventButton({ date }: { date: string }) {
   return (
     <>
       {notice ? <Text style={[s.hint, { alignSelf: "center" }]}>{notice}</Text> : null}
-      <GhostButton onPress={() => setOpen(true)}>+ Calendar event</GhostButton>
       {open ? <AddEventSheet initial={{ date }} onClose={() => setOpen(false)} /> : null}
     </>
   );
