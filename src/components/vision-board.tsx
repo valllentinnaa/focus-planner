@@ -7,7 +7,7 @@ import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import { Image, Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { Check, ChevronLeft, ChevronRight, X } from "lucide-react-native";
 import { useDocument } from "@/data/document";
-import { useVisionBoard, useVisionImageUrls } from "@/data/vision";
+import { usePastWords, useVisionBoard, useVisionImageUrls } from "@/data/vision";
 import { canPickFiles, pickImages } from "@/lib/pick-file";
 import { isDark, isVisionColor, VISION_COLORS } from "@/lib/vision-colors";
 import { alpha, colors, fonts, radius, space } from "@/theme/tokens";
@@ -18,7 +18,8 @@ import { GhostButton, OutlineButton, RuleInput } from "./ui";
 const SIZES = [1.15, 0.95, 1.05, 0.9, 1.2, 1];
 const LIGHT_TEXT = "#F2EFEC";
 
-export function VisionBoard({ quarterId }: { quarterId: string }) {
+/** startOpen: show the (empty) board straight away instead of a "+ Vision board" button. */
+export function VisionBoard({ quarterId, startOpen = false }: { quarterId: string; startOpen?: boolean }) {
   const wide = useIsWide();
   const board = useVisionBoard(quarterId);
   const style = useDocument<"quarters", { bg: string | null }>({
@@ -31,13 +32,14 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
     fromRow: (r) => ({ bg: r?.vision_bg ?? null }),
     toRow: (d) => ({ vision_bg: d.bg }),
   });
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState(startOpen);
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState("");
   const [large, setLarge] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [colorFor, setColorFor] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
+  const pastWords = usePastWords(quarterId, board.items.filter((i) => i.kind === "text").map((i) => i.text));
   const urls = useVisionImageUrls(board.items.map((i) => i.file_path).filter((p): p is string => !!p));
 
   const empty = board.items.length === 0 && board.uploading === 0;
@@ -142,6 +144,18 @@ export function VisionBoard({ quarterId }: { quarterId: string }) {
           )}
         </View>
       </View>
+
+      {/* Words and quotes from your earlier boards: one tap puts one on this board. */}
+      {pastWords.length ? (
+        <View style={s.pastRow}>
+          <Text style={[s.swatchLabel, onBg]}>From your past boards</Text>
+          {pastWords.slice(0, 10).map((t) => (
+            <Pressable key={t} onPress={() => { setEditing(true); board.addWords(t); }} accessibilityRole="button" accessibilityLabel={`Add “${t}”`} style={({ pressed }) => [s.pastChip, pressed && { opacity: 0.6 }]}>
+              <Text style={[s.pastText, onBg]} numberOfLines={2}>+ {t}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
 
       {/* Background: the default (like a highlighted card) or one of the palette colours. */}
       <View style={s.swatchRow}>
@@ -302,6 +316,9 @@ function Swatch({ hex, label, selected, onPress }: { hex?: string; label: string
 }
 
 const s = StyleSheet.create({
+  pastRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.xs, marginBottom: space.sm },
+  pastChip: { borderWidth: 1, borderColor: alpha("gold", "80"), borderRadius: 14, paddingVertical: 4, paddingHorizontal: 10, maxWidth: 320 },
+  pastText: { fontFamily: fonts.sans, fontSize: 12, color: colors.ink },
   reveal: { alignSelf: "flex-start", marginBottom: space.lg },
   // Like a highlighted card (the week's focus), with a bolder gold border.
   board: {

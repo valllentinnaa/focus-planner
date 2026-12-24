@@ -32,7 +32,9 @@ describe("onboardingSetup", () => {
   });
 
   it("sharing the shopping list needs Food, so it switches it on", () => {
-    expect(onboardingSetup({ ...NO_ANSWERS, shareShopping: true }).food).toBe(true);
+    // A shared shopping list turns on Family (to-dos + shopping), not Food.
+    expect(onboardingSetup({ ...NO_ANSWERS, shareShopping: true }).family).toBe(true);
+    expect(onboardingSetup({ ...NO_ANSWERS, shareShopping: true }).food).toBe(false);
   });
 
   it("calm: a bare menu, a short Today and soft colours, keeping what they asked for", () => {

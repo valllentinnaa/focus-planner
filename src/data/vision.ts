@@ -60,8 +60,8 @@ export function useVisionBoard(quarterId: string | null) {
     return failed;
   };
 
-  const addWords = () =>
-    quarterId ? list.add({ quarter_id: quarterId, kind: "text", text: "", position: list.items.length }) : null;
+  const addWords = (text = "") =>
+    quarterId ? list.add({ quarter_id: quarterId, kind: "text", text, position: list.items.length }) : null;
 
   /** The file goes only once no board uses it any more (a board taken into the next 12W shares its images). */
   const remove = async (item: VisionItemRow) => {
@@ -115,4 +115,38 @@ export function useVisionImageUrls(paths: string[]) {
   const urls: Record<string, string> = { ...(q.data ?? {}) };
   for (const p of paths) if (p.startsWith(DEMO_PREFIX)) urls[p] = p.slice(DEMO_PREFIX.length);
   return urls;
+}
+
+
+/**
+ * Words and quotes from your earlier boards (newest first, each once), to offer on a board you're
+ * building, without the ones already on it.
+ */
+export function usePastWords(quarterId: string | null, onBoard: string[]) {
+  const userId = useUserId();
+  const q = useQuery({
+    queryKey: ["vision_items", userId, "past-words"],
+    enabled: !!userId && !!quarterId,
+    queryFn: async () => {
+      const { data, error } = await rawDb
+        .from("vision_items")
+        .select("text, quarter_id, created_at")
+        .eq("kind", "text")
+        .order("created_at", { ascending: false })
+        .limit(300);
+      if (error) throw error;
+      return (data ?? []) as { text: string; quarter_id: string }[];
+    },
+  });
+  const have = new Set(onBoard.map((t) => t.trim().toLowerCase()));
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const r of q.data ?? []) {
+    const t = r.text.trim();
+    const k = t.toLowerCase();
+    if (!t || r.quarter_id === quarterId || have.has(k) || seen.has(k)) continue;
+    seen.add(k);
+    out.push(t);
+  }
+  return out;
 }

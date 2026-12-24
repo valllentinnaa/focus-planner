@@ -82,7 +82,9 @@ const CALM_HIDDEN: BuiltinKey[] = ["start", "sleep", "vitamins", "screenTime", "
 
 /** What to save when setup finishes. `current` matters when setup is run again. */
 export function onboardingSetup(a: Answers, current: { calm: boolean; layout: DailyLayout } = { calm: false, layout: parseLayout(null) }) {
-  const food = a.food || a.shareShopping;
+  // The shared shopping list lives on the Family page (with the family to-dos); Food shows the same
+  // list too, but only if they chose Food.
+  const food = a.food;
   // Calm: everything but Week, Today and the + button sits under "More".
   const menu: MenuPage[] = a.calm ? ["clipboard"] : [...DEFAULT_MENU, ...(food ? (["food"] as const) : []), ...(a.presents ? (["presents"] as const) : [])];
   // Their own journal fields always stay. Leaving calm brings the hidden sections back.
@@ -98,7 +100,7 @@ export function onboardingSetup(a: Answers, current: { calm: boolean; layout: Da
     gender: a.gender,
     food,
     presents: a.presents,
-    family: a.shareFamily,
+    family: a.shareFamily || a.shareShopping,
     calm: a.calm,
     menu,
     layout,

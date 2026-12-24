@@ -275,7 +275,7 @@ export default function Welcome() {
                 <Display italic style={s.title}>Share the boring stuff?</Display>
                 <Text style={s.lead}>Shared lists take the everyday chores off one person’s plate. Pick what you’d share with your partner or family.</Text>
                 <View style={s.list}>
-                  <Tick checked={answers.shareShopping} onPress={() => setAnswers((a) => ({ ...a, shareShopping: !a.shareShopping }))} label="Shopping list" note="Either of you adds, either of you ticks off" />
+                  <Tick checked={answers.shareShopping} onPress={() => setAnswers((a) => ({ ...a, shareShopping: !a.shareShopping }))} label="Shopping list" note="On the Family page with the to-dos. Either of you adds, either of you ticks off" />
                   <Tick checked={answers.shareFamily} onPress={() => setAnswers((a) => ({ ...a, shareFamily: !a.shareFamily }))} label="Family to-dos" note="Give a task to someone and it lands in their week" />
                 </View>
                 {sharing && circlesAvailable ? <Invite name={name} /> : null}
