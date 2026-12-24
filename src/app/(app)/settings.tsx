@@ -16,7 +16,7 @@ import { MENU_PAGES, PAGES, PHONE_MAX_EXTRA, type MenuPage } from "@/lib/menu";
 import { clearDemoData } from "@/lib/fake-db";
 import { supabase } from "@/lib/supabase";
 import { colors, fonts, space } from "@/theme/tokens";
-import { getThemePref, setThemePref, type ThemePref } from "@/theme/theme";
+import { colorBlindSupported, getColorBlind, getThemePref, setColorBlind, setThemePref, type ThemePref } from "@/theme/theme";
 import { GENDERS } from "@/lib/onboarding";
 import { Column, Columns, Hint, PageTitle, Screen } from "@/components/screen";
 import { ShareProfileSection } from "@/components/share-profile";
@@ -98,7 +98,6 @@ export default function SettingsScreen() {
       <Column>
       <View style={s.col}>
         <AppearanceSection />
-        <AccessibilitySection />
 
         <View>
           <SectionLabel>Week</SectionLabel>
@@ -133,6 +132,8 @@ export default function SettingsScreen() {
         <GoogleCalendarSection />
 
         <ShareToClipboardSection />
+
+        <AccessibilitySection />
 
         <Hint>
           Focus Planner {Constants.expoConfig?.version} · internal build
@@ -295,6 +296,25 @@ function AccessibilitySection() {
       </View>
       {size !== "default" ? <GhostButton onPress={() => pick("default")} style={{ alignSelf: "flex-start" }}>Reset to default</GhostButton> : null}
       <Hint>Saved on this device. Pinch-zoom works too, and your browser’s own text size is respected.</Hint>
+      <ColorBlindToggle />
+    </View>
+  );
+}
+
+function ColorBlindToggle() {
+  const [on, setOn] = useState(getColorBlind());
+  if (!colorBlindSupported) return null;
+  return (
+    <View style={{ marginTop: space.md }}>
+      <Toggle
+        label="Colour-blind friendly colours"
+        value={on}
+        onChange={(v) => {
+          setOn(v);
+          setColorBlind(v);
+        }}
+      />
+      <Hint>Swaps reds and greens for colours that stay easy to tell apart. Saved on this device.</Hint>
     </View>
   );
 }

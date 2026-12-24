@@ -55,6 +55,44 @@ export const palettes = {
   },
 } as const;
 
+/**
+ * Colour-blind friendly (Settings → Accessibility). Swaps the colours that carry meaning for ones
+ * that stay apart with red-green and blue-yellow colour blindness (based on the Okabe-Ito set),
+ * and spreads their lightness so they differ even in greyscale. Paper, ink and gold stay.
+ */
+export const colorBlindOverrides = {
+  light: {
+    destructive: "#b34700",
+    burgundy: "#6b2f00",
+    wineFill: "#2f4f8f",
+    wineLine: "#2f4f8f",
+    wineText: "#2f4f8f",
+    onWine: "#ffffff",
+    sage: "#2e8b74",
+    sky: "#3d78b0",
+    rose: "#c06a9b",
+    amber: "#d9a400",
+    lavender: "#6c5aa8",
+    terracotta: "#c45a14",
+    slate: "#4f5a62",
+  },
+  dark: {
+    destructive: "#ff9a4d",
+    burgundy: "#ffb27a",
+    wineFill: "#24406f",
+    wineLine: "#4a74b8",
+    wineText: "#9cbbe8",
+    onWine: "#e3edfb",
+    sage: "#4fc2a3",
+    sky: "#6fb0ea",
+    rose: "#e08fbf",
+    amber: "#f2c94c",
+    lavender: "#a597e0",
+    terracotta: "#f08a45",
+    slate: "#a8b3bb",
+  },
+} as const;
+
 export type ThemeName = keyof typeof palettes;
 export type ColorName = keyof (typeof palettes)["light"];
 export const COLOR_NAMES = Object.keys(palettes.light) as ColorName[];

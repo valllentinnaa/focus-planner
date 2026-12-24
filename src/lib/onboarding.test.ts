@@ -8,6 +8,8 @@ describe("stepsFor", () => {
     expect(stepsFor({ calm: false }, true)).toEqual(["food", "presents", "name", "gender", "habits", "calm", "today", "shared", "calendar", "done"]);
     expect(stepsFor({ calm: true }, true)).toContain("colors");
     expect(stepsFor({ calm: false }, false)).not.toContain("calendar");
+    expect(stepsFor({ calm: false }, false)).not.toContain("textSize");
+    expect(stepsFor({ calm: false }, false, true)[0]).toBe("textSize");
   });
 });
 
