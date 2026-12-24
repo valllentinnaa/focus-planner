@@ -446,6 +446,9 @@ async function handle(req: Request, action: string) {
         time: body.time as string | null,
         minutes: body.minutes as number | null,
         timeZone: body.timeZone as string | null,
+        location: body.location as string | null,
+        description: body.description as string | null,
+        meet: body.meet === true,
       });
       if ("error" in made) throw new HttpError(400, made.error);
       if (typeof body.calendarSourceId !== "string") throw new HttpError(400, "Pick a calendar");
@@ -460,7 +463,7 @@ async function handle(req: Request, action: string) {
       if (!cal || !c) throw new HttpError(404, "Calendar not found");
       if (!c.can_write || !cal.writable) throw new HttpError(403, "not_allowed");
       const token = await accessTokenFor(c);
-      const ev = await gcal<GEvent>(token, `/calendars/${encodeURIComponent(cal.calendar_id)}/events`, { method: "POST", body: made.body }).catch((e) => {
+      const ev = await gcal<GEvent>(token, `/calendars/${encodeURIComponent(cal.calendar_id)}/events${made.meet ? "?conferenceDataVersion=1" : ""}`, { method: "POST", body: made.body }).catch((e) => {
         throw e instanceof HttpError && /_403$/.test(e.message) ? new HttpError(403, "not_allowed") : e;
       });
       return json({ event: toAppEvent(ev, cal, c.email, true) });

@@ -160,6 +160,11 @@ export function useTaskOps() {
           }, TEXT_SAVE_MS),
         );
       },
+      /** Remember (or forget) the Google Calendar event made from a task. */
+      setGcal(id: string, gcal_key: string | null) {
+        eachSlice((rows) => rows.map((r) => (r.id === id ? { ...r, gcal_key } : r)));
+        afterInsert(id, () => persist.mutate({ id, gcal_key }));
+      },
       /** Set (or clear) a day task's time; optionally replace its text (time moved out of it). */
       setTime(id: string, time: string | null, text?: string) {
         const existing = timers.current.get(id);

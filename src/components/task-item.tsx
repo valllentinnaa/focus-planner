@@ -16,7 +16,8 @@ import { DragHandle } from "./drag";
 import { useFocusLink } from "./week-focus";
 import { useDayFocusLink } from "./day-focus";
 import { AddEventSheet } from "./calendar-write";
-import { calendarAvailable, useCalendarStatus } from "@/data/calendar";
+import { calendarAvailable, useCalendarOps, useCalendarStatus } from "@/data/calendar";
+import { DeleteLinkedEvent } from "./delete-linked-event";
 
 /**
  * One task line: check it off (strikes through), edit its text, postpone it to next week,
@@ -52,6 +53,8 @@ export function TaskItem({
   // Written in a blank line with "⋯": open straight on its options.
   const [menu, setMenu] = useState(() => ops.menuId === task.id);
   const [addingEvent, setAddingEvent] = useState(false);
+  const [askDelete, setAskDelete] = useState(false);
+  const calendarOps = useCalendarOps();
   const calendar = useCalendarStatus();
   // Any task can go into Google Calendar (Week lists too); one without a day starts on today.
   const canAddEvent = calendarAvailable && calendar.accounts.length > 0;
@@ -172,11 +175,31 @@ export function TaskItem({
       {showActions || !compact ? (
         <RemoveButton
           accessibilityLabel={inDay && task.area ? "Remove from this day" : "Remove"}
-          onPress={() => (inDay && task.area ? ops.unschedule(task) : ops.remove(task.id))} />
+          onPress={() => {
+            if (inDay && task.area) ops.unschedule(task);
+            // Added to Google Calendar: ask whether the event goes too.
+            else if (task.gcal_key && calendarAvailable) setAskDelete(true);
+            else ops.remove(task.id);
+          }} />
       ) : null}
 
+      {askDelete ? (
+        <DeleteLinkedEvent
+          title={task.text}
+          onBoth={async () => {
+            await calendarOps.deleteEvent(task.gcal_key!);
+            ops.remove(task.id);
+          }}
+          onTaskOnly={() => ops.remove(task.id)}
+          onClose={() => setAskDelete(false)}
+        />
+      ) : null}
       {addingEvent ? (
-        <AddEventSheet initial={{ title: task.text, date: task.task_date ?? toISO(new Date()), time: task.task_time }} onClose={() => setAddingEvent(false)} />
+        <AddEventSheet
+          initial={{ title: task.text, date: task.task_date ?? toISO(new Date()), time: task.task_time }}
+          onAdded={(ev) => ops.setGcal(task.id, ev.key)}
+          onClose={() => setAddingEvent(false)}
+        />
       ) : null}
       {timeSheet ? (
         <TimeSheet

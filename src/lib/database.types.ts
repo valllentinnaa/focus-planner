@@ -99,6 +99,8 @@ export type TaskRow = {
   id: string;
   user_id: string;
   text: string;
+  /** The Google Calendar event made from this task ("calendarId|eventId"), if any. */
+  gcal_key?: string | null;
   done: boolean;
   week_start: string;
   area: TaskArea | null;

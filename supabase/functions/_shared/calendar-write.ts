@@ -27,7 +27,20 @@ export function splitEventKey(key: unknown): { calendarId: string; eventId: stri
   return { calendarId, eventId };
 }
 
-export type NewEvent = { title: string; date: string; allDay: boolean; time?: string | null; minutes?: number | null; timeZone?: string | null };
+export type NewEvent = {
+  title: string;
+  date: string;
+  allDay: boolean;
+  time?: string | null;
+  minutes?: number | null;
+  timeZone?: string | null;
+  /** Where (shown as the event's location in Google). */
+  location?: string | null;
+  /** The event's description. */
+  description?: string | null;
+  /** Ask Google for a Meet link (needs conferenceDataVersion=1 on the request). */
+  meet?: boolean;
+};
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -59,7 +72,27 @@ function validTimeZone(tz: string) {
 }
 
 /** The Google event body for a new event, or an error message for bad input. */
-export function newEventBody(e: NewEvent): { body: Record<string, unknown> } | { error: string } {
+export function newEventBody(e: NewEvent): { body: Record<string, unknown>; meet: boolean } | { error: string } {
+  const made = timing(e);
+  if ("error" in made) return made;
+  const location = typeof e.location === "string" ? e.location.trim() : "";
+  const description = typeof e.description === "string" ? e.description.trim() : "";
+  if (location.length > 500) return { error: "Bad location" };
+  if (description.length > 8000) return { error: "Bad description" };
+  const meet = e.meet === true;
+  return {
+    meet,
+    body: {
+      ...made.body,
+      ...(location ? { location } : {}),
+      ...(description ? { description } : {}),
+      // requestId: any unique string; Google makes the Meet link and returns it on the event.
+      ...(meet ? { conferenceData: { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } } } : {}),
+    },
+  };
+}
+
+function timing(e: NewEvent): { body: Record<string, unknown> } | { error: string } {
   const title = typeof e.title === "string" ? e.title.trim() : "";
   if (!title || title.length > 300) return { error: "Bad title" };
   if (typeof e.date !== "string" || !validDate(e.date)) return { error: "Bad date" };

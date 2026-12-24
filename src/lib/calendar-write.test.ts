@@ -25,11 +25,19 @@ describe("splitEventKey", () => {
 });
 
 describe("newEventBody", () => {
+  it("location, description and a Meet link", () => {
+    const r = newEventBody({ title: "Sync", date: "2026-12-31", allDay: true, location: " Office ", description: "Agenda", meet: true });
+    expect("body" in r && r.body.location).toBe("Office");
+    expect("body" in r && r.body.description).toBe("Agenda");
+    expect("body" in r && (r.body.conferenceData as { createRequest: { conferenceSolutionKey: { type: string } } }).createRequest.conferenceSolutionKey.type).toBe("hangoutsMeet");
+    expect("meet" in r && r.meet).toBe(true);
+  });
   it("all-day: end is the next day", () => {
-    expect(newEventBody({ title: " Dentist ", date: "2026-12-31", allDay: true })).toEqual({ body: { summary: "Dentist", start: { date: "2026-12-31" }, end: { date: "2027-01-01" } } });
+    expect(newEventBody({ title: " Dentist ", date: "2026-12-31", allDay: true })).toEqual({ meet: false, body: { summary: "Dentist", start: { date: "2026-12-31" }, end: { date: "2027-01-01" } } });
   });
   it("timed: wall-clock times in the zone, across midnight", () => {
     expect(newEventBody({ title: "Late call", date: "2026-12-17", allDay: false, time: "23:30", minutes: 60, timeZone: "Europe/Sofia" })).toEqual({
+      meet: false,
       body: {
         summary: "Late call",
         start: { dateTime: "2026-12-17T23:30:00", timeZone: "Europe/Sofia" },

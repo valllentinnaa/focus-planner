@@ -137,7 +137,17 @@ export function useCalendarOps() {
   const eventsKey = ["gcal", userId, "events"];
   /** Add an event in Google; it shows in the planner right away. */
   const createEvent = useMutation({
-    mutationFn: (input: { calendarSourceId: string; title: string; date: string; allDay: boolean; time?: string | null; minutes?: number | null }) =>
+    mutationFn: (input: {
+      calendarSourceId: string;
+      title: string;
+      date: string;
+      allDay: boolean;
+      time?: string | null;
+      minutes?: number | null;
+      location?: string;
+      description?: string;
+      meet?: boolean;
+    }) =>
       call<{ event: CalendarEvent }>("create", { ...input, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
     onSuccess: ({ event }) => {
       // Into every cached range (the screens recalc days from it); a refetch confirms.

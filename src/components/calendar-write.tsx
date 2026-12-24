@@ -7,7 +7,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { X } from "lucide-react-native";
 import { calendarAvailable, useCalendarOps, useCalendarStatus, writableCalendars, writeError } from "@/data/calendar";
-import type { DayEvent } from "@/lib/calendar-events";
+import type { CalendarEvent , DayEvent } from "@/lib/calendar-events";
 import { dayChipLabel, fromISO, toISO } from "@/lib/dates";
 import { parseHM } from "@/lib/task-time";
 import { colors, fonts, radius, space } from "@/theme/tokens";
@@ -89,10 +89,10 @@ export function AddEventSheet({
   onClose,
   onAdded,
 }: {
-  initial: { title?: string; date: string; time?: string | null };
+  initial: { title?: string; date: string; time?: string | null; description?: string };
   onClose: () => void;
-  /** After it's in Google (e.g. offer to drop the task it came from). */
-  onAdded?: () => void;
+  /** After it's in Google (e.g. link it to the task it came from). */
+  onAdded?: (event: CalendarEvent) => void;
 }) {
   const ops = useCalendarOps();
   const status = useCalendarStatus();
@@ -105,6 +105,9 @@ export function AddEventSheet({
   const [allDay, setAllDay] = useState(false);
   const [timeText, setTimeText] = useState(initial.time ? initial.time.slice(0, 5) : defaultStart(initial.date));
   const [minutes, setMinutes] = useState(60);
+  const [location, setLocation] = useState("");
+  const [description, setDescription] = useState(initial.description ?? "");
+  const [meet, setMeet] = useState(false);
   const [calId, setCalId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -118,8 +121,18 @@ export function AddEventSheet({
     setBusy(true);
     setError(null);
     try {
-      await ops.createEvent({ calendarSourceId: chosen.id, title: title.trim(), date, allDay, time: allDay ? null : time, minutes: allDay ? null : minutes });
-      onAdded?.();
+      const event = await ops.createEvent({
+        calendarSourceId: chosen.id,
+        title: title.trim(),
+        date,
+        allDay,
+        time: allDay ? null : time,
+        minutes: allDay ? null : minutes,
+        location: location.trim(),
+        description: description.trim(),
+        meet,
+      });
+      onAdded?.(event);
       onClose();
     } catch (e) {
       setError(await writeError(e));
@@ -168,6 +181,13 @@ export function AddEventSheet({
               ))}
             </View>
           ) : null}
+          <Text style={s.group}>Where</Text>
+          <RuleInput value={location} onChangeText={setLocation} placeholder="Address or place (optional)" accessibilityLabel="Location" maxLength={500} />
+          <Text style={s.group}>Details</Text>
+          <RuleInput value={description} onChangeText={setDescription} placeholder="Notes for the invite (optional)" accessibilityLabel="Description" autoGrow maxLength={8000} />
+          <View style={s.chips}>
+            <Chip on={meet} label={meet ? "✓ Google Meet link" : "+ Google Meet link"} onPress={() => setMeet(!meet)} />
+          </View>
           {sorted.length > 1 ? (
             <>
               <Text style={s.group}>Calendar</Text>
