@@ -1,4 +1,4 @@
-import { awayInWeek, awayOn, awayWeek, vacationSuggestions, type AwayPeriod } from "./away";
+import { activeOf, awayInWeek, awayOn, awayWeek, vacationSuggestions, type AwayPeriod } from "./away";
 import type { CalendarEvent } from "./calendar-events";
 
 const p: AwayPeriod = { id: "a", kind: "vacation", start_date: "2027-01-05", end_date: "2027-01-12", title: "", source_key: null };
@@ -20,5 +20,18 @@ describe("vacation mode", () => {
     expect(vacationSuggestions([ev({ start: "2027-01-06", end: "2027-01-08" })], [p], new Set(), "2027-01-01")).toEqual([]);
     expect(vacationSuggestions([ev({})], [], new Set(["c|1"]), "2027-01-01")).toEqual([]);
     expect(vacationSuggestions([ev({})], [], new Set(), "2027-03-01")).toEqual([]);
+  });
+});
+
+describe("open-ended modes", () => {
+  const open = { id: "o", kind: "travel" as const, start_date: "2027-01-04", end_date: null, title: "", source_key: null };
+  it("runs on with no end date", () => {
+    expect(awayOn([open], "2027-06-01")?.id).toBe("o");
+    expect(awayOn([open], "2027-01-03")).toBeNull();
+  });
+  it("covers whole weeks after it starts", () => expect(awayWeek([open], "2027-02-01")?.id).toBe("o"));
+  it("finds the active mode by kind", () => {
+    expect(activeOf([open], "travel", "2027-01-05")?.id).toBe("o");
+    expect(activeOf([open], "vacation", "2027-01-05")).toBeNull();
   });
 });

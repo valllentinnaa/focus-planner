@@ -6,6 +6,7 @@ import { useAuth } from "@/data/auth";
 import { addDays, format } from "date-fns";
 import { calendarAvailable, useCalendarAreas, useCalendarEvents, useCalendarOps, useCalendarStatus } from "@/data/calendar";
 import { useAway } from "@/data/away";
+import type { AwayKind } from "@/lib/away";
 import { DateNav } from "@/components/date-nav";
 import { AREA_NAMES } from "@/components/calendar-event";
 import { getTextSize, setTextSize, TEXT_SIZES, type TextSize, textPx, textSizeSupported } from "@/lib/text-size";
@@ -106,7 +107,7 @@ export default function SettingsScreen() {
         </View>
 
         <PagesSection />
-        <AwaySection />
+        <ModesSection />
         {settings.showFamily ? <FamilyCircleSettings ownerName={name} /> : null}
         <Link href="/daily-settings" asChild>
           <Pressable style={s.navRow} accessibilityRole="link">
@@ -319,44 +320,68 @@ function ColorBlindToggle() {
   );
 }
 
-/** Vacation mode: the dates you're away (now, or coming up). Past ones drop off the list. */
-function AwaySection() {
+/** Modes: vacation and travelling. A switch turns one on from today; dates are optional. */
+const MODES: { kind: AwayKind; label: string; hint: string }[] = [
+  { kind: "vacation", label: "Vacation", hint: "One list, no focus, no planning reminders, and the weeks don\u2019t count against your 12." },
+  { kind: "travel", label: "Travelling", hint: "The same simple week while you\u2019re on the road." },
+];
+
+function ModesSection() {
   const away = useAway();
   const today = toISO(new Date());
-  const shown = away.periods.filter((p) => p.end_date >= today);
   return (
     <View>
-      <SectionLabel>Away</SectionLabel>
-      <Hint>
-        Vacation mode keeps those days simple: one list, no focus, no planning reminders, and the weeks don&apos;t count against your 12.
-        It also offers itself when your Google Calendar shows time off.
-      </Hint>
-      <View style={{ marginTop: space.sm, gap: space.sm }}>
-        {shown.map((p) => (
-          <View key={p.id} style={s.pageRow}>
-            <Text style={s.toggleLabel}>{p.title.trim() || "Vacation"}</Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm }}>
-              <DateNav
-                label={format(fromISO(p.start_date), "MMM d")}
-                isoValue={p.start_date}
-                onPick={(iso) => away.update(p.id, { start_date: iso, ...(iso > p.end_date ? { end_date: iso } : {}) })}
-              />
-              <Text style={s.fixed}>→</Text>
-              <DateNav
-                label={format(fromISO(p.end_date), "MMM d, yyyy")}
-                isoValue={p.end_date}
-                onPick={(iso) => away.update(p.id, { end_date: iso < p.start_date ? p.start_date : iso })}
-              />
-              <RemoveButton accessibilityLabel="Remove these dates" onPress={() => away.remove(p.id)} />
+      <SectionLabel>Modes</SectionLabel>
+      <Hint>Switch one on and it stays on until you switch it off, or add an end date. Vacation also offers itself when your Google Calendar shows time off.</Hint>
+      <View style={{ marginTop: space.sm, gap: space.md }}>
+        {MODES.map((m) => {
+          const cur = away.active(m.kind);
+          const ahead = away.periods.filter((p) => p.kind === m.kind && p.start_date > today);
+          return (
+            <View key={m.kind} style={{ gap: space.xs }}>
+              <Toggle label={m.label} value={!!cur} onChange={(v) => away.toggle(m.kind, v)} />
+              <Hint>{m.hint}</Hint>
+              {cur ? (
+                <View style={s.modeRow}>
+                  <Text style={s.fixed}>Until</Text>
+                  <DateNav
+                    label={cur.end_date ? format(fromISO(cur.end_date), "MMM d, yyyy") : "No end date"}
+                    isoValue={cur.end_date ?? today}
+                    onPick={(iso) => away.update(cur.id, { end_date: iso < today ? today : iso })}
+                  />
+                  {cur.end_date ? (
+                    <GhostButton onPress={() => away.update(cur.id, { end_date: null })}>No end date</GhostButton>
+                  ) : null}
+                </View>
+              ) : null}
+              {ahead.map((p) => (
+                <View key={p.id} style={s.modeRow}>
+                  <Text style={s.fixed}>{p.title.trim() || "Planned"}</Text>
+                  <DateNav
+                    label={format(fromISO(p.start_date), "MMM d")}
+                    isoValue={p.start_date}
+                    onPick={(iso) => away.update(p.id, { start_date: iso, ...(p.end_date && iso > p.end_date ? { end_date: iso } : {}) })}
+                  />
+                  <Text style={s.fixed}>→</Text>
+                  <DateNav
+                    label={p.end_date ? format(fromISO(p.end_date), "MMM d, yyyy") : "No end date"}
+                    isoValue={p.end_date ?? p.start_date}
+                    onPick={(iso) => away.update(p.id, { end_date: iso < p.start_date ? p.start_date : iso })}
+                  />
+                  <RemoveButton accessibilityLabel="Remove these dates" onPress={() => away.remove(p.id)} />
+                </View>
+              ))}
+              <GhostButton
+                style={{ alignSelf: "flex-start" }}
+                onPress={() =>
+                  away.add({ kind: m.kind, start_date: toISO(addDays(new Date(), 7)), end_date: toISO(addDays(new Date(), 13)) })
+                }
+              >
+                + Plan dates ahead
+              </GhostButton>
             </View>
-          </View>
-        ))}
-        <GhostButton
-          style={{ alignSelf: "flex-start" }}
-          onPress={() => away.add({ start_date: today, end_date: toISO(addDays(new Date(), 6)) })}
-        >
-          + Add vacation dates
-        </GhostButton>
+          );
+        })}
       </View>
     </View>
   );
@@ -585,6 +610,7 @@ function Toggle({ label, value, onChange, color }: { label: string; value: boole
 }
 
 const s = StyleSheet.create({
+  modeRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm },
   reconnectNote: { fontFamily: fonts.sans, fontSize: 12, color: colors.destructive, marginBottom: space.sm },
   col: { gap: space.xl, maxWidth: 560 },
   navRow: { flexDirection: "row", alignItems: "center", gap: space.md },

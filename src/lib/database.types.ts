@@ -226,7 +226,8 @@ export type AwayPeriodRow = {
   user_id: string;
   kind: "vacation" | "travel";
   start_date: string;
-  end_date: string;
+  /** null: on until switched off. */
+  end_date: string | null;
   title: string;
   source_key: string | null;
   created_at: string;
@@ -388,7 +389,7 @@ export type Database = {
       gift_ideas: Table<GiftIdeaRow, "person_id" | "text">;
       wishlist_items: Table<WishlistItemRow, "text">;
       clipboard_items: Table<ClipboardItemRow, never>;
-      away_periods: Table<AwayPeriodRow, "start_date" | "end_date">;
+      away_periods: Table<AwayPeriodRow, "start_date">;
       clipboard_attachments: Table<ClipboardAttachmentRow, "item_id" | "kind" | "path">;
       ideas: Table<IdeaRow, "area">;
       goal_dump: Table<GoalDumpRow, "area">;

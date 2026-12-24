@@ -1,7 +1,8 @@
 // Vacation mode: your away dates, and what's true today.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useState } from "react";
-import { awayInWeek, awayOn, awayWeek, type AwayPeriod } from "@/lib/away";
+import { addDays } from "date-fns";
+import { activeOf, awayInWeek, awayOn, awayWeek, type AwayKind, type AwayPeriod } from "@/lib/away";
 import { toISO } from "@/lib/dates";
 import { useItems } from "./items";
 
@@ -19,10 +20,25 @@ export function useAway() {
     week: (mondayISO: string) => awayWeek(periods, mondayISO),
     /** Away any day of the week: the strip. */
     inWeek: (mondayISO: string) => awayInWeek(periods, mondayISO),
-    add: (p: { start_date: string; end_date: string; title?: string; source_key?: string | null; kind?: "vacation" | "travel" }) =>
+    add: (p: { start_date: string; end_date: string | null; title?: string; source_key?: string | null; kind?: AwayKind }) =>
       list.add({ kind: "vacation", title: "", source_key: null, ...p }),
     update: (id: string, change: Partial<Pick<AwayPeriod, "start_date" | "end_date" | "title">>) => list.update(id, change),
     remove: list.remove,
+    /** The mode of this kind that's on today. */
+    active: (kind: AwayKind) => activeOf(periods, kind, today),
+    /** Switch a mode on (from today, no end date) or off (ends yesterday; removed if it began today or later). */
+    toggle: (kind: AwayKind, on: boolean) => {
+      const cur = activeOf(periods, kind, today);
+      if (on) {
+        if (!cur) list.add({ kind, title: "", source_key: null, start_date: today, end_date: null });
+        return;
+      }
+      if (!cur) return;
+      if (cur.start_date >= today) list.remove(cur.id);
+      else list.update(cur.id, { end_date: toISO(addDays(new Date(), -1)) });
+    },
+    /** End whatever is on today (the "End it" button). */
+    end: (p: AwayPeriod) => (p.start_date >= today ? list.remove(p.id) : list.update(p.id, { end_date: toISO(addDays(new Date(), -1)) })),
   };
 }
 

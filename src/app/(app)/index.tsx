@@ -83,7 +83,7 @@ export default function WeekScreen() {
   const awayWeekPeriod = away.week(key);
   const awayStripPeriod = away.inWeek(key);
   const awayNow = !!away.now;
-  useVacationBackdrop(!!awayWeekPeriod);
+  useVacationBackdrop(awayWeekPeriod?.kind === "vacation");
 
   const { doc, patch, loading: weekLoading } = useWeek(key);
   const { tasks: weekTasks, loading: tasksLoading } = useWeekTasks(key);
@@ -302,7 +302,7 @@ export default function WeekScreen() {
 
         <PageTitle
           eyebrow={weekLabel ?? "Week"}
-          badge={awayWeekPeriod ? <VacationBadge /> : undefined}
+          badge={awayWeekPeriod ? <VacationBadge kind={awayWeekPeriod.kind} /> : undefined}
           title="Focus Plan"
           right={
             <View style={s.titleRight}>
@@ -314,6 +314,7 @@ export default function WeekScreen() {
                 onNext={() => setWeekStartState(addWeeks(weekStart, 1))}
                 onPick={(iso) => setWeekStartState(mondayOf(fromISO(iso)))}
               />
+              <View style={s.weekButtons}>
               {/* This week ⇄ next week, like This 12W ⇄ Next 12W. */}
               <Pressable
                 accessibilityRole="button"
@@ -371,6 +372,7 @@ export default function WeekScreen() {
                   <Text style={s.reopenText}>Reopen week</Text>
                 </Pressable>
               ) : null}
+              </View>
             </View>
           }
         />
@@ -860,6 +862,8 @@ function writeShownOn(iso: string) {
 const s = StyleSheet.create({
   doneToggle: { alignSelf: "flex-end", paddingVertical: 4 },
   titleRight: { gap: space.sm, alignItems: "flex-start" },
+  // Next week, Start planning, Complete week: side by side.
+  weekButtons: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm },
   // "Complete week": burgundy outline; filled burgundy when it's time (Sunday, or last week left open).
   // "Reopen week": quiet text in the Complete week spot, for a week completed too early.
   reopen: { alignSelf: "flex-end", paddingVertical: 6, paddingHorizontal: 2, opacity: 0.7 },
