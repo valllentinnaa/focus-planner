@@ -42,7 +42,10 @@ const hexToRgba = (hex: string, a: Alpha) => {
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${(parseInt(a, 16) / 255).toFixed(3)})`;
 };
 export function cssFor(theme: ThemeName, cvd = false) {
-  const p: Partial<Record<ColorName, string>> = cvd ? colorBlindOverrides[theme] : palettes[theme];
+  return cssForColors(cvd ? colorBlindOverrides[theme] : palettes[theme]);
+}
+/** CSS variables (and their alpha steps) for some or all of the colours. */
+export function cssForColors(p: Partial<Record<ColorName, string>>) {
   return COLOR_NAMES.filter((c) => p[c]).flatMap((c) => [`${cssVar(c)}: ${p[c]};`, ...ALPHAS.map((a) => `${cssVar(`${c}-${a}`)}: ${hexToRgba(p[c]!, a)};`)]).join(" ");
 }
 

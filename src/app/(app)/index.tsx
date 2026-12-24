@@ -731,7 +731,7 @@ function DayBox({
     <DropZone
       id={`day-${iso}`}
       onDrop={(t) => ops.move(t, { kind: "day", date: iso })}
-      style={[s.dayBox, s.dayBoxCol, !wide && s.dayBoxColNarrow, isToday && s.dayBoxToday]}
+      style={[s.dayBox, s.dayBoxCol, !wide && s.dayBoxColNarrow, isToday && s.dayBoxToday, away && s.dayBoxAway]}
       highlightStyle={s.dayBoxDrop}
     >
       {markRef ? <View ref={markRef} /> : null}
@@ -920,6 +920,8 @@ const s = StyleSheet.create({
   dayBoxCol: { flexBasis: "48%", flexGrow: 1 },
   dayBoxColNarrow: { minHeight: 96, padding: space.sm },
   dayBoxToday: { borderColor: colors.gold, backgroundColor: alpha("card", "80") },
+  // Vacation: warm ivory cards over the sunlit background.
+  dayBoxAway: { backgroundColor: alpha("card", "B3") },
   dayBoxDrop: { borderColor: colors.gold, backgroundColor: alpha("gold", "22") },
   zone: { borderRadius: 4 },
   zoneActive: { backgroundColor: alpha("gold", "18") },
