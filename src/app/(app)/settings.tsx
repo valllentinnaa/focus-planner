@@ -44,13 +44,13 @@ export default function SettingsScreen() {
       <Column>
       <View style={s.col}>
         <View>
-          <SectionLabel>Your name</SectionLabel>
+          <SectionLabel large>Your name</SectionLabel>
           <RuleInput value={settings.ownerName} onChangeText={(ownerName) => update({ ownerName })} placeholder="e.g. Val" />
           <Hint>{`Shown as "${name || "Focus"}${name ? "'s" : ""} planner".`}</Hint>
         </View>
 
         <View>
-          <SectionLabel>Gender</SectionLabel>
+          <SectionLabel large>Gender</SectionLabel>
           <View style={s.chips}>
             {GENDERS.map((g) => {
               const on = settings.gender === g.value;
@@ -69,7 +69,7 @@ export default function SettingsScreen() {
         <ShareProfileSection name={name} />
 
         <View>
-          <SectionLabel>Account</SectionLabel>
+          <SectionLabel large>Account</SectionLabel>
           <Body muted>{env.demo ? "Demo mode — data stays in this browser" : session?.user.email}</Body>
           {env.demo ? (
             <GhostButton onPress={() => clearDemoData().then(() => window.location.reload())} style={{ marginTop: space.sm }}>
@@ -101,7 +101,7 @@ export default function SettingsScreen() {
         <AppearanceSection />
 
         <View>
-          <SectionLabel>Week</SectionLabel>
+          <SectionLabel large>Week</SectionLabel>
           <Toggle label="Add “Weekly planning” every Sunday" value={settings.weeklyPlanning} onChange={(on) => update({ weeklyPlanning: on })} />
           <Toggle label="Habits go into every week automatically" value={settings.habitsAuto} onChange={(on) => update({ habitsAuto: on })} />
         </View>
@@ -112,7 +112,7 @@ export default function SettingsScreen() {
         <Link href="/daily-settings" asChild>
           <Pressable style={s.navRow} accessibilityRole="link">
             <View style={{ flex: 1 }}>
-              <SectionLabel>Daily journal</SectionLabel>
+              <SectionLabel large>Daily journal</SectionLabel>
               <Text style={s.navHint}>Choose the sections, colours and your own fields</Text>
             </View>
             <Text style={s.navArrow}>›</Text>
@@ -122,7 +122,7 @@ export default function SettingsScreen() {
                 <Link href="/food-settings" asChild>
           <Pressable style={s.navRow} accessibilityRole="link">
             <View style={{ flex: 1 }}>
-              <SectionLabel>Food page</SectionLabel>
+              <SectionLabel large>Food page</SectionLabel>
               <Text style={s.navHint}>Shopping list, cooking list and cooking schedule</Text>
             </View>
             <Text style={s.navArrow}>›</Text>
@@ -165,7 +165,7 @@ function ShareToClipboardSection() {
   const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
   return (
     <View>
-      <SectionLabel>Share to Clipboard</SectionLabel>
+      <SectionLabel large>Share to Clipboard</SectionLabel>
       <Body muted>
         Send a photo, link or text from any app to your Clipboard. On Android, add Focus Planner to your home screen, then tap Share → Focus Planner.
       </Body>
@@ -237,7 +237,7 @@ function AppearanceSection() {
   const [theme, setTheme] = useState<ThemePref>(getThemePref());
   return (
     <View>
-      <SectionLabel>Appearance</SectionLabel>
+      <SectionLabel large>Appearance</SectionLabel>
       <View style={s.pageRow}>
         <Text style={s.toggleLabel}>Theme</Text>
         <Segmented
@@ -264,14 +264,14 @@ function AccessibilitySection() {
   if (!textSizeSupported) {
     return (
       <View>
-        <SectionLabel>Accessibility</SectionLabel>
+        <SectionLabel large>Accessibility</SectionLabel>
         <Hint>Text follows your phone’s text size (Settings → Display / Accessibility on your phone).</Hint>
       </View>
     );
   }
   return (
     <View>
-      <SectionLabel>Accessibility</SectionLabel>
+      <SectionLabel large>Accessibility</SectionLabel>
       <Text style={s.toggleLabel} nativeID="text-size-label">Text size</Text>
       <View style={s.sizes} accessibilityRole="radiogroup" aria-labelledby="text-size-label">
         {TEXT_SIZES.map((t) => {
@@ -331,7 +331,7 @@ function ModesSection() {
   const today = toISO(new Date());
   return (
     <View>
-      <SectionLabel>Modes</SectionLabel>
+      <SectionLabel large>Modes</SectionLabel>
       <Hint>Switch one on and it stays on until you switch it off, or add an end date. Vacation also offers itself when your Google Calendar shows time off.</Hint>
       <View style={{ marginTop: space.sm, gap: space.md }}>
         {MODES.map((m) => {
@@ -415,7 +415,7 @@ function PagesSection() {
 
   return (
     <View>
-      <SectionLabel>Pages</SectionLabel>
+      <SectionLabel large>Pages</SectionLabel>
       <Hint>Menu: always visible · More: under “⋯ More” · Off: hidden</Hint>
       <View style={{ marginTop: space.sm }}>
         <View style={s.pageRow}>
@@ -504,7 +504,7 @@ function GoogleCalendarSection() {
   if (!calendarAvailable) {
     return (
       <View>
-        <SectionLabel>Google Calendar</SectionLabel>
+        <SectionLabel large>Google Calendar</SectionLabel>
         <Body muted>Not available in demo mode.</Body>
       </View>
     );
@@ -512,7 +512,7 @@ function GoogleCalendarSection() {
 
   return (
     <View>
-      <SectionLabel>Google Calendar</SectionLabel>
+      <SectionLabel large>Google Calendar</SectionLabel>
       <Hint>Events show in your Day, Week and Month. ✕ on an event asks first: delete it in Google (once you allow edits for that account) or only hide it in the planner.</Hint>
 
       {accounts.map((a) => (
