@@ -19,7 +19,7 @@ const DARK_PALETTE = {
   card: "#1A1A1A", // charcoal
   muted: "#1A1A1A",
   rule: "#2E2D2A", // sand highlights
-  ruleStrong: "#3A3834",
+  ruleStrong: "#4A4740",
   gold: "#CBB28F", // champagne headings and buttons
   ink: "#F4F4F4", // primary text
   calendar: "#D99296", // calendar accent
@@ -27,8 +27,9 @@ const DARK_PALETTE = {
 const LIGHT = (sel: string) => `:root[data-vacation][data-theme="light"] ${sel}`;
 const SYSTEM = (sel: string) => `:root[data-vacation][data-theme="system"] ${sel}`;
 const DARKSEL = (sel: string) => `:root[data-vacation][data-theme="dark"] ${sel}`;
-const vars = `${cssForColors(PALETTE)} --fp-card: rgba(247, 240, 232, 0.86);`;
-const darkVars = `${cssForColors(DARK_PALETTE)} --fp-card: rgba(26, 26, 26, 0.82);`;
+// Cards stay solid (sheets and dialogs use them too); page boxes add their own see-through fill.
+const vars = cssForColors(PALETTE);
+const darkVars = cssForColors(DARK_PALETTE);
 const photo = (file: string, base: string) =>
   `background-color: ${base} !important; background-image: url("/backgrounds/${file}") !important; background-size: cover !important; background-position: center top !important; background-repeat: no-repeat !important; background-attachment: fixed !important;`;
 const bg = photo("vacation-light.webp", "#EBE2D8");

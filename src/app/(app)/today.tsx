@@ -1,5 +1,4 @@
 import { AwayStrip, VacationBadge } from "@/components/away-panels";
-import { useVacationBackdrop } from "@/lib/vacation-backdrop";
 import { useAway } from "@/data/away";
 import { First12wCard } from "@/components/first-12w";
 import { addDays, format, startOfMonth } from "date-fns";
@@ -147,8 +146,6 @@ export default function TodayScreen() {
   // Vacation: just the day's list and calendar (the journal waits until you're back).
   const away = useAway();
   const awayToday = away.on(iso);
-  // Vacation and travelling share the backgrounds; travelling shows its flags in the title.
-  useVacationBackdrop(!!awayToday);
   const show = (key: BuiltinKey) => (awayToday ? key === "tasks" || key === "calendar" : isShown(layout, key));
   const field = (key: TextKey, label: string, lines = 1) => (
     <View key={key} style={{ flex: 1, minWidth: 0 }}>

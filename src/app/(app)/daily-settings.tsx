@@ -59,7 +59,7 @@ export default function DailySettingsScreen() {
                 <Switch
                   value={isShown(layout, f.key)}
                   onValueChange={(on) => save(setShown(layout, f.key, on))}
-                  trackColor={{ true: colors.gold, false: colors.rule }}
+                  trackColor={{ true: colors.gold, false: colors.ruleStrong }}
                   thumbColor={colors.paper}
                   {...({ activeThumbColor: colors.paper } as object)}
                 />
@@ -81,7 +81,7 @@ export default function DailySettingsScreen() {
             <Switch
               value={settings.showAreaColors}
               onValueChange={(on) => update({ showAreaColors: on })}
-              trackColor={{ true: colors.gold, false: colors.rule }}
+              trackColor={{ true: colors.gold, false: colors.ruleStrong }}
               thumbColor={colors.paper}
               {...({ activeThumbColor: colors.paper } as object)}
             />
@@ -149,7 +149,7 @@ function SwitchRow({ label, value, onChange }: { label: string; value: boolean; 
         accessibilityLabel={label}
         value={value}
         onValueChange={onChange}
-        trackColor={{ true: colors.gold, false: colors.rule }}
+        trackColor={{ true: colors.gold, false: colors.ruleStrong }}
         thumbColor={colors.paper}
         {...({ activeThumbColor: colors.paper } as object)}
       />

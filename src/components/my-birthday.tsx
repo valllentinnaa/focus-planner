@@ -50,7 +50,7 @@ export function MyBirthdaySection() {
       {year ? (
         <Pressable onPress={() => b.setShareYear(!shareYear)} style={s.toggle}>
           <Text style={s.toggleLabel}>Show my age to friends</Text>
-          <Switch value={shareYear} onValueChange={b.setShareYear} trackColor={{ true: colors.gold, false: colors.rule }} thumbColor={colors.paper} {...({ activeThumbColor: colors.paper } as object)} />
+          <Switch value={shareYear} onValueChange={b.setShareYear} trackColor={{ true: colors.gold, false: colors.ruleStrong }} thumbColor={colors.paper} {...({ activeThumbColor: colors.paper } as object)} />
         </Pressable>
       ) : null}
       <Hint>Friends and circle-mates see the day in their Presents and calendar{year ? (shareYear ? ", and your age." : ". Your year stays private.") : "."}</Hint>

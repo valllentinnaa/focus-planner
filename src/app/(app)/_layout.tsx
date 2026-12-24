@@ -6,6 +6,8 @@ import { useSettings } from "@/data/profile";
 import { colors } from "@/theme/tokens";
 import { preloadPages } from "@/lib/preload-pages";
 import { useWeeklyPlanning } from "@/data/weekly-planning";
+import { useAway } from "@/data/away";
+import { useVacationBackdrop } from "@/lib/vacation-backdrop";
 
 export const unstable_settings = { anchor: "index" };
 
@@ -21,6 +23,11 @@ export default function AppLayout() {
       .then((path) => path && router.push(path))
       .catch(() => undefined);
   }, [ready, router]);
+
+  // On vacation or travelling today: the same background on every page (pages stay mounted, so
+  // tying it to one page left it on or off depending on where you'd been).
+  const away = useAway();
+  useVacationBackdrop(ready && !!away.now);
 
   // Sunday's "Weekly planning" task, once per week.
   useWeeklyPlanning(ready, settings.weeklyPlanning);

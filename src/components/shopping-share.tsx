@@ -58,7 +58,7 @@ export function ShoppingShareSheet({ onClose }: { onClose: () => void }) {
                   <Switch
                     value={on}
                     onValueChange={(v) => shares.setShared(m.user_id, v)}
-                    trackColor={{ true: colors.gold, false: colors.rule }}
+                    trackColor={{ true: colors.gold, false: colors.ruleStrong }}
                     thumbColor={colors.paper}
                     {...({ activeThumbColor: colors.paper } as object)}
                   />

@@ -1,5 +1,4 @@
 import { addDays, addWeeks, format } from "date-fns";
-import { useVacationBackdrop } from "@/lib/vacation-backdrop";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -83,8 +82,6 @@ export default function WeekScreen() {
   const awayWeekPeriod = away.week(key);
   const awayStripPeriod = away.inWeek(key);
   const awayNow = !!away.now;
-  // Vacation and travelling share the backgrounds; travelling shows its flags in the title.
-  useVacationBackdrop(!!awayWeekPeriod);
 
   const { doc, patch, loading: weekLoading } = useWeek(key);
   const { tasks: weekTasks, loading: tasksLoading } = useWeekTasks(key);

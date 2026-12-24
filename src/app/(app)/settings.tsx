@@ -623,7 +623,7 @@ function Toggle({ label, value, onChange, color }: { label: string; value: boole
         {color ? <View style={[s.dot, { backgroundColor: color }]} /> : null}
         <Text style={s.toggleLabel} numberOfLines={1}>{label}</Text>
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.gold, false: colors.rule }} thumbColor={colors.paper} {...({ activeThumbColor: colors.paper } as object)} />
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.gold, false: colors.ruleStrong }} thumbColor={colors.paper} {...({ activeThumbColor: colors.paper } as object)} />
     </Pressable>
   );
 }

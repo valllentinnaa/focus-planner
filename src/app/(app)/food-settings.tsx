@@ -31,7 +31,7 @@ export default function FoodSettingsScreen() {
                   accessibilityLabel={f.label}
                   value={on}
                   onValueChange={(v) => update({ foodLayout: setFoodShown(layout, f.key, v) })}
-                  trackColor={{ true: colors.gold, false: colors.rule }}
+                  trackColor={{ true: colors.gold, false: colors.ruleStrong }}
                   thumbColor={colors.paper}
                   {...({ activeThumbColor: colors.paper } as object)}
                 />
