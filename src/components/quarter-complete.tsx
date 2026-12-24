@@ -277,7 +277,9 @@ export function QuarterComplete({
                   isoValue={next}
                   onPick={pick}
                 />
-                <Body muted style={s.hint}>The end date is a guide: your 12W runs for 12 completed weeks, so a skipped week just moves it on.</Body>
+                <Body muted style={s.hint}>
+                  Starting Monday to Friday, this week counts as week 1. From Saturday, week 1 is the coming week. The end date is a guide: your 12W runs for 12 completed weeks, so a skipped week just moves it on.
+                </Body>
                 {carried.length ? (
                   <Body muted style={s.hint}>
                     Coming with you by themselves, because you marked them → on the 12W page: {carried.map((g) => g.text.trim()).join(", ")}.

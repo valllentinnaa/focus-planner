@@ -2,13 +2,14 @@
 import { Modal, StyleSheet, Text, View } from "react-native";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 
-export function Starting12w({ weekLabel }: { weekLabel: string }) {
+/** ahead: week 1 is the coming week (started on a weekend), so it's planned now and starts Monday. */
+export function Starting12w({ weekLabel, ahead = false }: { weekLabel: string; ahead?: boolean }) {
   return (
     <Modal visible transparent animationType="fade">
       <View style={s.backdrop} accessibilityLiveRegion="polite">
         <View style={s.card}>
-          <Text style={s.eyebrow}>Starting your 12 weeks</Text>
-          <Text style={s.title}>Loading your first week…</Text>
+          <Text style={s.eyebrow}>{ahead ? "Your 12 weeks begin Monday" : "Your 12 weeks have begun"}</Text>
+          <Text style={s.title}>{ahead ? "Let\u2019s plan your first week" : "This week is week 1"}</Text>
           <Text style={s.sub}>{weekLabel}</Text>
         </View>
       </View>

@@ -96,7 +96,7 @@ export function NewWeekDialog({
         <View style={s.sheet}>
           <ScrollView contentContainerStyle={{ padding: space.xl, gap: space.lg }}>
             <View>
-              <Eyebrow>{manual ? "From my 12W" : "New week"}{weekNo ? ` · ${weekNo} of 12` : ""}</Eyebrow>
+              <Eyebrow>{manual ? "From my 12W" : "Plan your week"}{weekNo ? ` · ${weekNo} of 12` : ""}</Eyebrow>
               <Display italic style={{ fontSize: 34, lineHeight: 38, marginTop: 4 }}>Grab something from your 12W plan</Display>
               <Body muted style={{ marginTop: 6 }}>For projects, choose this week&apos;s next actions.</Body>
             </View>

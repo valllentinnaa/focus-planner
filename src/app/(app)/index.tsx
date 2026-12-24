@@ -153,8 +153,9 @@ export default function WeekScreen() {
   // "Complete week": the week's celebration, then on to planning the next week.
   // (?review=1 opens the celebration any time, just to look again.)
   const params = useLocalSearchParams<{ review?: string; started?: string }>();
-  // Just started a 12W (?started=<first Monday>): "Starting your 12 weeks", then the first week
-  // with its 12W picker open.
+  // Just started a 12W (?started=<first Monday>): a short message, then the first week. The 12W
+  // picker opens only when week 1 is still ahead (started on a weekend) or it's its Monday: started
+  // mid-week, you're already in week 1, so nothing asks you to start or plan it again.
   const [starting, setStarting] = useState(false);
   useEffect(() => {
     if (!params.started) return;
@@ -162,9 +163,10 @@ export default function WeekScreen() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-off jump, driven by the link
     setWeekStart(mondayOf(fromISO(params.started)));
     setStarting(true);
+    const plan = params.started > toISO(mondayOf(new Date())) || new Date().getDay() === 1;
     const t = setTimeout(() => {
       setStarting(false);
-      setPickFrom12w(true);
+      if (plan) setPickFrom12w(true);
       router.setParams({ started: undefined });
     }, 1800);
     return () => clearTimeout(t);
@@ -268,6 +270,7 @@ export default function WeekScreen() {
         ) : null}
         {starting ? (
           <Starting12w
+            ahead={key > thisWeekKey}
             weekLabel={`Week 1 · ${format(weekStart, "MMM d")} – ${format(addDays(weekStart, 6), "MMM d")}`}
           />
         ) : null}
