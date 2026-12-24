@@ -14,7 +14,8 @@ describe("12W counts completed weeks", () => {
     expect(cycleWeek(wk(0), start, done, now)).toEqual({ kind: "week", n: 1 });
     expect(cycleWeek(wk(3), start, done, now)).toEqual({ kind: "week", n: 3 });
     expect(cycleWeek(wk(2), start, done, now)).toEqual({ kind: "skipped" });
-    expect(cycleWeekLabel(cycleWeek(wk(4), start, done, now))).toBe("Not counted");
+    expect(cycleWeekLabel(cycleWeek(wk(4), start, done, now))).toBe("Not completed yet"); // last week: still can be
+    expect(cycleWeekLabel(cycleWeek(wk(2), start, done, now))).toBe("Not counted");
   });
   it("this week and next are the next numbers", () => {
     expect(cycleWeek(wk(5), start, done, now)).toEqual({ kind: "week", n: 4 });

@@ -15,7 +15,8 @@ export type CycleWeek =
   | { kind: "before" } // before the cycle started
   | { kind: "week"; n: number } // week n of 12 (counted, or the one you're on / planning)
   | { kind: "extra"; n: number } // past 12 and the cycle isn't completed yet
-  | { kind: "skipped" }; // a past week you didn't complete: not counted
+  | { kind: "pending" } // last week, not completed yet (it still can be)
+  | { kind: "skipped" }; // an older week you didn't complete: not counted
 
 /**
  * Which week of the 12 a given week is. Completed weeks count in order; the current week and the
@@ -27,7 +28,7 @@ export function cycleWeek(weekISO: string, startISO: string, completed: string[]
   let n: number;
   const at = done.indexOf(weekISO);
   if (at >= 0) n = at + 1;
-  else if (weekISO < currentISO) return { kind: "skipped" };
+  else if (weekISO < currentISO) return weeksBetween(weekISO, currentISO) === 1 ? { kind: "pending" } : { kind: "skipped" };
   else {
     const before = done.filter((w) => w < weekISO).length;
     // Weeks from now until this one that aren't completed yet (this week included, if it isn't).
@@ -41,6 +42,7 @@ export function cycleWeek(weekISO: string, startISO: string, completed: string[]
 export function cycleWeekLabel(w: CycleWeek): string | null {
   if (w.kind === "week") return `Week ${w.n} of ${CYCLE_WEEKS}`;
   if (w.kind === "extra") return "Extra week";
+  if (w.kind === "pending") return "Not completed yet";
   if (w.kind === "skipped") return "Not counted";
   return null;
 }

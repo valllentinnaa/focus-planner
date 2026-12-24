@@ -41,7 +41,7 @@ import { First12wCard } from "@/components/first-12w";
 import { FriendsSharedLine } from "@/components/checkin/friends-shared";
 import { WeekReview } from "@/components/week-review";
 import { canReopenWeek, completeWeekButton, openOnLastWeek, planWeekTarget, weekBefore, weekSummary } from "@/lib/week-review";
-import { CompleteFirst } from "@/components/complete-first";
+import { CompleteLastWeek } from "@/components/complete-last-week";
 
 const NO_TASKS: TaskRow[] = [];
 
@@ -130,26 +130,15 @@ export default function WeekScreen() {
   }, [params.started, router]);
   const nextKey = weekKey(addWeeks(weekStart, 1));
   const nextWeek = useWeekTasks(nextKey);
-  // "Plan next week" (Sat–Mon): the 12W picker opens only when you ask for it. Before it, an offer to
-  // complete the week before if you haven't.
+  // "Start planning" (Sat–Mon): the 12W picker opens only when you ask for it.
   const planTarget = planWeekTarget(new Date());
   const planWeek = useWeek(planTarget ?? key);
-  const prevKey = planTarget ? weekBefore(planTarget) : key;
-  const prevWeek = useWeek(prevKey);
-  const prevTasks = useWeekTasks(prevKey);
   const showPlan = !!planTarget && !!quarter && !planWeek.loading && !planWeek.doc.promptDismissed;
   const [planFor, setPlanFor] = useState<string | null>(null);
-  const [askComplete, setAskComplete] = useState(false);
-  const goPlan = () => {
+  const startPlanning = () => {
     if (!planTarget) return;
     setWeekStart(fromISO(planTarget));
     setPlanFor(planTarget);
-  };
-  const startPlanning = () => {
-    if (!planTarget) return;
-    const prevOpen = !prevWeek.doc.reviewSeen && prevTasks.tasks.some((t) => t.text.trim());
-    if (prevOpen) setAskComplete(true);
-    else goPlan();
   };
   const thisWeekKey = weekKey(new Date());
   const [completing, setCompleting] = useState(false);
@@ -219,21 +208,6 @@ export default function WeekScreen() {
         />
       ) : null}
       {starting ? <Starting12w weekLabel={`Week 1 · ${format(weekStart, "MMM d")} – ${format(addDays(weekStart, 6), "MMM d")}`} /> : null}
-      {askComplete ? (
-        <CompleteFirst
-          thisWeek={prevKey === thisWeekKey}
-          onComplete={() => {
-            setAskComplete(false);
-            setWeekStart(fromISO(prevKey));
-            setCompleting(true);
-          }}
-          onSkip={() => {
-            setAskComplete(false);
-            goPlan();
-          }}
-          onClose={() => setAskComplete(false)}
-        />
-      ) : null}
       {/* The 12W picker for a new week: from "Plan next week" or after completing a week (not on its
           own, so planning a day ahead isn't interrupted). "+ From my 12W" opens it any time. */}
       <NewWeekDialog
@@ -286,7 +260,7 @@ export default function WeekScreen() {
                 onPress={startPlanning}
                 style={({ pressed }) => [s.complete, s.planOn, pressed && { opacity: 0.6 }]}
               >
-                <Text style={[s.completeText, s.planTextOn]}>{planTarget === thisWeekKey ? "Plan this week" : "Plan next week"}</Text>
+                <Text style={[s.completeText, s.planTextOn]}>Start planning</Text>
               </Pressable>
             ) : null}
             {completeButton !== "hidden" ? (
@@ -318,6 +292,16 @@ export default function WeekScreen() {
 
       <RevealOnce target={todayBox} when={showToday} />
       <First12wCard />
+      {key === thisWeekKey ? (
+        <CompleteLastWeek
+          weekKey={lastKey}
+          open={!lastWeek.loading && !lastWeek.doc.reviewSeen && lastTasks.tasks.some((t) => t.text.trim())}
+          onComplete={() => {
+            setWeekStart(fromISO(lastKey));
+            setCompleting(true);
+          }}
+        />
+      ) : null}
       <CheckinNudge />
       <FriendsSharedLine />
       <ClipboardNudge />
