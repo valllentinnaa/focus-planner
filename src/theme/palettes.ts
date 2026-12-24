@@ -5,6 +5,8 @@ export const palettes = {
     paper: "#ede9e0",
     ink: "#2b2926",
     gold: "#a69b85",
+    // Calendar events without their own colour (vacation's dark theme gives them a soft rose).
+    calendar: "#a69b85",
     rule: "#ddd8cc",
     // Day box outlines: a touch firmer than rule lines.
     ruleStrong: "#cec6b4",
@@ -32,6 +34,7 @@ export const palettes = {
     paper: "#0f0d0b",
     ink: "#eee8dc",
     gold: "#c8b995",
+    calendar: "#c8b995",
     rule: "#35312b",
     ruleStrong: "#4a443b",
     card: "#1a1713",

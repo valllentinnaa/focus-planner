@@ -58,11 +58,11 @@ function EventLine({
         <>
           <Text style={s.gripSpace} aria-hidden>⠿</Text>
           <View style={s.boxSlot}>
-            <View style={[s.dot, { backgroundColor: tint || event.color || colors.gold, marginLeft: 0 }]} />
+            <View style={[s.dot, { backgroundColor: tint || event.color || colors.calendar, marginLeft: 0 }]} />
           </View>
         </>
       ) : (
-        <View style={[s.dot, { backgroundColor: event.color || colors.gold }]} />
+        <View style={[s.dot, { backgroundColor: event.color || colors.calendar }]} />
       )}
       <View style={s.body}>{children}</View>
       <View style={[s.xWrap, !showX && s.hidden]} pointerEvents={showX ? "auto" : "none"}>
@@ -196,7 +196,7 @@ const s = StyleSheet.create({
   gripSpace: { fontFamily: fonts.sans, fontSize: 14, paddingHorizontal: 2, paddingVertical: 4, opacity: 0 },
   boxSlot: { width: 18, height: 18, alignItems: "center", justifyContent: "center" },
   listLine: { flexDirection: "row", alignItems: "center", gap: 6 },
-  listTime: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 0.5, color: colors.gold, fontVariant: ["tabular-nums"] },
+  listTime: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 0.5, color: colors.calendar, fontVariant: ["tabular-nums"] },
   listText: {
     flex: 1,
     fontFamily: fonts.sans,
@@ -216,7 +216,7 @@ const s = StyleSheet.create({
   skeletonBar: { height: 9, borderRadius: 5, backgroundColor: colors.rule },
   // Over: struck through and faded, like a ticked-off task.
   past: { textDecorationLine: "line-through", opacity: 0.55 },
-  when: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 1, color: colors.gold },
+  when: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 1, color: colors.calendar },
   xWrap: { marginLeft: 2, flexDirection: "row", alignItems: "center", gap: 4 },
   areaBtn: { padding: 4 },
   hidden: { opacity: 0 },
