@@ -14,6 +14,7 @@ import { fromISO, toISO } from "@/lib/dates";
 import { textPx } from "@/lib/text-size";
 import { alpha, colors, fonts, radius, space } from "@/theme/tokens";
 import { DateNav } from "./date-nav";
+import { DateRangeButton } from "./date-range-picker";
 import { useIsWide } from "./screen";
 import { BlankRows, CheckBox, GhostButton, OutlineButton, RemoveButton, RuleInput, SectionLabel } from "./ui";
 
@@ -155,22 +156,26 @@ export function NewTrip({ onDone }: { onDone: (id: string | null) => void }) {
         <RuleInput value={destination} onChangeText={setDestination} placeholder="Where to? (one place or a few)" autoFocus maxLength={120} style={s.destInput} />
       </View>
       {picking ? <FlagPicker value={flags} onChange={setPicked} onClose={() => setPicking(false)} /> : null}
-      {dates ? (
-        <View style={s.row}>
-          <Text style={s.small}>From</Text>
-          <DateNav label={short(start)} isoValue={start} onPick={(iso) => { setStart(iso); if (end < iso) setEnd(iso); }} />
-          <Text style={s.small}>to</Text>
-          <DateNav label={format(fromISO(end), "MMM d, yyyy")} isoValue={end} onPick={(iso) => setEnd(iso < start ? start : iso)} />
-          <Text style={s.small}>
-            {differenceInCalendarDays(fromISO(end), fromISO(start)) + 1} days{start < today ? " · already started" : ""}
-          </Text>
-          <GhostButton onPress={() => setDates(false)}>No dates yet</GhostButton>
-        </View>
-      ) : (
-        <GhostButton style={{ alignSelf: "flex-start" }} onPress={() => setDates(true)}>
-          + Add dates
-        </GhostButton>
-      )}
+      <View style={s.row}>
+        <DateRangeButton
+          start={dates ? start : null}
+          end={dates ? end : null}
+          placeholder="+ Add dates"
+          onChange={(a, b) => {
+            setStart(a);
+            setEnd(b);
+            setDates(true);
+          }}
+        />
+        {dates ? (
+          <>
+            <Text style={s.small}>
+              {differenceInCalendarDays(fromISO(end), fromISO(start)) + 1} days{start < today ? " · already started" : ""}
+            </Text>
+            <GhostButton onPress={() => setDates(false)}>Clear dates</GhostButton>
+          </>
+        ) : null}
+      </View>
       <SectionLabel>Who&apos;s coming</SectionLabel>
       <PeoplePicker
         people={who}
@@ -297,16 +302,8 @@ export function TripCard({ trip, startOpen }: { trip: TripRow; startOpen: boolea
         <View style={{ gap: space.lg }}>
           <View style={s.row}>
             <GhostButton onPress={() => setEditing(!editing)}>{editing ? "Done" : "Rename"}</GhostButton>
-            {dated ? (
-              <>
-                <DateNav label={short(trip.start_date!)} isoValue={trip.start_date!} onPick={(iso) => t.update(trip, { start_date: iso, ...(iso > trip.end_date! ? { end_date: iso } : {}) })} />
-                <Text style={s.small}>→</Text>
-                <DateNav label={format(fromISO(trip.end_date!), "MMM d, yyyy")} isoValue={trip.end_date!} onPick={(iso) => t.update(trip, { end_date: iso < trip.start_date! ? trip.start_date! : iso })} />
-                <GhostButton onPress={() => t.update(trip, { start_date: null, end_date: null })}>Remove dates</GhostButton>
-              </>
-            ) : (
-              <GhostButton onPress={() => t.update(trip, { start_date: toISO(addDays(new Date(), 14)), end_date: toISO(addDays(new Date(), 20)) })}>+ Add dates</GhostButton>
-            )}
+            <DateRangeButton start={trip.start_date} end={trip.end_date} placeholder="+ Add dates" onChange={(start_date, end_date) => t.update(trip, { start_date, end_date })} />
+            {dated ? <GhostButton onPress={() => t.update(trip, { start_date: null, end_date: null })}>Clear dates</GhostButton> : null}
           </View>
 
           <View>

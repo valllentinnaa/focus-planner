@@ -9,6 +9,7 @@ import { useAway } from "@/data/away";
 import type { AwayKind } from "@/lib/away";
 import { flagEmoji } from "@/lib/countries";
 import { FlagPicker } from "@/components/trip-card";
+import { DateRangeButton } from "@/components/date-range-picker";
 import { DateNav } from "@/components/date-nav";
 import { AREA_NAMES } from "@/components/calendar-event";
 import { getTextSize, setTextSize, TEXT_SIZES, type TextSize, textPx, textSizeSupported } from "@/lib/text-size";
@@ -374,17 +375,7 @@ function ModesSection() {
               {ahead.map((p) => (
                 <View key={p.id} style={s.modeRow}>
                   <Text style={s.fixed}>{p.title.trim() || "Planned"}</Text>
-                  <DateNav
-                    label={format(fromISO(p.start_date), "MMM d")}
-                    isoValue={p.start_date}
-                    onPick={(iso) => away.update(p.id, { start_date: iso, ...(p.end_date && iso > p.end_date ? { end_date: iso } : {}) })}
-                  />
-                  <Text style={s.fixed}>→</Text>
-                  <DateNav
-                    label={p.end_date ? format(fromISO(p.end_date), "MMM d, yyyy") : "No end date"}
-                    isoValue={p.end_date ?? p.start_date}
-                    onPick={(iso) => away.update(p.id, { end_date: iso < p.start_date ? p.start_date : iso })}
-                  />
+                  <DateRangeButton start={p.start_date} end={p.end_date ?? p.start_date} onChange={(start_date, end_date) => away.update(p.id, { start_date, end_date })} />
                   <RemoveButton accessibilityLabel="Remove these dates" onPress={() => away.remove(p.id)} />
                 </View>
               ))}
