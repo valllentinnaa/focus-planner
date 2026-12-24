@@ -7,7 +7,7 @@ import type { Database } from "@/lib/database.types";
 import { useUserId } from "./auth";
 
 type Tables = Database["public"]["Tables"];
-type ListTable = "food_items" | "goals" | "goal_steps" | "habit_checks" | "routines" | "routine_checks" | "people" | "gift_ideas" | "wishlist_items" | "clipboard_items" | "vision_items" | "ideas" | "goal_dump" | "clipboard_attachments" | "away_periods" | "vision_boards" | "vision_board_links";
+type ListTable = "food_items" | "goals" | "goal_steps" | "habit_checks" | "routines" | "routine_checks" | "people" | "gift_ideas" | "wishlist_items" | "clipboard_items" | "vision_items" | "ideas" | "goal_dump" | "clipboard_attachments" | "away_periods" | "vision_boards" | "vision_board_links" | "trips" | "trip_items" | "packing_defaults";
 type Row<T extends ListTable> = Tables[T]["Row"];
 type Insert<T extends ListTable> = Tables[T]["Insert"];
 
@@ -74,6 +74,20 @@ export function useItems<T extends ListTable>(opts: {
     onSettled: invalidate,
   });
 
+  const addMany = useMutation({
+    mutationFn: async (rows: (Insert<T> & { id: string })[]) => {
+      const { error } = await rawDb.from(opts.table).insert(rows as Insert<T>[]);
+      if (error) throw error;
+    },
+    onMutate: async (rows) => {
+      await qc.cancelQueries({ queryKey });
+      const now = new Date().toISOString();
+      setLocal((cur) => [...cur, ...rows.map((row) => ({ user_id: userId, created_at: now, updated_at: now, done: false, position: 0, ...row }) as Row<T>)]);
+    },
+    onError: invalidate,
+    onSettled: invalidate,
+  });
+
   const update = useMutation({
     mutationFn: async ({ id, ...change }: Partial<Row<T>> & { id: string }) => {
       const { error } = await rawDb.from(opts.table).update(change as Record<string, unknown>).eq("id", id);
@@ -113,6 +127,19 @@ export function useItems<T extends ListTable>(opts: {
       const id = newId();
       add.mutate({ ...(row as Insert<T>), id });
       return id;
+    },
+    /** Add and wait until it's saved (when another row needs this one to exist first). */
+    addAsync: async (row: Omit<Insert<T>, "id" | "user_id">) => {
+      const id = newId();
+      await add.mutateAsync({ ...(row as Insert<T>), id });
+      return id;
+    },
+    /** Several rows in one insert. */
+    addMany: (rows: Omit<Insert<T>, "id" | "user_id">[]) => {
+      if (!rows.length) return [];
+      const withIds = rows.map((r) => ({ ...(r as Insert<T>), id: newId() }));
+      addMany.mutate(withIds);
+      return withIds.map((r) => r.id);
     },
     update: (id: string, change: Partial<Row<T>>) => update.mutate({ id, ...change }),
     remove: (id: string) => remove.mutate(id),

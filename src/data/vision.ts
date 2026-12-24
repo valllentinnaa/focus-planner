@@ -71,8 +71,9 @@ export function useVisionBoards() {
       if (l) links.remove(l.id);
     },
     /** A new board made in the app, on this 12W if given. */
-    create: (quarterId: string | null, title = "") => {
-      const id = boards.add({ kind: "collage", title, image_path: null, bg: null });
+    create: async (quarterId: string | null, title = "") => {
+      // Saved first: the link needs the board to exist.
+      const id = await boards.addAsync({ kind: "collage", title, image_path: null, bg: null });
       if (quarterId) link(id, quarterId);
       return id;
     },
@@ -80,7 +81,7 @@ export function useVisionBoards() {
     upload: async (file: Blob & { type: string }, quarterId: string | null, title = "") => {
       if (!userId) return null;
       const path = await storeImage(userId, file, 2400);
-      const id = boards.add({ kind: "image", title, image_path: path, bg: null });
+      const id = await boards.addAsync({ kind: "image", title, image_path: path, bg: null });
       if (quarterId) link(id, quarterId);
       return id;
     },

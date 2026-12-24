@@ -56,7 +56,22 @@ function AddBoard({ quarterId, onAdded, onClose }: { quarterId: string | null; o
   return (
     <View style={s.add}>
       <View style={s.addRow}>
-        <OutlineButton gold onPress={() => onAdded(boards.create(quarterId))}>Create a board</OutlineButton>
+        <OutlineButton
+          gold
+          disabled={busy}
+          onPress={async () => {
+            setBusy(true);
+            try {
+              onAdded(await boards.create(quarterId));
+            } catch {
+              setNote("Couldn't make the board. Try again.");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Create a board
+        </OutlineButton>
         {canPickFiles ? (
           <OutlineButton gold onPress={upload} disabled={busy}>
             {busy ? "Uploading…" : "Upload your own"}

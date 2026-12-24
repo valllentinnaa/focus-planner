@@ -119,6 +119,8 @@ export type TaskRow = {
   was_focus?: boolean;
   /** The copy of a family to-do in its assignee's week (kept in sync by the database). */
   family_task_id?: string | null;
+  /** A dated trip to-do or plan item (kept in sync by the database). */
+  trip_item_id?: string | null;
   position: number;
 } & Timestamps;
 
@@ -254,6 +256,35 @@ export type ClipboardItemRow = {
   /** Ticked off (null = still open). */
   done_at?: string | null;
 } & Timestamps;
+
+export type TripRow = {
+  id: string;
+  user_id: string;
+  destination: string;
+  /** ISO country code for the flag ("PT"), or null. */
+  country: string | null;
+  start_date: string;
+  end_date: string;
+  notes: string;
+} & Timestamps;
+
+export type TripItemRow = {
+  id: string;
+  user_id: string;
+  trip_id: string;
+  /** pack: packing list; todo: before you go; plan: day by day. */
+  kind: "pack" | "todo" | "plan";
+  text: string;
+  done: boolean;
+  item_date: string | null;
+  /** "HH:MM[:SS]" */
+  item_time: string | null;
+  /** Packing: also on your usual list for next trips. */
+  keep: boolean;
+  position: number;
+} & Timestamps;
+
+export type PackingDefaultRow = { id: string; user_id: string; text: string; position: number } & Timestamps;
 
 export type VisionBoardRow = {
   id: string;
@@ -415,6 +446,9 @@ export type Database = {
       entitlements: Table<EntitlementRow, "user_id" | "plan", "updated_at" | "comped">;
       vision_items: Table<VisionItemRow, "kind">;
       vision_boards: Table<VisionBoardRow, never>;
+      trips: Table<TripRow, "start_date" | "end_date">;
+      trip_items: Table<TripItemRow, "trip_id" | "kind">;
+      packing_defaults: Table<PackingDefaultRow, "text">;
       vision_board_links: Table<VisionBoardLinkRow, "board_id" | "quarter_id">;
       month_checkins: Table<MonthCheckinRow, "month">;
       family_tasks: Table<FamilyTaskRow, "family_id" | "text", "week_start" | "created_by" | "created_at" | "updated_at">;

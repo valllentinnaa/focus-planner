@@ -1,14 +1,15 @@
 // Which pages sit in the main menu vs under "More". Week is always first in the main menu and
 // Today is its own gold button, so neither is configurable; the rest are the user's choice.
 // Clipboard is special: "in the menu" means a + button in the header rather than a tab.
-export type MenuPage = "month" | "quarter" | "vision" | "food" | "presents" | "family" | "clipboard" | "ideas";
+export type MenuPage = "month" | "quarter" | "vision" | "travel" | "food" | "presents" | "family" | "clipboard" | "ideas";
 export type PageKey = "week" | MenuPage;
 
-export const PAGES: { key: PageKey; href: "/" | "/month" | "/quarter" | "/vision" | "/food" | "/presents" | "/family" | "/clipboard" | "/ideas"; label: string }[] = [
+export const PAGES: { key: PageKey; href: "/" | "/month" | "/quarter" | "/vision" | "/travel" | "/food" | "/presents" | "/family" | "/clipboard" | "/ideas"; label: string }[] = [
   { key: "week", href: "/", label: "Week" },
   { key: "month", href: "/month", label: "Month" },
   { key: "quarter", href: "/quarter", label: "12W" },
   { key: "vision", href: "/vision", label: "Vision board" },
+  { key: "travel", href: "/travel", label: "Travel" },
   { key: "food", href: "/food", label: "Food" },
   { key: "presents", href: "/presents", label: "Presents" },
   { key: "family", href: "/family", label: "Family" },
@@ -16,7 +17,7 @@ export const PAGES: { key: PageKey; href: "/" | "/month" | "/quarter" | "/vision
   { key: "ideas", href: "/ideas", label: "Ideas" },
 ];
 
-export const MENU_PAGES: MenuPage[] = ["month", "quarter", "vision", "food", "presents", "family", "clipboard", "ideas"];
+export const MENU_PAGES: MenuPage[] = ["month", "quarter", "vision", "travel", "food", "presents", "family", "clipboard", "ideas"];
 export const DEFAULT_MENU: MenuPage[] = ["quarter", "clipboard"];
 /** Phone bottom bar: Week + this many + More. */
 export const PHONE_MAX_EXTRA = 3;

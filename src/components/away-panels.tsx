@@ -37,7 +37,8 @@ export function awayText(period: AwayPeriod, today: string) {
   const travel = period.kind === "travel";
   const range = `${day(period.start_date)}${period.end_date ? ` – ${day(period.end_date)}` : " on"}`;
   if (period.start_date <= today && today <= lastDay(period)) {
-    if (travel) return period.end_date ? `Travelling until ${day(period.end_date)}. Safe trip!` : "Travelling. Safe trip!";
+    const where = period.title.trim() ? ` · ${period.title.trim()}` : "";
+    if (travel) return period.end_date ? `Travelling until ${day(period.end_date)}${where}. Safe trip!` : `Travelling${where}. Safe trip!`;
     return period.end_date
       ? `On vacation until ${day(period.end_date)}. Take your time; just don't forget to stretch.`
       : "On vacation. Take your time; just don't forget to stretch.";

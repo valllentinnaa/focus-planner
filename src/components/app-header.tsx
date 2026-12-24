@@ -1,5 +1,5 @@
 import { Link, usePathname, useRouter } from "expo-router";
-import { CalendarDays, CalendarRange, ClipboardList, Gift, House, Images, Lightbulb, MoreHorizontal, Plus, Settings as SettingsIcon, Target, UtensilsCrossed, type LucideIcon } from "lucide-react-native";
+import { CalendarDays, CalendarRange, ClipboardList, Gift, House, Images, Lightbulb, MoreHorizontal, Plane, Plus, Settings as SettingsIcon, Target, UtensilsCrossed, type LucideIcon } from "lucide-react-native";
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
 import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,6 +12,7 @@ const ICONS: Record<PageKey, LucideIcon> = {
   month: CalendarRange,
   quarter: Target,
   vision: Images,
+  travel: Plane,
   food: UtensilsCrossed,
   presents: Gift,
   family: House,
