@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import { useIsFocused } from "expo-router";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useCurrentQuarter, useGoals } from "@/data/quarter";
-import { quarterWeekNumber, weekKey } from "@/lib/dates";
+import { weekKey } from "@/lib/dates";
+import { useCycleWeek } from "@/data/cycle-weeks";
 import { useSettings } from "@/data/profile";
 import { useWeek } from "@/data/week";
 import { AREAS, AREA_LABELS, linesFromPicks, newWeekPromptOpen, pickableGoals, type WeekArea } from "@/lib/quarter-goals";
@@ -51,6 +52,7 @@ export function NewWeekDialog({
   const habitPicks = habitEdits ?? new Set(week.doc.habitsPicked);
   const habitsChanged = !settings.habitsAuto && [...habitPicks].sort().join(",") !== [...week.doc.habitsPicked].sort().join(",");
 
+  const cw = useCycleWeek(weekKey(weekStart ?? new Date()));
   const focused = useIsFocused();
   const open = manual ? focused && !loading && !!quarter : newWeekPromptOpen({ enabled, focused, loading, hasQuarter: !!quarter, goals, dismissed, habitsAuto: settings.habitsAuto });
   const promptOpen = open && !manual && !!quarter;
@@ -69,7 +71,7 @@ export function NewWeekDialog({
   const armed = open && armedFor === true;
 
   if (!quarter) return null;
-  const weekNo = quarterWeekNumber(quarter.start_date, weekStart ?? new Date());
+  const weekNo = cw?.kind === "week" ? cw.n : null;
   const toggle = (set: Set<string>, setter: (s: Set<string>) => void, id: string) => {
     const n = new Set(set);
     if (n.has(id)) n.delete(id);

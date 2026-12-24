@@ -1,7 +1,7 @@
 import { addDays, format } from "date-fns";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View, Platform } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCurrentQuarter, useGoals, useOpenGoals } from "@/data/quarter";
 import { fromISO, mondayOf, toISO } from "@/lib/dates";
 import { AREAS, AREA_LABELS, isPostponed, type GoalWithSteps } from "@/lib/quarter-goals";
@@ -10,7 +10,9 @@ import { useIsPhone } from "@/components/app-header";
 import { MoveSheet } from "@/components/move-sheet";
 import { ClipMedia } from "@/components/clip-media";
 import type { GoalDumpRow } from "@/lib/database.types";
-import { canCompleteCycle, leftoverGoals, openSteps } from "@/lib/quarter-cycle";
+import { leftoverGoals, openSteps } from "@/lib/quarter-cycle";
+import { completeCycleButton, CYCLE_WEEKS, cycleProgress, START_READY_GOALS } from "@/lib/cycle-weeks";
+import { useCompletedWeeks } from "@/data/cycle-weeks";
 import { scheduleLabel } from "@/lib/habits";
 import { HabitScheduleSheet } from "@/components/habit-schedule";
 import { ArrowRight, ChevronRight } from "lucide-react-native";
@@ -21,6 +23,7 @@ import { GrandFinale } from "@/components/grand-finale";
 import { QuarterResults } from "@/components/quarter-results";
 import { OysterReveal } from "@/components/oyster-reveal";
 import { VisionBoard } from "@/components/vision-board";
+import { VISION_BOARD_ID, VisionHint } from "@/components/vision-hint";
 import { FocusCard, FocusInput } from "@/components/focus-card";
 import { colors, fonts, space } from "@/theme/tokens";
 import { PageTitle, Screen, useIsWide } from "@/components/screen";
@@ -38,6 +41,7 @@ export default function QuarterScreen() {
   const { quarter: current, next, openNext, opening, saveNext, loading, save, startNext } = useCurrentQuarter();
   // Viewing the next 12W (planned ahead); the current one stays active.
   const [viewNext, setViewNext] = useState(false);
+  const router = useRouter();
   const isPhone = useIsPhone();
   const planning = viewNext && !!next;
   const quarter = planning ? next : current;
@@ -50,7 +54,17 @@ export default function QuarterScreen() {
   const currentBoard = useVisionBoard(completing === "plan" ? (current?.id ?? null) : null);
   const boardUrls = useVisionImageUrls(currentBoard.items.map((i) => i.file_path).filter((p): p is string => !!p));
   const currentVision = currentBoard.items.map((i) => ({ id: i.id, kind: i.kind, text: i.text, url: i.file_path ? boardUrls[i.file_path] : undefined }));
-  const endFinale = useCallback(() => setCompleting("results"), []);
+  // The finale has been seen this visit: "Start 12W" then goes straight to the planning step.
+  const [finaleSeen, setFinaleSeen] = useState(false);
+  const endFinale = useCallback(() => {
+    setFinaleSeen(true);
+    setCompleting("results");
+  }, []);
+  // A 12W is 12 completed weeks (skipped weeks don't count); the dates are a guide.
+  const completedWeeks = useCompletedWeeks(current?.start_date);
+  const progress = current ? cycleProgress(current.start_date, completedWeeks.weeks, new Date()) : null;
+  const completeButton = completeCycleButton(progress?.done ?? 0);
+  const nextGoalCount = planning ? goals.filter((g) => g.text.trim()).length : 0;
   const toNextCycle = async () => {
     // The oyster goes up straight away (no glimpse of the plain page while the next 12W opens).
     setCompleting("oyster");
@@ -136,17 +150,35 @@ export default function QuarterScreen() {
                 Next 12W →
               </OutlineButton>
             )}
-            {!planning && quarter && canCompleteCycle(quarter.start_date, new Date()) ? (
-              <OutlineButton gold onPress={() => {
+            {!planning && quarter && completeButton !== "hidden" ? (
+              <OutlineButton gold={completeButton === "show"} wine={completeButton === "highlight"} onPress={() => {
                 setCompleting("finale");
               }}>Complete 12W</OutlineButton>
+            ) : null}
+            {/* Start the planned 12W (finishes the current one first). Red once it has 5+ goals. */}
+            {planning && current ? (
+              <OutlineButton wine={nextGoalCount >= START_READY_GOALS} gold={nextGoalCount < START_READY_GOALS} onPress={() => setCompleting(finaleSeen ? "plan" : "finale")}>
+                Start 12W
+              </OutlineButton>
             ) : null}
           </View>
         }
       />
 
       {planning && !completing ? (
-        <Text style={s.planningNote}>Planning your next 12W. Your current 12W stays active until you complete it.</Text>
+        <Text style={s.planningNote}>
+          Planning your next 12W. Your current 12W stays active until you complete it. Press Start 12W when you&apos;re ready
+          {nextGoalCount < START_READY_GOALS ? ` (it lights up once there are ${START_READY_GOALS} goals)` : ""}.
+        </Text>
+      ) : null}
+      {!planning && current && !completing ? <VisionHint quarterId={current.id} /> : null}
+      {!planning && progress && !completing ? (
+        <Text style={s.planningNote}>
+          {progress.done} of {CYCLE_WEEKS} weeks completed.{" "}
+          {progress.lastWeek
+            ? `Skipped weeks don't count: your 12W ends after 12 completed weeks, around ${format(addDays(progress.lastWeek, 6), "MMM d")} if you complete one each week.`
+            : "That's all 12. Complete your 12W when you're ready."}
+        </Text>
       ) : null}
       {openError ? <Text style={s.error}>{openError}</Text> : null}
 
@@ -163,6 +195,7 @@ export default function QuarterScreen() {
           goals={currentGoals}
           onClose={endCompleting}
           onStartNext={startNext}
+          onStarted={(firstWeek) => router.push({ pathname: "/", params: { started: firstWeek } })}
           vision={currentVision}
           onDump={dumpGoal}
           // Removed: archived, so it's not offered under "Unfinished from before" either.
@@ -236,7 +269,11 @@ export default function QuarterScreen() {
 
       {quarter && !planning ? <BodyTotals start={quarter.start_date} /> : null}
 
-      {quarter ? <VisionBoard quarterId={quarter.id} /> : null}
+      {quarter ? (
+        <View nativeID={VISION_BOARD_ID}>
+          <VisionBoard quarterId={quarter.id} />
+        </View>
+      ) : null}
 
       {current ? <GoalDump currentId={current.id} nextId={next?.id ?? null} openNext={openNext} /> : null}
     </Screen>

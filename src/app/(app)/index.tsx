@@ -16,7 +16,9 @@ import { blankRowsFor, eventRoomFor, foldLabel, pickEvents, pickTasks, taskRoomF
 import { asAgendaMeal, dayAgenda, isAgendaMeal } from "@/lib/task-time";
 import type { FoodItemRow, TaskRow } from "@/lib/database.types";
 import { multiDayState } from "@/lib/multi-day";
-import { fromISO, mondayOf, quarterWeekNumber, toISO, weekKey } from "@/lib/dates";
+import { cycleWeek, cycleWeekLabel } from "@/lib/cycle-weeks";
+import { fromISO, mondayOf, toISO, weekKey } from "@/lib/dates";
+import { useCompletedWeeks } from "@/data/cycle-weeks";
 import { claimLaunchOpening, launchDestination } from "@/lib/planner-opening";
 import { AREAS, AREA_LABELS } from "@/lib/tasks";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
@@ -32,12 +34,14 @@ import { DropZone, GripSpace } from "@/components/drag";
 import { HabitPlanRow } from "@/components/habit-plan";
 import { useHabitsToPlace } from "@/data/habits";
 import { NewWeekDialog } from "@/components/new-week-dialog";
+import { Starting12w } from "@/components/starting-12w";
 import { ClipboardNudge } from "@/components/clipboard-nudge";
 import { CheckinNudge } from "@/components/checkin/nudge";
 import { First12wCard } from "@/components/first-12w";
 import { FriendsSharedLine } from "@/components/checkin/friends-shared";
 import { WeekReview } from "@/components/week-review";
-import { canReopenWeek, completeWeekButton, openOnLastWeek, weekBefore, weekSummary } from "@/lib/week-review";
+import { canReopenWeek, completeWeekButton, openOnLastWeek, planWeekTarget, weekBefore, weekSummary } from "@/lib/week-review";
+import { CompleteFirst } from "@/components/complete-first";
 
 const NO_TASKS: TaskRow[] = [];
 
@@ -99,13 +103,55 @@ export default function WeekScreen() {
   const todayBox = useRef<ComponentRef<typeof View>>(null);
   const showToday = !settingsLoading && !tasksLoading && key === weekKey(new Date());
 
-  const qWeek = quarter ? quarterWeekNumber(quarter.start_date, weekStart) : null;
+  // Week N of 12 counts completed weeks (a skipped week doesn't count).
+  const completedWeeks = useCompletedWeeks(quarter?.start_date);
+  const cw = quarter ? cycleWeek(key, quarter.start_date, completedWeeks.weeks, weekKey(new Date())) : null;
+  const qWeek = cw?.kind === "week" ? cw.n : null;
+  const weekLabel = cw ? cycleWeekLabel(cw) : null;
 
   // "Complete week": the week's celebration, then on to planning the next week.
   // (?review=1 opens the celebration any time, just to look again.)
-  const params = useLocalSearchParams<{ review?: string }>();
+  const params = useLocalSearchParams<{ review?: string; started?: string }>();
+  // Just started a 12W (?started=<first Monday>): "Starting your 12 weeks", then the first week
+  // with its 12W picker open.
+  const [starting, setStarting] = useState(false);
+  useEffect(() => {
+    if (!params.started) return;
+    resolved.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-off jump, driven by the link
+    setWeekStart(mondayOf(fromISO(params.started)));
+    setStarting(true);
+    const t = setTimeout(() => {
+      setStarting(false);
+      setPickFrom12w(true);
+      router.setParams({ started: undefined });
+    }, 1800);
+    return () => clearTimeout(t);
+  }, [params.started, router]);
   const nextKey = weekKey(addWeeks(weekStart, 1));
   const nextWeek = useWeekTasks(nextKey);
+  // "Plan next week" (Sat–Mon): the 12W picker opens only when you ask for it. Before it, an offer to
+  // complete the week before if you haven't.
+  const planTarget = planWeekTarget(new Date());
+  const planWeek = useWeek(planTarget ?? key);
+  const prevKey = planTarget ? weekBefore(planTarget) : key;
+  const prevWeek = useWeek(prevKey);
+  const prevTasks = useWeekTasks(prevKey);
+  const showPlan = !!planTarget && !!quarter && !planWeek.loading && !planWeek.doc.promptDismissed;
+  const [planFor, setPlanFor] = useState<string | null>(null);
+  const [askComplete, setAskComplete] = useState(false);
+  const goPlan = () => {
+    if (!planTarget) return;
+    setWeekStart(fromISO(planTarget));
+    setPlanFor(planTarget);
+  };
+  const startPlanning = () => {
+    if (!planTarget) return;
+    const prevOpen = !prevWeek.doc.reviewSeen && prevTasks.tasks.some((t) => t.text.trim());
+    if (prevOpen) setAskComplete(true);
+    else goPlan();
+  };
+  const thisWeekKey = weekKey(new Date());
   const [completing, setCompleting] = useState(false);
   const [replayClosed, setReplayClosed] = useState(false);
   const replay = params.review === "1" && !replayClosed;
@@ -115,8 +161,13 @@ export default function WeekScreen() {
     setReplayClosed(true);
     if (!completing) return;
     setCompleting(false);
-    if (!doc.reviewSeen) patch({ reviewSeen: true });
+    if (!doc.reviewSeen) {
+      patch({ reviewSeen: true });
+      completedWeeks.mark(key, true);
+    }
     setWeekStartState(addWeeks(weekStart, 1));
+    // On to planning the next week: its 12W picker.
+    setPlanFor(weekKey(addWeeks(weekStart, 1)));
   };
   const weekEnd = useMemo(() => addDays(weekStart, 6), [weekStart]);
   const calendar = useCalendarEvents(key, toISO(weekEnd));
@@ -167,19 +218,41 @@ export default function WeekScreen() {
           onClose={closeReview}
         />
       ) : null}
-      {/* First time you open this week or next week (planning ahead), once per week. */}
+      {starting ? <Starting12w weekLabel={`Week 1 · ${format(weekStart, "MMM d")} – ${format(addDays(weekStart, 6), "MMM d")}`} /> : null}
+      {askComplete ? (
+        <CompleteFirst
+          thisWeek={prevKey === thisWeekKey}
+          onComplete={() => {
+            setAskComplete(false);
+            setWeekStart(fromISO(prevKey));
+            setCompleting(true);
+          }}
+          onSkip={() => {
+            setAskComplete(false);
+            goPlan();
+          }}
+          onClose={() => setAskComplete(false)}
+        />
+      ) : null}
+      {/* The 12W picker for a new week: from "Plan next week" or after completing a week (not on its
+          own, so planning a day ahead isn't interrupted). "+ From my 12W" opens it any time. */}
       <NewWeekDialog
         key={key}
         weekStart={weekStart}
-        // Not before this week's own row has loaded: until then it reads as "not dismissed", and the
-        // prompt would flash open and shut on a week you've already planned.
-        enabled={!weekLoading && (key === weekKey(new Date()) || key === weekKey(addWeeks(new Date(), 1))) && !doc.promptDismissed}
+        // Not before this week's own row has loaded: until then it reads as "not dismissed".
+        enabled={planFor === key && !weekLoading && !doc.promptDismissed}
         manual={pickFrom12w}
         onCloseManual={() => setPickFrom12w(false)}
-        onDismiss={() => patch({ promptDismissed: true })}
+        onDismiss={() => {
+          patch({ promptDismissed: true });
+          setPlanFor(null);
+        }}
         onOpenChange={setFreshWeek}
         onApply={(lines) => {
-          if (!pickFrom12w) patch({ promptDismissed: true });
+          if (!pickFrom12w) {
+            patch({ promptDismissed: true });
+            setPlanFor(null);
+          }
           (Object.keys(lines) as (keyof typeof lines)[]).forEach((area) => {
             lines[area].forEach((text, i) => ops.add({ kind: "area", area }, key, text, byArea[area]!.length + i, { focus: false }));
           });
@@ -187,7 +260,7 @@ export default function WeekScreen() {
       />
 
       <PageTitle
-        eyebrow={`Week${qWeek ? ` ${qWeek} of 12` : ""}`}
+        eyebrow={weekLabel ?? "Week"}
         title="Focus Plan"
         right={
           <View style={s.titleRight}>
@@ -199,6 +272,23 @@ export default function WeekScreen() {
               onNext={() => setWeekStartState(addWeeks(weekStart, 1))}
               onPick={(iso) => setWeekStartState(mondayOf(fromISO(iso)))}
             />
+            {/* This week ⇄ next week, like This 12W ⇄ Next 12W. */}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setWeekStart(key === thisWeekKey ? addWeeks(fromISO(thisWeekKey), 1) : fromISO(thisWeekKey))}
+              style={({ pressed }) => [s.complete, pressed && { opacity: 0.6 }]}
+            >
+              <Text style={s.completeText}>{key === thisWeekKey ? "Next week →" : "← This week"}</Text>
+            </Pressable>
+            {showPlan ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={startPlanning}
+                style={({ pressed }) => [s.complete, s.planOn, pressed && { opacity: 0.6 }]}
+              >
+                <Text style={[s.completeText, s.planTextOn]}>{planTarget === thisWeekKey ? "Plan this week" : "Plan next week"}</Text>
+              </Pressable>
+            ) : null}
             {completeButton !== "hidden" ? (
               <Pressable
                 accessibilityRole="button"
@@ -212,7 +302,10 @@ export default function WeekScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Reopen this week"
-                onPress={() => patch({ reviewSeen: false })}
+                onPress={() => {
+                  patch({ reviewSeen: false });
+                  completedWeeks.mark(key, false);
+                }}
                 hitSlop={8}
                 style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.reopen, (pressed || hovered) && { opacity: 1 }]}
               >
@@ -507,6 +600,9 @@ const s = StyleSheet.create({
   // Neutral like the other buttons; burgundy and filled only when it's time (Sunday, or last week left open).
   complete: { alignSelf: "flex-end", borderWidth: 1, borderColor: colors.rule, borderRadius: 6, paddingVertical: 6, paddingHorizontal: 14 },
   completeOn: { backgroundColor: colors.wineFill, borderColor: colors.wineLine },
+  // Filled gold, like the Today button.
+  planOn: { backgroundColor: colors.gold, borderColor: colors.gold },
+  planTextOn: { color: colors.paper },
   completeText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: colors.ink },
   completeTextOn: { color: colors.onWine },
   themeReminder: { borderLeftWidth: 2, borderLeftColor: colors.gold, paddingLeft: space.md, paddingVertical: 2, gap: 2 },

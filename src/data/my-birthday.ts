@@ -14,7 +14,7 @@ export type MyBirthday = {
 };
 
 /** One-time prompts the user has waved away (profiles.dismissed_prompts). */
-export type Prompt = "presents" | "wishlist" | "first-12w";
+export type Prompt = "presents" | "wishlist" | "first-12w" | "vision-board";
 
 export function useMyBirthday() {
   const userId = useUserId();

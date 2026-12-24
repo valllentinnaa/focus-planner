@@ -79,3 +79,13 @@ describe("topArea", () => {
     expect(topArea([{ area: null }])).toBe("development");
   });
 });
+
+describe("plan next week button", () => {
+  it("shows Sat–Mon, for the coming week (Monday: this week)", () => {
+    const { planWeekTarget } = jest.requireActual("./week-review");
+    expect(planWeekTarget(new Date(2026, 11, 26))).toBe("2026-12-28"); // Sat
+    expect(planWeekTarget(new Date(2026, 11, 27))).toBe("2026-12-28"); // Sun
+    expect(planWeekTarget(new Date(2026, 11, 28))).toBe("2026-12-28"); // Mon
+    expect(planWeekTarget(new Date(2026, 11, 29))).toBeNull(); // Tue
+  });
+});

@@ -9,6 +9,7 @@ import { Animated, Easing, Image, Modal, Platform, Pressable, ScrollView, StyleS
 import { ArchiveRestore, ArrowRight, X } from "lucide-react-native";
 import { fromISO } from "@/lib/dates";
 import { AREAS, AREA_LABELS, type GoalWithSteps } from "@/lib/quarter-goals";
+import { firstWeekStart } from "@/lib/cycle-weeks";
 import { CYCLE_DAYS, defaultNextStart, habitsForNext, isValidNextStart, leftoverPlan, unfinishedToOffer, type LeftoverChoice } from "@/lib/quarter-cycle";
 import type { QuarterRow } from "@/lib/database.types";
 import { colors, fonts, space } from "@/theme/tokens";
@@ -31,6 +32,7 @@ export function QuarterComplete({
   goals,
   onClose,
   onStartNext,
+  onStarted,
   onDump,
   onRemove,
   vision = [],
@@ -43,6 +45,8 @@ export function QuarterComplete({
   onClose: () => void;
   /** Start the next cycle; `carry` = unfinished goals to take along, `vision` = board items to take along. */
   onStartNext: (startISO: string, carry: string[], vision: string[]) => Promise<unknown>;
+  /** After it started: e.g. open the first week. */
+  onStarted?: (firstWeekISO: string) => void;
   /** This cycle's vision board (images with a link to show, and words). */
   vision?: { id: string; kind: string; url?: string; text: string }[];
   /** Put an unfinished goal in the 12W Bucket. */
@@ -75,7 +79,11 @@ export function QuarterComplete({
       else n.add(id);
       return n;
     });
-  const [next, setNext] = useState(() => defaultNextStart(quarter.start_date, new Date()));
+  // Week 1: this week, or the coming one when starting on a weekend (if that's after this cycle began).
+  const [next, setNext] = useState(() => {
+    const first = firstWeekStart(new Date());
+    return isValidNextStart(quarter.start_date, first) ? first : defaultNextStart(quarter.start_date, new Date());
+  });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [enter] = useState(() => new Animated.Value(0));
@@ -104,6 +112,7 @@ export function QuarterComplete({
       for (const id of plan.remove) await onRemove(id);
       await onStartNext(next, plan.carry, board.filter((v) => !leaveVision.has(v.id)).map((v) => v.id));
       onClose();
+      onStarted?.(next);
     } catch {
       setError("Couldn't start the next 12 weeks. Try again.");
     } finally {
@@ -262,12 +271,13 @@ export function QuarterComplete({
                 </View>
               ) : (
               <View style={{ gap: 6, flexShrink: 1 }}>
-                <Eyebrow>Next 12 weeks</Eyebrow>
+                <Eyebrow>Week 1 starts</Eyebrow>
                 <DateNav
                   label={`${format(nextStart, "MMM d")}  →  ${format(addDays(nextStart, CYCLE_DAYS), "MMM d, yyyy")}`}
                   isoValue={next}
                   onPick={pick}
                 />
+                <Body muted style={s.hint}>The end date is a guide: your 12W runs for 12 completed weeks, so a skipped week just moves it on.</Body>
                 {carried.length ? (
                   <Body muted style={s.hint}>
                     Coming with you by themselves, because you marked them → on the 12W page: {carried.map((g) => g.text.trim()).join(", ")}.

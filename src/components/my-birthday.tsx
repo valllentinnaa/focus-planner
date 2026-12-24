@@ -61,13 +61,13 @@ export function MyBirthdaySection() {
   );
 }
 
-const COPY: Record<Exclude<Prompt, "first-12w">, { title: string; body: string }> = {
+const COPY: Record<Exclude<Prompt, "first-12w" | "vision-board">, { title: string; body: string }> = {
   presents: { title: "When’s your birthday?", body: "Friends you connect with will see it in their Presents — no more guessing." },
   wishlist: { title: "Add your birthday", body: "So friends know when your wishlist matters most." },
 };
 
 /** A gentle card, shown once per place until you answer or close it. */
-export function BirthdayPrompt({ context }: { context: Exclude<Prompt, "first-12w"> }) {
+export function BirthdayPrompt({ context }: { context: Exclude<Prompt, "first-12w" | "vision-board"> }) {
   const b = useMyBirthday();
   const [saved, setSaved] = useState<string | null>(null);
   if (saved) return <Text style={s.thanks}>🎂 Saved — {saved}. Change it anytime in Settings.</Text>;

@@ -1,5 +1,7 @@
 // The end-of-week review (the celebration when you complete a week): when it's offered, and what it says.
 import type { TaskRow } from "./database.types";
+import { addDays } from "date-fns";
+import { mondayOf, toISO } from "./dates";
 
 /** The Monday a week before `weekStartISO`. */
 export function weekBefore(weekStartISO: string): string {
@@ -82,4 +84,16 @@ export function topArea(done: Pick<TaskRow, "area">[]): "personal" | "work" | "d
   for (const t of done) if (t.area && t.area in n) n[t.area as keyof typeof n] += 1;
   // A tie (or nothing filed) goes to Personal development, then Personal life.
   return (["development", "personal", "work"] as const).reduce((best, a) => (n[a] > n[best] ? a : best), "development");
+}
+
+/**
+ * "Plan next week" on the Week page: from Saturday (plan a day ahead) until the end of Monday.
+ * The week it plans: the coming one on Sat/Sun, this one on Monday. Null on other days.
+ */
+export function planWeekTarget(now: Date): string | null {
+  const day = now.getDay();
+  const monday = mondayOf(now);
+  if (day === 6 || day === 0) return toISO(addDays(monday, 7));
+  if (day === 1) return toISO(monday);
+  return null;
 }

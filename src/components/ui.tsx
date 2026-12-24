@@ -226,10 +226,11 @@ export function RemoveButton({ style, ...props }: PressableProps & { style?: Sty
   );
 }
 
-export function OutlineButton({ children, gold, style, ...props }: PressableProps & { children: ReactNode; gold?: boolean; style?: StyleProp<ViewStyle> }) {
+/** `wine`: filled red, like "Complete week" when it's time — something to do now. */
+export function OutlineButton({ children, gold, wine, style, ...props }: PressableProps & { children: ReactNode; gold?: boolean; wine?: boolean; style?: StyleProp<ViewStyle> }) {
   return (
-    <Pressable {...props} style={({ pressed }) => [s.outline, gold && { borderColor: colors.gold }, pressed && { opacity: 0.6 }, style]}>
-      <Text style={[s.outlineText, gold && { color: colors.gold }]}>{children}</Text>
+    <Pressable {...props} style={({ pressed }) => [s.outline, gold && { borderColor: colors.gold }, wine && { backgroundColor: colors.wineFill, borderColor: colors.wineLine }, pressed && { opacity: 0.6 }, style]}>
+      <Text style={[s.outlineText, gold && { color: colors.gold }, wine && { color: colors.onWine }]}>{children}</Text>
     </Pressable>
   );
 }
