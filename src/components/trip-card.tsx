@@ -318,7 +318,7 @@ export function TripCard({ trip, startOpen }: { trip: TripRow; startOpen: boolea
           </View>
 
           <View style={[s.sections, wide && s.sectionsWide]}>
-            <View style={s.section}>
+            <View style={[s.section, wide && s.sectionWide]}>
               <SectionLabel>Packing</SectionLabel>
               {pack.map((i) => (
                 <ItemRow key={i.id} item={i} focus={focusId === i.id} />
@@ -335,7 +335,7 @@ export function TripCard({ trip, startOpen }: { trip: TripRow; startOpen: boolea
               <Text style={s.hint}>“every trip” items come along next time too; tap it for “this trip” only.</Text>
             </View>
 
-            <View style={s.section}>
+            <View style={[s.section, wide && s.sectionWide]}>
               <SectionLabel>Before you go</SectionLabel>
               {todos.map((i) => (
                 <ItemRow key={i.id} item={i} showDate minDate={today} focus={focusId === i.id} />
@@ -423,7 +423,9 @@ const s = StyleSheet.create({
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm },
   sections: { gap: space.lg },
   sectionsWide: { flexDirection: "row", alignItems: "flex-start" },
-  section: { flex: 1, gap: 2 },
+  section: { gap: 2 },
+  // Side by side on wide screens only: flex 1 in a column squashes them on top of each other.
+  sectionWide: { flex: 1 },
   itemRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   itemInput: { flex: 1 },
   timeInput: { width: 52, textAlign: "center", fontSize: 13 },
