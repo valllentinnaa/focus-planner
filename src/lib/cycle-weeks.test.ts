@@ -36,7 +36,8 @@ describe("12W counts completed weeks", () => {
     expect(p.lastWeek?.getDate()).toBe(new Date(2026, 11, 7 + 56).getDate());
   });
   it("Complete shows from the 11th week, red from the 12th", () => {
-    expect(completeCycleButton(9)).toBe("hidden");
+    expect(completeCycleButton(0)).toBe("early");
+    expect(completeCycleButton(9)).toBe("early");
     expect(completeCycleButton(10)).toBe("show");
     expect(completeCycleButton(11)).toBe("highlight");
   });

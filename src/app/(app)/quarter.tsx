@@ -1,4 +1,5 @@
 import { addDays, format } from "date-fns";
+import { CompleteEarly } from "@/components/complete-early";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View, Platform } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -64,6 +65,7 @@ export default function QuarterScreen() {
   const completedWeeks = useCompletedWeeks(current?.start_date);
   const progress = current ? cycleProgress(current.start_date, completedWeeks.weeks, new Date()) : null;
   const completeButton = completeCycleButton(progress?.done ?? 0);
+  const [confirmEarly, setConfirmEarly] = useState(false);
   const nextGoalCount = planning ? goals.filter((g) => g.text.trim()).length : 0;
   const toNextCycle = async () => {
     // The oyster goes up straight away (no glimpse of the plain page while the next 12W opens).
@@ -150,9 +152,10 @@ export default function QuarterScreen() {
                 Next 12W →
               </OutlineButton>
             )}
-            {!planning && quarter && completeButton !== "hidden" ? (
+            {!planning && quarter ? (
               <OutlineButton gold={completeButton === "show"} wine={completeButton === "highlight"} onPress={() => {
-                setCompleting("finale");
+                if (completeButton === "early") setConfirmEarly(true);
+                else setCompleting("finale");
               }}>Complete 12W</OutlineButton>
             ) : null}
             {/* Start the planned 12W (finishes the current one first). Red once it has 5+ goals. */}
@@ -165,6 +168,7 @@ export default function QuarterScreen() {
         }
       />
 
+      {confirmEarly ? <CompleteEarly done={progress?.done ?? 0} onComplete={() => setCompleting("finale")} onClose={() => setConfirmEarly(false)} /> : null}
       {planning && !completing ? (
         <Text style={s.planningNote}>
           Planning your next 12W. Your current 12W stays active until you complete it. Press Start 12W when you&apos;re ready

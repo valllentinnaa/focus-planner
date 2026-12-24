@@ -59,10 +59,11 @@ export function cycleProgress(startISO: string, completed: string[], now: Date) 
 }
 
 /** "Complete 12W": from your 11th week; red ("highlight") from your 12th. */
-export function completeCycleButton(doneCount: number): "hidden" | "show" | "highlight" {
+export function completeCycleButton(doneCount: number): "early" | "show" | "highlight" {
   if (doneCount >= CYCLE_WEEKS - 1) return "highlight";
   if (doneCount >= CYCLE_WEEKS - 2) return "show";
-  return "hidden";
+  // Earlier: still there (quiet), and it asks before finishing.
+  return "early";
 }
 
 /** "Start 12W" turns red once the next plan has at least this many goals (all areas together). */
