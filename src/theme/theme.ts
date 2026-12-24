@@ -3,7 +3,7 @@
 // Native: StyleSheets read colours once at launch, so the palette is picked at startup and the
 // app reloads once when the setting changes.
 import { Appearance, Platform } from "react-native";
-import { ALPHAS, COLOR_NAMES, palettes, type Alpha, type ColorName, type ThemeName } from "./palettes";
+import { ALPHAS, COLOR_NAMES, colorBlindOverrides, palettes, type Alpha, type ColorName, type ThemeName } from "./palettes";
 
 export type ThemePref = "light" | "dark" | "system";
 const KEY = "fp.theme";
@@ -41,15 +41,41 @@ const hexToRgba = (hex: string, a: Alpha) => {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${(parseInt(a, 16) / 255).toFixed(3)})`;
 };
-export function cssFor(theme: ThemeName) {
-  const p = palettes[theme];
-  return COLOR_NAMES.flatMap((c) => [`${cssVar(c)}: ${p[c]};`, ...ALPHAS.map((a) => `${cssVar(`${c}-${a}`)}: ${hexToRgba(p[c], a)};`)]).join(" ");
+export function cssFor(theme: ThemeName, cvd = false) {
+  const p: Partial<Record<ColorName, string>> = cvd ? colorBlindOverrides[theme] : palettes[theme];
+  return COLOR_NAMES.filter((c) => p[c]).flatMap((c) => [`${cssVar(c)}: ${p[c]};`, ...ALPHAS.map((a) => `${cssVar(`${c}-${a}`)}: ${hexToRgba(p[c]!, a)};`)]).join(" ");
+}
+
+// ---------- colour-blind friendly colours (web; saved on this device) ----------
+const CVD_KEY = "fp.colorBlind";
+export const colorBlindSupported = web;
+export function getColorBlind(): boolean {
+  try {
+    return web && localStorage.getItem(CVD_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function applyColorBlind(on: boolean) {
+  if (!web || typeof document === "undefined") return;
+  if (on) document.documentElement.dataset.cvd = "1";
+  else delete document.documentElement.dataset.cvd;
+}
+export function setColorBlind(on: boolean) {
+  try {
+    if (on) localStorage.setItem(CVD_KEY, "1");
+    else localStorage.removeItem(CVD_KEY);
+  } catch {
+    // private mode: still applies for this visit
+  }
+  applyColorBlind(on);
 }
 
 function applyWeb() {
   if (!web || typeof document === "undefined") return;
   const root = document.documentElement;
   root.dataset.theme = pref;
+  applyColorBlind(getColorBlind());
   let style = document.getElementById("fp-theme-css");
   if (!style) {
     style = document.createElement("style");
@@ -58,6 +84,9 @@ function applyWeb() {
       `:root { ${cssFor("light")} color-scheme: light; }`,
       `:root[data-theme="dark"] { ${cssFor("dark")} color-scheme: dark; }`,
       `@media (prefers-color-scheme: dark) { :root[data-theme="system"] { ${cssFor("dark")} color-scheme: dark; } }`,
+      `:root[data-cvd] { ${cssFor("light", true)} }`,
+      `:root[data-cvd][data-theme="dark"] { ${cssFor("dark", true)} }`,
+      `@media (prefers-color-scheme: dark) { :root[data-cvd][data-theme="system"] { ${cssFor("dark", true)} } }`,
       `html, body { background-color: var(--fp-paper); }`,
     ].join("\n");
     document.head.appendChild(style);

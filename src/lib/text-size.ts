@@ -56,3 +56,43 @@ export function setTextSize(v: TextSize) {
  * with the text size; plain pixels on phones.
  */
 export const textPx = (n: number): number => (textSizeSupported ? (`${n / 16}rem` as unknown as number) : n);
+
+/**
+ * How much bigger than normal someone sees text right now: the browser's own text size × its zoom.
+ * Desktop zoom shows as the window's outer width over its inner width; phones show pinch-zoom as
+ * the visual viewport's scale. 1 = normal.
+ */
+export type ZoomEnv = { rootPx: number; outerWidth: number; innerWidth: number; finePointer: boolean; viewportScale: number };
+
+export function readingScale(e: ZoomEnv): number {
+  const font = e.rootPx > 0 ? e.rootPx / 16 : 1;
+  const zoom = e.finePointer && e.outerWidth > 0 && e.innerWidth > 0 ? e.outerWidth / e.innerWidth : e.viewportScale || 1;
+  // A side panel or dev tools can make the window wider than the page: ignore odd readings.
+  const z = zoom >= 1 && zoom <= 5 ? zoom : 1;
+  return font * z;
+}
+
+/** The text size to offer someone who reads at this scale; null below ~115%. */
+export function suggestedTextSize(scale: number): TextSize | null {
+  if (scale < 1.14) return null;
+  const fit = [...TEXT_SIZES].reverse().find((t) => scale >= t.pct / 100 - 0.03);
+  return fit && fit.key !== "default" ? fit.key : "medium";
+}
+
+/** Web: the text size to offer in setup, if they're zoomed in or use bigger browser text. */
+export function detectTextSize(): TextSize | null {
+  if (!textSizeSupported || typeof window === "undefined" || getTextSize() !== "default") return null;
+  try {
+    return suggestedTextSize(
+      readingScale({
+        rootPx: parseFloat(getComputedStyle(document.documentElement).fontSize) || 16,
+        outerWidth: window.outerWidth,
+        innerWidth: window.innerWidth,
+        finePointer: !!window.matchMedia?.("(pointer: fine)").matches,
+        viewportScale: window.visualViewport?.scale ?? 1,
+      }),
+    );
+  } catch {
+    return null;
+  }
+}

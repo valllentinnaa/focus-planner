@@ -14,7 +14,7 @@ export const GENDERS: { value: Gender; label: string }[] = [
 /** The planner's look picked from the answer: dark for men, light otherwise (changeable in Settings). */
 export const themeForGender = (g: Gender): "light" | "dark" => (g === "man" ? "dark" : "light");
 
-export type Step = "food" | "presents" | "name" | "gender" | "habits" | "calm" | "colors" | "today" | "shared" | "calendar" | "done";
+export type Step = "textSize" | "food" | "presents" | "name" | "gender" | "habits" | "calm" | "colors" | "today" | "shared" | "calendar" | "done";
 
 export type Answers = {
   food: boolean;
@@ -38,8 +38,10 @@ export const NO_ANSWERS: Answers = {
 };
 
 /** Colours come only after "keep it calm"; the calendar question only where it can be connected. */
-export function stepsFor(a: Pick<Answers, "calm">, calendar: boolean): Step[] {
+/** textSize: they're zoomed in (or use bigger browser text), so setup first offers bigger text. */
+export function stepsFor(a: Pick<Answers, "calm">, calendar: boolean, textSize = false): Step[] {
   return [
+    ...(textSize ? (["textSize"] as const) : []),
     "food", "presents", "name", "gender", "habits", "calm",
     ...(a.calm ? (["colors"] as const) : []),
     "today",

@@ -1,7 +1,7 @@
 // First-run setup, "All about you": quick, tappable, one question per screen. The answers decide
 // which parts of the planner are on (see lib/onboarding); anything skipped stays off.
 import { useRouter } from "expo-router";
-import { CakeSlice, CalendarDays, Check, Gift, Leaf, Lightbulb, ListChecks, ShoppingBasket, Sparkles, Sun, Users, UtensilsCrossed, type LucideIcon } from "lucide-react-native";
+import { CakeSlice, CalendarDays, Check, Gift, Leaf, Lightbulb, ListChecks, ShoppingBasket, Sparkles, Sun, Type, Users, UtensilsCrossed, type LucideIcon } from "lucide-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,6 +12,7 @@ import { circlesAvailable } from "@/data/circles";
 import { sharingErrorText, useProfileLink, profileUrl } from "@/data/connections";
 import { useFinishOnboarding } from "@/data/profile";
 import { chosenHabits, DAILY_CHOICES, defaultDaily, GENDERS, HABIT_IDEAS, MAX_HABITS, NO_ANSWERS, onboardingSetup, setupPages, stepsFor, themeForGender, type Answers, type Step } from "@/lib/onboarding";
+import { detectTextSize, setTextSize, TEXT_SIZES, type TextSize } from "@/lib/text-size";
 import { setThemePref } from "@/theme/theme";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { CheckBox, Display, Eyebrow, GhostButton, GoldButton, OutlineButton, RuleInput } from "@/components/ui";
@@ -21,19 +22,22 @@ export default function Welcome() {
   const insets = useSafeAreaInsets();
   const finish = useFinishOnboarding();
   const calendar = useCalendarOps();
-  const [step, setStep] = useState<Step>("food");
+  // Zoomed in, or bigger browser text: setup starts by offering bigger text in the planner.
+  const [zoomSize] = useState<TextSize | null>(() => detectTextSize());
+  const [size, setSize] = useState<TextSize>(zoomSize ?? "default");
+  const [step, setStep] = useState<Step>(zoomSize ? "textSize" : "food");
   const [answers, setAnswers] = useState<Answers>(NO_ANSWERS);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [own, setOwn] = useState<string[]>([""]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const steps = stepsFor(answers, calendarAvailable);
+  const steps = stepsFor(answers, calendarAvailable, !!zoomSize);
   const i = steps.indexOf(step);
   const back = () => setStep(steps[Math.max(0, i - 1)]!);
   const daily = answers.daily ?? defaultDaily(answers.calm);
   const answer = (change: Partial<Answers> = {}) => {
     const next = { ...answers, ...change };
-    const list = stepsFor(next, calendarAvailable);
+    const list = stepsFor(next, calendarAvailable, !!zoomSize);
     setAnswers(next);
     setStep(list[Math.min(list.length - 1, list.indexOf(step) + 1)]!);
   };
@@ -106,6 +110,57 @@ export default function Welcome() {
           </View>
 
           <Animated.View style={{ opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }], gap: space.md }}>
+            {step === "textSize" ? (
+              <>
+                <Hero icon={Type} />
+                <Eyebrow>Easy reading</Eyebrow>
+                <Display italic style={s.title}>Want bigger text?</Display>
+                <Text style={s.lead}>Looks like you’ve zoomed in. Pick a size and the planner keeps it, on every page.</Text>
+                <View style={s.sizes} accessibilityRole="radiogroup" accessibilityLabel="Text size">
+                  {TEXT_SIZES.map((t) => {
+                    const on = t.key === size;
+                    return (
+                      <Pressable
+                        key={t.key}
+                        onPress={() => {
+                          setSize(t.key);
+                          setTextSize(t.key); // shows it right away
+                        }}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: on, checked: on }}
+                        accessibilityLabel={`${t.label}, ${t.pct}%`}
+                        style={[s.sizeItem, on && s.sizeItemOn]}
+                      >
+                        <Text style={[s.sizeLabel, on && s.sizeLabelOn]}>{t.label}</Text>
+                        <Text style={[s.sizePct, on && s.sizeLabelOn]}>{t.pct}%</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Gold
+                  onPress={() => {
+                    setTextSize(size);
+                    answer();
+                  }}
+                >
+                  Use this size
+                </Gold>
+                <GhostButton
+                  style={s.skip}
+                  onPress={() => {
+                    setSize("default");
+                    setTextSize("default");
+                    answer();
+                  }}
+                >
+                  Keep it as it is
+                </GhostButton>
+                <Text style={s.note}>
+                  Tip: you can set the browser’s zoom back to 100% (Ctrl or ⌘ and 0). Change the size any time in Settings → Accessibility.
+                </Text>
+              </>
+            ) : null}
+
             {step === "food" ? (
               <Feature
                 icon={UtensilsCrossed}
@@ -463,5 +518,12 @@ const s = StyleSheet.create({
   tag: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: colors.gold, borderRadius: 6, paddingVertical: 6, paddingHorizontal: 12 },
   tagText: { fontFamily: fonts.sansMedium, fontSize: 12, letterSpacing: 1.5, textTransform: "uppercase", color: colors.ink },
   skip: { alignSelf: "center" },
+  sizes: { gap: space.sm, marginVertical: space.sm },
+  sizeItem: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderWidth: 1, borderColor: colors.rule, borderRadius: 6, paddingVertical: 12, paddingHorizontal: space.md, backgroundColor: colors.card },
+  sizeItemOn: { borderColor: colors.gold, backgroundColor: alpha("gold", "22") },
+  sizeLabel: { fontFamily: fonts.sans, fontSize: 16, color: colors.ink },
+  sizeLabelOn: { fontWeight: "600" },
+  sizePct: { fontFamily: fonts.sans, fontSize: 13, color: colors.mutedForeground },
+  note: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.mutedForeground, textAlign: "center" },
   error: { fontFamily: fonts.sans, fontSize: 13, color: colors.destructive },
 });
