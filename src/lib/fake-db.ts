@@ -208,17 +208,17 @@ async function rpc(fn: string, args: Record<string, unknown>): Promise<Result<un
         await copyGoal(goals, steps, g, String(next.id), goals.filter((x) => x.quarter_id === next.id && x.area === g.area).length);
         g.archived = true;
       }
-      // The vision board items picked to come along (copies share the image).
+      // The vision boards kept: linked to the new 12W (nothing copied).
       const keep = new Set((args.p_vision as string[] | undefined) ?? []);
       if (keep.size) {
-        const vision = await load("vision_items");
-        let pos = vision.filter((v) => v.quarter_id === next.id).length;
-        const from = vision
-          .filter((v) => v.quarter_id === current.id && keep.has(String(v.id)) && (v.kind !== "text" || String(v.text).trim()))
-          .sort((a, b) => Number(a.position) - Number(b.position));
-        for (const v of from) vision.push(stamp("vision_items", { quarter_id: next.id, kind: v.kind, file_path: v.file_path ?? null, text: v.text, color: v.color ?? null, position: pos++ }));
-        next.vision_bg = next.vision_bg ?? current.vision_bg ?? null;
-        await store("vision_items", vision);
+        const links = await load("vision_board_links");
+        const boards = await load("vision_boards");
+        let pos = 0;
+        for (const b of boards.filter((x) => keep.has(String(x.id)))) {
+          if (links.some((l) => l.board_id === b.id && l.quarter_id === next.id)) continue;
+          links.push(stamp("vision_board_links", { board_id: b.id, quarter_id: next.id, position: pos++ }));
+        }
+        await store("vision_board_links", links);
       }
     }
     await save();
@@ -227,7 +227,11 @@ async function rpc(fn: string, args: Record<string, unknown>): Promise<Result<un
 
   if (fn === "vision_file_in_use") {
     const vision = await load("vision_items");
-    return { data: vision.some((v) => v.file_path === args.p_path && v.id !== args.p_except), error: null };
+    const boards = await load("vision_boards");
+    return {
+      data: vision.some((v) => v.file_path === args.p_path && v.id !== args.p_except) || boards.some((b) => b.image_path === args.p_path && b.id !== args.p_except),
+      error: null,
+    };
   }
 
   if (fn === "finish_onboarding") {

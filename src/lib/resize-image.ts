@@ -16,11 +16,11 @@ export function fitWithin(w: number, h: number, max = MAX_SIDE) {
 export const keepAsIs = (type: string) => type === "image/gif" || type === "image/heic";
 
 /** Web only. Returns the original if it can't (or needn't) be shrunk. */
-export async function shrinkImage(file: Blob & { type: string }): Promise<{ body: Blob; type: string }> {
+export async function shrinkImage(file: Blob & { type: string }, max = MAX_SIDE): Promise<{ body: Blob; type: string }> {
   if (keepAsIs(file.type) || typeof createImageBitmap !== "function") return { body: file, type: file.type };
   try {
     const bmp = await createImageBitmap(file);
-    const { w, h } = fitWithin(bmp.width, bmp.height);
+    const { w, h } = fitWithin(bmp.width, bmp.height, max);
     if (w === bmp.width && file.size <= SMALL_ENOUGH) {
       bmp.close();
       return { body: file, type: file.type };

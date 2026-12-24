@@ -32,6 +32,8 @@ export type ProfileRow = {
   birth_year?: number | null;
   share_birth_year?: boolean;
   dismissed_prompts?: string[];
+  /** The board the Vision page opens on. */
+  vision_home_board?: string | null;
   /** { work: "sky", … } — swatch names; see lib/area-colors. */
   area_colors?: unknown;
   show_area_colors?: boolean;
@@ -253,10 +255,25 @@ export type ClipboardItemRow = {
   done_at?: string | null;
 } & Timestamps;
 
+export type VisionBoardRow = {
+  id: string;
+  user_id: string;
+  title: string;
+  /** collage: pictures + words made in the app; image: one uploaded board. */
+  kind: "collage" | "image";
+  image_path: string | null;
+  bg: string | null;
+} & Timestamps;
+
+/** A board shown on a 12W (one board can be on several). */
+export type VisionBoardLinkRow = { id: string; user_id: string; board_id: string; quarter_id: string; position: number } & Timestamps;
+
 export type VisionItemRow = {
   id: string;
   user_id: string;
-  quarter_id: string;
+  /** Older rows only; items belong to a board now. */
+  quarter_id: string | null;
+  board_id: string | null;
   kind: "image" | "text";
   /** Image in the private vision-board bucket: "<user id>/<uuid>.<ext>". */
   file_path: string | null;
@@ -396,7 +413,9 @@ export type Database = {
       /** Read-only for users; written by the server. */
       share_tokens: Table<ShareTokenRow, "user_id">;
       entitlements: Table<EntitlementRow, "user_id" | "plan", "updated_at" | "comped">;
-      vision_items: Table<VisionItemRow, "quarter_id" | "kind">;
+      vision_items: Table<VisionItemRow, "kind">;
+      vision_boards: Table<VisionBoardRow, never>;
+      vision_board_links: Table<VisionBoardLinkRow, "board_id" | "quarter_id">;
       month_checkins: Table<MonthCheckinRow, "month">;
       family_tasks: Table<FamilyTaskRow, "family_id" | "text", "week_start" | "created_by" | "created_at" | "updated_at">;
     };

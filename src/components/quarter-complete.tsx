@@ -43,11 +43,11 @@ export function QuarterComplete({
   quarter: QuarterRow;
   goals: GoalWithSteps[];
   onClose: () => void;
-  /** Start the next cycle; `carry` = unfinished goals to take along, `vision` = board items to take along. */
+  /** Start the next cycle; `carry` = unfinished goals to take along, `vision` = boards to keep on the next 12W. */
   onStartNext: (startISO: string, carry: string[], vision: string[]) => Promise<unknown>;
   /** After it started: e.g. open the first week. */
   onStarted?: (firstWeekISO: string) => void;
-  /** This cycle's vision board (images with a link to show, and words). */
+  /** This cycle's vision boards (an uploaded one shows its picture; others their name). */
   vision?: { id: string; kind: string; url?: string; text: string }[];
   /** Put an unfinished goal in the 12W Bucket. */
   onDump: (goalId: string) => Promise<unknown>;
@@ -69,7 +69,7 @@ export function QuarterComplete({
     setChoices(new Map(offer.map((g) => [g.id, c])));
     setAllMenu(false);
   };
-  // The vision board comes along by default; tap a piece to leave it behind.
+  // The vision boards stay on by default; tap one to leave it behind.
   const board = vision.filter((v) => (v.kind === "image" ? true : v.text.trim()));
   const [leaveVision, setLeaveVision] = useState<ReadonlySet<string>>(() => new Set());
   const flipVision = (id: string) =>
@@ -132,7 +132,7 @@ export function QuarterComplete({
             <Animated.View style={{ opacity: enter }}>
               <Eyebrow>Your next 12 weeks{board.length ? ` · ${step === "goals" ? 1 : 2} of 2` : ""}</Eyebrow>
               <Display italic style={s.title}>
-                {step === "vision" ? "Your vision board" : offer.length ? "What comes with you?" : "Ready for the next 12 weeks"}
+                {step === "vision" ? "Keep your vision boards?" : offer.length ? "What comes with you?" : "Ready for the next 12 weeks"}
               </Display>
               {step === "goals" && offer.length ? (
                 <View style={s.legend}>
@@ -231,7 +231,7 @@ export function QuarterComplete({
             {step === "vision" ? (
               <View style={{ gap: space.sm }}>
                 <Body muted style={s.hint}>
-                  It comes with you into the next 12 weeks. Tap a piece to leave it behind — you can edit the board any time on the 12W page.
+                  Your boards stay on for the next 12 weeks. Tap one to leave it behind. You can make a new board or upload your own on the 12W page any time.
                 </Body>
                 <View style={s.visionRow}>
                   {board.map((v) => {

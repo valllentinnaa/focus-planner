@@ -19,11 +19,11 @@ import { HabitScheduleSheet } from "@/components/habit-schedule";
 import { ArrowRight, ChevronRight } from "lucide-react-native";
 import { useDisclosure } from "@/components/use-disclosure";
 import { QuarterComplete } from "@/components/quarter-complete";
-import { useVisionBoard, useVisionImageUrls } from "@/data/vision";
+import { useVisionBoards, useVisionImageUrls } from "@/data/vision";
 import { GrandFinale } from "@/components/grand-finale";
 import { QuarterResults } from "@/components/quarter-results";
 import { OysterReveal } from "@/components/oyster-reveal";
-import { VisionBoard } from "@/components/vision-board";
+import { QuarterBoards } from "@/components/vision-boards";
 import { VISION_BOARD_ID, VisionHint } from "@/components/vision-hint";
 import { FocusCard, FocusInput } from "@/components/focus-card";
 import { colors, fonts, space } from "@/theme/tokens";
@@ -52,9 +52,14 @@ export default function QuarterScreen() {
   const [completing, setCompleting] = useState<null | "finale" | "results" | "oyster" | "plan">(null);
   const { goals: currentGoals, goalOps: currentGoalOps } = useGoals(current?.id ?? null);
   // The current board, for "take it into the next 12 weeks" when completing.
-  const currentBoard = useVisionBoard(completing === "plan" ? (current?.id ?? null) : null);
-  const boardUrls = useVisionImageUrls(currentBoard.items.map((i) => i.file_path).filter((p): p is string => !!p));
-  const currentVision = currentBoard.items.map((i) => ({ id: i.id, kind: i.kind, text: i.text, url: i.file_path ? boardUrls[i.file_path] : undefined }));
+  const visionBoards = useVisionBoards();
+  const currentBoards = completing === "plan" ? visionBoards.forQuarter(current?.id) : [];
+  const boardUrls = useVisionImageUrls(currentBoards.map((b) => b.image_path).filter((p): p is string => !!p));
+  const currentVision = currentBoards.map((b) =>
+    b.kind === "image" && b.image_path
+      ? { id: b.id, kind: "image", text: b.title, url: boardUrls[b.image_path] }
+      : { id: b.id, kind: "text", text: b.title.trim() || "Vision board" },
+  );
   // The finale has been seen this visit: "Start 12W" then goes straight to the planning step.
   const [finaleSeen, setFinaleSeen] = useState(false);
   const endFinale = useCallback(() => {
@@ -275,7 +280,7 @@ export default function QuarterScreen() {
 
       {quarter ? (
         <View nativeID={VISION_BOARD_ID}>
-          <VisionBoard quarterId={quarter.id} />
+          <QuarterBoards quarterId={quarter.id} />
         </View>
       ) : null}
 

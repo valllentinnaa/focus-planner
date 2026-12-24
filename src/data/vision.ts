@@ -1,4 +1,5 @@
-// The 12W vision board: images (private bucket, owner-only) and short words, per cycle.
+// Vision boards: made in the app (images in a private, owner-only bucket + short words) or one
+// uploaded image. A board can be on several 12Ws, and a 12W can show several boards.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { env } from "@/lib/env";
@@ -6,7 +7,7 @@ import type { PickedFile } from "@/lib/pick-file";
 import { shrinkImage } from "@/lib/resize-image";
 import { rawDb, supabase } from "@/lib/supabase";
 import { reorder } from "@/lib/reorder";
-import type { VisionItemRow } from "@/lib/database.types";
+import type { VisionBoardRow, VisionItemRow } from "@/lib/database.types";
 import { useUserId } from "./auth";
 import { newId, useItems } from "./items";
 
@@ -23,34 +24,97 @@ const toDataUrl = (b: Blob) =>
     r.readAsDataURL(b);
   });
 
-export function useVisionBoard(quarterId: string | null) {
+/** Shrink and store one image (or keep it inline in demo mode); returns its path. */
+async function storeImage(userId: string, file: Blob & { type: string }, max?: number) {
+  const small = await shrinkImage(file, max);
+  if (env.demo) return DEMO_PREFIX + (await toDataUrl(small.body));
+  const path = `${userId}/${newId()}.${EXT[small.type] ?? "jpg"}`;
+  const up = await supabase.storage.from(BUCKET).upload(path, small.body, { contentType: small.type, upsert: false });
+  if (up.error) throw up.error;
+  return path;
+}
+
+/** Delete a stored image once nothing else uses it. */
+async function freeImage(path: string | null | undefined, except: string) {
+  if (!path || path.startsWith(DEMO_PREFIX)) return;
+  const used = await rawDb.rpc("vision_file_in_use", { p_path: path, p_except: except });
+  if (!used.error && used.data === false) await supabase.storage.from(BUCKET).remove([path]);
+}
+
+/** All your boards and which 12Ws they're on. */
+export function useVisionBoards() {
+  const userId = useUserId();
+  const boards = useItems({ table: "vision_boards", filters: {}, orderBy: ["created_at"] });
+  const links = useItems({ table: "vision_board_links", filters: {}, orderBy: ["position", "created_at"] });
+  const byId = (id: string | null | undefined) => boards.items.find((b) => b.id === id) ?? null;
+  const forQuarter = (quarterId: string | null | undefined): VisionBoardRow[] =>
+    quarterId
+      ? links.items
+          .filter((l) => l.quarter_id === quarterId)
+          .map((l) => byId(l.board_id))
+          .filter((b): b is VisionBoardRow => !!b)
+      : [];
+  const link = (boardId: string, quarterId: string) => {
+    if (links.items.some((l) => l.board_id === boardId && l.quarter_id === quarterId)) return;
+    links.add({ board_id: boardId, quarter_id: quarterId, position: links.items.filter((l) => l.quarter_id === quarterId).length });
+  };
+  return {
+    boards: boards.items,
+    loading: boards.loading || links.loading,
+    byId,
+    forQuarter,
+    /** The 12Ws a board is on. */
+    quartersOf: (boardId: string) => links.items.filter((l) => l.board_id === boardId).map((l) => l.quarter_id),
+    link,
+    unlink: (boardId: string, quarterId: string) => {
+      const l = links.items.find((x) => x.board_id === boardId && x.quarter_id === quarterId);
+      if (l) links.remove(l.id);
+    },
+    /** A new board made in the app, on this 12W if given. */
+    create: (quarterId: string | null, title = "") => {
+      const id = boards.add({ kind: "collage", title, image_path: null, bg: null });
+      if (quarterId) link(id, quarterId);
+      return id;
+    },
+    /** A board that's one uploaded image (kept large: up to 2400 px). */
+    upload: async (file: Blob & { type: string }, quarterId: string | null, title = "") => {
+      if (!userId) return null;
+      const path = await storeImage(userId, file, 2400);
+      const id = boards.add({ kind: "image", title, image_path: path, bg: null });
+      if (quarterId) link(id, quarterId);
+      return id;
+    },
+    rename: (id: string, title: string) => boards.update(id, { title }),
+    setBg: (id: string, bg: string | null) => boards.update(id, { bg }),
+    /** Delete a board everywhere (its pictures go too, unless something else still uses them). */
+    remove: async (board: VisionBoardRow, itemPaths: string[] = []) => {
+      boards.remove(board.id);
+      await freeImage(board.image_path, board.id);
+      for (const p of itemPaths) await freeImage(p, board.id);
+    },
+  };
+}
+
+export function useVisionBoard(boardId: string | null) {
   const userId = useUserId();
   const list = useItems({
     table: "vision_items",
-    filters: { quarter_id: quarterId ?? "" },
+    filters: { board_id: boardId ?? "" },
     orderBy: ["position", "created_at"],
-    enabled: !!quarterId,
+    enabled: !!boardId,
   });
   const [uploading, setUploading] = useState(0);
 
   /** Upload first, then save the row; if saving fails, the file is removed again (no orphans). */
   const addImages = async (files: PickedFile[]) => {
-    if (!quarterId || !userId) return 0;
+    if (!boardId || !userId) return 0;
     let failed = 0;
     setUploading((n) => n + files.length);
     let position = list.items.length;
     for (const f of files) {
       try {
-        const small = await shrinkImage(f.body as Blob & { type: string });
-        let path: string;
-        if (env.demo) {
-          path = DEMO_PREFIX + (await toDataUrl(small.body));
-        } else {
-          path = `${userId}/${newId()}.${EXT[small.type] ?? "jpg"}`;
-          const up = await supabase.storage.from(BUCKET).upload(path, small.body, { contentType: small.type, upsert: false });
-          if (up.error) throw up.error;
-        }
-        list.add({ quarter_id: quarterId, kind: "image", file_path: path, text: "", position: position++ });
+        const path = await storeImage(userId, f.body as Blob & { type: string });
+        list.add({ board_id: boardId, kind: "image", file_path: path, text: "", position: position++ });
       } catch {
         failed++;
       } finally {
@@ -61,15 +125,12 @@ export function useVisionBoard(quarterId: string | null) {
   };
 
   const addWords = (text = "") =>
-    quarterId ? list.add({ quarter_id: quarterId, kind: "text", text, position: list.items.length }) : null;
+    boardId ? list.add({ board_id: boardId, kind: "text", text, position: list.items.length }) : null;
 
   /** The file goes only once no board uses it any more (a board taken into the next 12W shares its images). */
   const remove = async (item: VisionItemRow) => {
     list.remove(item.id);
-    if (item.file_path && !item.file_path.startsWith(DEMO_PREFIX)) {
-      const used = await rawDb.rpc("vision_file_in_use", { p_path: item.file_path, p_except: item.id });
-      if (!used.error && used.data === false) await supabase.storage.from(BUCKET).remove([item.file_path]);
-    }
+    await freeImage(item.file_path, item.id);
   };
 
   return {
@@ -122,20 +183,20 @@ export function useVisionImageUrls(paths: string[]) {
  * Words and quotes from your earlier boards (newest first, each once), to offer on a board you're
  * building, without the ones already on it.
  */
-export function usePastWords(quarterId: string | null, onBoard: string[]) {
+export function usePastWords(boardId: string | null, onBoard: string[]) {
   const userId = useUserId();
   const q = useQuery({
     queryKey: ["vision_items", userId, "past-words"],
-    enabled: !!userId && !!quarterId,
+    enabled: !!userId && !!boardId,
     queryFn: async () => {
       const { data, error } = await rawDb
         .from("vision_items")
-        .select("text, quarter_id, created_at")
+        .select("text, board_id, created_at")
         .eq("kind", "text")
         .order("created_at", { ascending: false })
         .limit(300);
       if (error) throw error;
-      return (data ?? []) as { text: string; quarter_id: string }[];
+      return (data ?? []) as { text: string; board_id: string | null }[];
     },
   });
   const have = new Set(onBoard.map((t) => t.trim().toLowerCase()));
@@ -144,7 +205,7 @@ export function usePastWords(quarterId: string | null, onBoard: string[]) {
   for (const r of q.data ?? []) {
     const t = r.text.trim();
     const k = t.toLowerCase();
-    if (!t || r.quarter_id === quarterId || have.has(k) || seen.has(k)) continue;
+    if (!t || r.board_id === boardId || have.has(k) || seen.has(k)) continue;
     seen.add(k);
     out.push(t);
   }

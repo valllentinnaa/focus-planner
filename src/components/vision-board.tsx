@@ -1,65 +1,81 @@
-// The 12W vision board: hidden until you add something. Once it has something on it, it sits on
+// A vision board. Made in the app: hidden until you add something. Once it has something on it, it sits on
 // the page as a board in the app's own style (the highlighted-card look, a bolder gold border):
 // pictures in a loose collage, your words straight on the board. Tap a picture to see it large.
 // "Edit" opens the grid where you add and remove things and pick the board's background and each
 // line's colour (True Summer palette + almost black). The colours only show while editing.
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
-import { Image, Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Image, Modal, Platform, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { Check, ChevronLeft, ChevronRight, X } from "lucide-react-native";
-import { useDocument } from "@/data/document";
-import { usePastWords, useVisionBoard, useVisionImageUrls } from "@/data/vision";
+import { usePastWords, useVisionBoard, useVisionBoards, useVisionImageUrls } from "@/data/vision";
 import { canPickFiles, pickImages } from "@/lib/pick-file";
 import { isDark, isVisionColor, VISION_COLORS } from "@/lib/vision-colors";
 import { alpha, colors, fonts, radius, space } from "@/theme/tokens";
 import { useIsWide } from "./screen";
-import { GhostButton, OutlineButton, RuleInput } from "./ui";
+import { GhostButton, RuleInput } from "./ui";
 
 /** Picture widths in turn, so the board reads as a collage rather than a grid. */
 const SIZES = [1.15, 0.95, 1.05, 0.9, 1.2, 1];
 const LIGHT_TEXT = "#F2EFEC";
 
-/** startOpen: show the (empty) board straight away instead of a "+ Vision board" button. */
-export function VisionBoard({ quarterId, startOpen = false }: { quarterId: string; startOpen?: boolean }) {
+/** One board: made in the app (collage) or one uploaded image. `actions` sit in its header. `sub`: a line under the title (which 12Ws it's on). */
+export function VisionBoard({ boardId, actions, sub }: { boardId: string; actions?: ReactNode; sub?: string }) {
   const wide = useIsWide();
-  const board = useVisionBoard(quarterId);
-  const style = useDocument<"quarters", { bg: string | null }>({
-    table: "quarters",
-    keyColumn: "id",
-    keyValue: quarterId,
-    conflictColumns: "id",
-    // The cycle row always exists: save with UPDATE.
-    updateOnly: true,
-    fromRow: (r) => ({ bg: r?.vision_bg ?? null }),
-    toRow: (d) => ({ vision_bg: d.bg }),
-  });
-  const [opened, setOpened] = useState(startOpen);
+  const boards = useVisionBoards();
+  const row = boards.byId(boardId);
+  const board = useVisionBoard(boardId);
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState("");
   const [large, setLarge] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
   const [colorFor, setColorFor] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
-  const pastWords = usePastWords(quarterId, board.items.filter((i) => i.kind === "text").map((i) => i.text));
-  const urls = useVisionImageUrls(board.items.map((i) => i.file_path).filter((p): p is string => !!p));
+  const pastWords = usePastWords(boardId, board.items.filter((i) => i.kind === "text").map((i) => i.text));
+  const urls = useVisionImageUrls([...board.items.map((i) => i.file_path), row?.image_path].filter((p): p is string => !!p));
 
   const empty = board.items.length === 0 && board.uploading === 0;
-  if (board.loading) return null;
-  if (empty && !opened) {
+  if (board.loading || !row) return null;
+  const title = row.title.trim() || "Vision board";
+  const titleBlock = (style?: StyleProp<TextStyle>) => (
+    <View style={{ flexShrink: 1 }}>
+      <Text style={[s.label, style]}>{title}</Text>
+      {sub ? <Text style={[s.sub, style]}>{sub}</Text> : null}
+    </View>
+  );
+  const nameInput = (
+    <RuleInput value={row.title} maxLength={120} onChangeText={(t) => boards.rename(row.id, t)} placeholder="Name it (e.g. 2027, Spring)" style={s.nameInput} />
+  );
+
+  // An uploaded board: the picture itself, large.
+  if (row.kind === "image") {
+    const url = row.image_path ? urls[row.image_path] : undefined;
     return (
-      <OutlineButton gold style={s.reveal} onPress={() => setOpened(true)}>
-        + Vision board
-      </OutlineButton>
+      <View style={s.board}>
+        <View style={s.head}>
+          {editing ? nameInput : titleBlock()}
+          <View style={s.headActions}>
+            <GhostButton onPress={() => setEditing(!editing)}>{editing ? "Done" : "Rename"}</GhostButton>
+            {actions}
+          </View>
+        </View>
+        <Pressable accessibilityLabel="See larger" onPress={() => url && setLarge(url)} style={[s.uploaded, { height: wide ? 560 : 320 }]}>
+          {url ? <Image source={{ uri: url }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : <View style={[StyleSheet.absoluteFill, s.loadingTile]} />}
+        </Pressable>
+        <Modal visible={!!large} transparent animationType="fade" onRequestClose={() => setLarge(null)}>
+          <Pressable style={s.lightbox} onPress={() => setLarge(null)} accessibilityLabel="Close">
+            {large ? <Image source={{ uri: large }} style={s.lightboxImg} resizeMode="contain" /> : null}
+          </Pressable>
+        </Modal>
+      </View>
     );
   }
 
-  const bg = isVisionColor(style.doc.bg) ? style.doc.bg : null;
+  const bg = isVisionColor(row.bg) ? row.bg : null;
   const dark = !!bg && isDark(bg);
   const wordColor = (c: string | null | undefined) => (isVisionColor(c) ? c : dark ? LIGHT_TEXT : colors.ink);
   const boardStyle = [s.board, bg ? { backgroundColor: bg } : null];
   // Labels and buttons on a chosen colour: light on dark ones, ink on light ones (the default
   // muted grey disappears on mid tones like mauve).
   const onBg = bg ? { color: dark ? LIGHT_TEXT : colors.ink, opacity: 0.8 } : null;
-  const labelStyle = [s.label, onBg];
 
   const addImages = async () => {
     setNote("");
@@ -86,10 +102,13 @@ export function VisionBoard({ quarterId, startOpen = false }: { quarterId: strin
     return (
       <View style={boardStyle}>
         <View style={s.head}>
-          <Text style={labelStyle}>Vision board</Text>
-          <GhostButton onPress={() => setEditing(true)}>
-            <Text style={[s.ghostText, onBg]}>Edit</Text>
-          </GhostButton>
+          {titleBlock(onBg)}
+          <View style={s.headActions}>
+            <GhostButton onPress={() => setEditing(true)}>
+              <Text style={[s.ghostText, onBg]}>Edit</Text>
+            </GhostButton>
+            {actions}
+          </View>
         </View>
         <View style={s.collage}>
           {showable.map((item, i) => {
@@ -119,7 +138,7 @@ export function VisionBoard({ quarterId, startOpen = false }: { quarterId: strin
   return (
     <View style={boardStyle}>
       <View style={s.head}>
-        <Text style={labelStyle}>Vision board</Text>
+        {nameInput}
         <View style={s.headActions}>
           {canPickFiles ? <GhostButton onPress={addImages}><Text style={[s.ghostText, onBg]}>+ Image</Text></GhostButton> : null}
           <GhostButton
@@ -130,9 +149,7 @@ export function VisionBoard({ quarterId, startOpen = false }: { quarterId: strin
           >
             <Text style={[s.ghostText, onBg]}>+ Words</Text>
           </GhostButton>
-          {empty ? (
-            <GhostButton onPress={() => setOpened(false)}><Text style={[s.ghostText, onBg]}>Close</Text></GhostButton>
-          ) : (
+          {empty ? null : (
             <GhostButton
               onPress={() => {
                 setEditing(false);
@@ -142,6 +159,7 @@ export function VisionBoard({ quarterId, startOpen = false }: { quarterId: strin
               <Text style={[s.ghostText, onBg]}>Done</Text>
             </GhostButton>
           )}
+          {actions}
         </View>
       </View>
 
@@ -160,9 +178,9 @@ export function VisionBoard({ quarterId, startOpen = false }: { quarterId: strin
       {/* Background: the default (like a highlighted card) or one of the palette colours. */}
       <View style={s.swatchRow}>
         <Text style={[s.swatchLabel, onBg]}>Background</Text>
-        <Swatch label="Default" selected={!bg} onPress={() => style.patch({ bg: null })} />
+        <Swatch label="Default" selected={!bg} onPress={() => boards.setBg(row.id, null)} />
         {VISION_COLORS.map((c) => (
-          <Swatch key={c.hex} hex={c.hex} label={c.name} selected={bg === c.hex} onPress={() => style.patch({ bg: c.hex })} />
+          <Swatch key={c.hex} hex={c.hex} label={c.name} selected={bg === c.hex} onPress={() => boards.setBg(row.id, c.hex)} />
         ))}
       </View>
 
@@ -316,6 +334,9 @@ function Swatch({ hex, label, selected, onPress }: { hex?: string; label: string
 }
 
 const s = StyleSheet.create({
+  sub: { fontFamily: fonts.sans, fontSize: 12, color: colors.mutedForeground, marginTop: 2 },
+  nameInput: { flex: 1, minWidth: 160, fontSize: 15 },
+  uploaded: { width: "100%", borderRadius: radius.md, overflow: "hidden" },
   pastRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.xs, marginBottom: space.sm },
   pastChip: { borderWidth: 1, borderColor: alpha("gold", "80"), borderRadius: 14, paddingVertical: 4, paddingHorizontal: 10, maxWidth: 320 },
   pastText: { fontFamily: fonts.sans, fontSize: 12, color: colors.ink },

@@ -189,3 +189,18 @@ export function useOpenGoals(enabled: boolean) {
 
   return { goals: withSteps, loading: goals.isPending, letGo, bringIn };
 }
+
+/** All your 12Ws, oldest first (for labelling which 12Ws a vision board is on). */
+export function useQuarterList() {
+  const userId = useUserId();
+  const q = useQuery({
+    queryKey: ["quarters", userId, "all"],
+    enabled: !!userId,
+    queryFn: async () => {
+      const { data, error } = await rawDb.from("quarters").select("*").order("start_date", { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as QuarterRow[];
+    },
+  });
+  return q.data ?? [];
+}

@@ -4,15 +4,15 @@
 import { Sparkles, X } from "lucide-react-native";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useMyBirthday } from "@/data/my-birthday";
-import { useVisionBoard } from "@/data/vision";
+import { useVisionBoards } from "@/data/vision";
 import { alpha, colors, fonts, radius, space } from "@/theme/tokens";
 
 export const VISION_BOARD_ID = "vision-board";
 
 export function VisionHint({ quarterId }: { quarterId: string }) {
-  const board = useVisionBoard(quarterId);
+  const boards = useVisionBoards();
   const me = useMyBirthday();
-  if (board.loading || board.items.length || !me.birthday || me.birthday.dismissed.includes("vision-board")) return null;
+  if (boards.loading || boards.forQuarter(quarterId).length || !me.birthday || me.birthday.dismissed.includes("vision-board")) return null;
   const hide = () => me.dismiss("vision-board");
   return (
     <View style={s.row} accessibilityRole="summary">

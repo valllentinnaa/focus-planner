@@ -7,7 +7,7 @@ import type { Database } from "@/lib/database.types";
 import { useUserId } from "./auth";
 
 type Tables = Database["public"]["Tables"];
-type ListTable = "food_items" | "goals" | "goal_steps" | "habit_checks" | "routines" | "routine_checks" | "people" | "gift_ideas" | "wishlist_items" | "clipboard_items" | "vision_items" | "ideas" | "goal_dump" | "clipboard_attachments" | "away_periods";
+type ListTable = "food_items" | "goals" | "goal_steps" | "habit_checks" | "routines" | "routine_checks" | "people" | "gift_ideas" | "wishlist_items" | "clipboard_items" | "vision_items" | "ideas" | "goal_dump" | "clipboard_attachments" | "away_periods" | "vision_boards" | "vision_board_links";
 type Row<T extends ListTable> = Tables[T]["Row"];
 type Insert<T extends ListTable> = Tables[T]["Insert"];
 
