@@ -30,6 +30,7 @@ export default function IdeasScreen() {
               ideas={ideas.ideas}
               onAdd={(text) => ideas.add({ area, text, position: ideas.nextPos(area) })}
               onEdit={(id, text) => ideas.update(id, { text })}
+              onNote={(id, v) => ideas.update(id, { text: v.title, body: v.body })}
               onRemove={(id) => ideas.remove(id)}
               onError={setNotice}
               moveTo={(idea) => [

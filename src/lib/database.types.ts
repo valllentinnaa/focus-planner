@@ -99,6 +99,8 @@ export type TaskRow = {
   id: string;
   user_id: string;
   text: string;
+  /** A longer note behind the line ("" when none). */
+  body?: string;
   done: boolean;
   week_start: string;
   area: TaskArea | null;
@@ -186,6 +188,8 @@ export type IdeaRow = {
   user_id: string;
   area: IdeaArea;
   text: string;
+  /** A longer note behind the line ("" when none). */
+  body?: string;
   position: number;
   /** Filed from a Clipboard line with images / voice notes: that line (its media show here). */
   clip_item_id?: string | null;
@@ -215,6 +219,8 @@ export type ClipboardAttachmentRow = {
 } & Timestamps;
 
 export type ClipboardItemRow = {
+  /** A longer note behind the line ("" when none). */
+  body?: string;
   /** Moved into Ideas / a dump with its images or voice notes: off the Clipboard, media kept. */
   filed_at?: string | null;
   id: string;

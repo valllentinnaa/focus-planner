@@ -76,7 +76,7 @@ export function useClipboard() {
     const text = item.text.trim() || (item.audio_path ? "Voice note" : item.image_path ? "Image" : "");
     const { error } = await rawDb
       .from("tasks")
-      .insert({ id: newId(), ...taskFromClipboard(text, iso, wholeWeek, area) });
+      .insert({ id: newId(), ...taskFromClipboard(text, iso, wholeWeek, area), body: item.body ?? "" });
     if (error) throw error;
     if (!hasMedia(item)) list.remove(item.id);
     await qc.invalidateQueries({ queryKey: ["tasks"] });
@@ -101,7 +101,7 @@ export function useClipboard() {
     // Images / voice notes stay on this line; the idea links to it so they show there too.
     if (!startMove(item.id)) return;
     try {
-      const { error } = await rawDb.from("ideas").insert({ id: newId(), area, text: text.slice(0, 500), position: 999, clip_item_id: hasMedia(item) ? item.id : null });
+      const { error } = await rawDb.from("ideas").insert({ id: newId(), area, text: text.slice(0, 500), body: item.body ?? "", position: 999, clip_item_id: hasMedia(item) ? item.id : null });
       if (error) throw error;
       leave(item);
     } finally {
@@ -117,7 +117,8 @@ export function useClipboard() {
   const moveToWishlist = async (item: ClipboardItemRow) => {
     const { text, link } = splitLink(item.text.trim());
     if (!startMove(item.id)) return false;
-    const keep = hasMedia(item);
+    // A wishlist line can't hold the note either: the line stays here with it.
+    const keep = hasMedia(item) || !!item.body?.trim();
     try {
       const { error } = await rawDb.from("wishlist_items").insert({ id: newId(), text: (text || (item.image_path ? "Image" : "Gift")).slice(0, 500), link, position: 999 });
       if (error) throw error;
@@ -136,7 +137,8 @@ export function useClipboard() {
     try {
       const { error } = await rawDb.from("goal_dump").insert({ id: newId(), area, text: text.slice(0, 500), position: 999, clip_item_id: hasMedia(item) ? item.id : null });
       if (error) throw error;
-      leave(item);
+      // The bucket can't hold a note: a line with one stays here, so the note isn't lost.
+      if (!item.body?.trim()) leave(item);
     } finally {
       moving.delete(item.id);
     }

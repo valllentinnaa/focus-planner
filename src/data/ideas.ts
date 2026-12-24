@@ -17,8 +17,8 @@ const isDumpOnly = (area: IdeaArea) => area === "food" || area === "presents" ||
 export const weekStartIn = (weeks: 0 | 1) => toISO(addWeeks(mondayOf(new Date()), weeks));
 
 /** A task in a week's life-area list. */
-async function addTask(text: string, area: TaskArea, weekStart: string) {
-  const { error } = await rawDb.from("tasks").insert({ id: newId(), text: text.trim(), done: false, position: 999, area, task_date: null, week_start: weekStart });
+async function addTask(text: string, area: TaskArea, weekStart: string, body = "") {
+  const { error } = await rawDb.from("tasks").insert({ id: newId(), text: text.trim(), body, done: false, position: 999, area, task_date: null, week_start: weekStart });
   if (error) throw error;
 }
 
@@ -39,7 +39,7 @@ export function useIdeas() {
   /** Into this or next week's life-area list, as a task. */
   const toWeek = async (idea: IdeaRow, weeks: 0 | 1 = 0) => {
     if (isDumpOnly(idea.area)) return;
-    await addTask(idea.text, idea.area, weekStartIn(weeks));
+    await addTask(idea.text, idea.area, weekStartIn(weeks), idea.body ?? "");
     list.remove(idea.id);
     await refresh();
   };

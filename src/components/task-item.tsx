@@ -10,7 +10,8 @@ import { AREAS, AREA_LABELS } from "@/lib/tasks";
 import type { TaskOps } from "@/data/tasks";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { CheckBox, GhostButton, OutlineButton, RuleInput, RemoveButton } from "./ui";
-import { Clock, X } from "lucide-react-native";
+import { Clock, NotebookText, X } from "lucide-react-native";
+import { NoteDialog } from "./note-dialog";
 import { extractTime, parseHM, shortTime } from "@/lib/task-time";
 import { DragHandle } from "./drag";
 import { useFocusLink } from "./week-focus";
@@ -52,6 +53,8 @@ export function TaskItem({
   // Written in a blank line with "⋯": open straight on its options.
   const [menu, setMenu] = useState(() => ops.menuId === task.id);
   const [addingEvent, setAddingEvent] = useState(false);
+  const [noting, setNoting] = useState(false);
+  const hasNote = !!task.body?.trim();
   const calendar = useCalendarStatus();
   // Any task can go into Google Calendar (Week lists too); one without a day starts on today.
   const canAddEvent = calendarAvailable && calendar.accounts.length > 0;
@@ -143,6 +146,11 @@ export function TaskItem({
           tint && shownDone ? s.tintDone : null,
         ]}
       />
+      {hasNote ? (
+        <Pressable onPress={() => setNoting(true)} hitSlop={6} accessibilityLabel="Open note" style={({ pressed }) => pressed && { opacity: 0.6 }}>
+          <NotebookText size={14} color={colors.gold} strokeWidth={1.7} />
+        </Pressable>
+      ) : null}
       {md ? <Text style={[s.count, md.done && s.done]}>×{md.done ? md.total : md.open}</Text> : null}
       {showDay && pickedDays.length ? (
         <Pressable onPress={() => { setWeekOffset(0); setMenu(true); }} hitSlop={4} accessibilityLabel={`On ${pickedDays.map((d) => format(fromISO(d), "EEEE")).join(", ")}. Change days`}>
@@ -175,6 +183,17 @@ export function TaskItem({
           onPress={() => (inDay && task.area ? ops.unschedule(task) : ops.remove(task.id))} />
       ) : null}
 
+      {noting ? (
+        <NoteDialog
+          initial={{ title: task.text, body: task.body ?? "" }}
+          titlePlaceholder="Task"
+          onSave={async (v) => {
+            if (v.title !== task.text) ops.setText(task.id, v.title);
+            await ops.setBody(task.id, v.body);
+          }}
+          onClose={() => setNoting(false)}
+        />
+      ) : null}
       {addingEvent ? (
         <AddEventSheet initial={{ title: task.text, date: task.task_date ?? toISO(new Date()), time: task.task_time }} onClose={() => setAddingEvent(false)} />
       ) : null}
@@ -220,6 +239,10 @@ export function TaskItem({
                 </Text>
               </Pressable>
             ) : null}
+
+            <Pressable style={s.makeFocus} onPress={() => { setMenu(false); setNoting(true); }}>
+              <Text style={s.postponeText}>✎  {hasNote ? "Open note" : "Add a note"}</Text>
+            </Pressable>
 
             {canAddEvent ? (
               <Pressable style={s.makeFocus} onPress={() => { setMenu(false); setAddingEvent(true); }}>

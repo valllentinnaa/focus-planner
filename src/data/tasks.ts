@@ -160,6 +160,14 @@ export function useTaskOps() {
           }, TEXT_SAVE_MS),
         );
       },
+      /** The note behind a task (kept on the list item; its days show it too). */
+      setBody(id: string, body: string) {
+        const row = cachedRows().find((r) => r.id === id);
+        const root = row?.parent_id ?? id;
+        const ids = [root, ...cachedRows().filter((r) => r.parent_id === root).map((r) => r.id)];
+        eachSlice((rows) => rows.map((r) => (ids.includes(r.id) ? { ...r, body } : r)));
+        return Promise.all(ids.map((i) => new Promise<void>((res, rej) => afterInsert(i, () => persist.mutate({ id: i, body }, { onSuccess: () => res(), onError: rej })))));
+      },
       /** Set (or clear) a day task's time; optionally replace its text (time moved out of it). */
       setTime(id: string, time: string | null, text?: string) {
         const existing = timers.current.get(id);
