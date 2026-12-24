@@ -70,7 +70,7 @@ export function Screen({ children, touch }: { children: ReactNode; /** Touch han
   }, [setScroller]);
   const updateMax = () => (maxOffset.current = Math.max(0, contentH.current - viewH.current));
   return (
-    <KeyboardAvoidingView style={s.root} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView nativeID="fp-screen" style={s.root} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScreenScroll.Provider value={ctx}>
       <ScrollView
         ref={scroll}
@@ -101,12 +101,19 @@ export function Screen({ children, touch }: { children: ReactNode; /** Touch han
 }
 
 /** Eyebrow + big italic title on the left, controls on the right (stacks on narrow screens). */
-export function PageTitle({ eyebrow, title, plain, right }: { eyebrow: string; title: string; plain?: boolean; right?: ReactNode }) {
+export function PageTitle({ eyebrow, title, plain, right, badge }: { eyebrow: string; title: string; plain?: boolean; right?: ReactNode; badge?: ReactNode }) {
   const wide = useIsWide();
   return (
     <View style={[s.titleRow, wide && { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }]}>
       <View>
-        <Eyebrow style={{ marginBottom: 6 }}>{eyebrow}</Eyebrow>
+        {badge ? (
+          <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 24, marginBottom: 6 }}>
+            <Eyebrow>{eyebrow}</Eyebrow>
+            {badge}
+          </View>
+        ) : (
+          <Eyebrow style={{ marginBottom: 6 }}>{eyebrow}</Eyebrow>
+        )}
         <Display italic={!plain} style={wide && { fontSize: 64, lineHeight: 64 }}>
           {title}
         </Display>

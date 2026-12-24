@@ -1,4 +1,5 @@
 import { addDays, addWeeks, format } from "date-fns";
+import { useVacationBackdrop } from "@/lib/vacation-backdrop";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -56,7 +57,7 @@ import {
   weekSummary,
 } from "@/lib/week-review";
 import { CompleteLastWeek } from "@/components/complete-last-week";
-import { AwayStrip, VacationSuggest, WelcomeBack } from "@/components/away-panels";
+import { AwayStrip, VacationBadge, VacationSuggest, WelcomeBack } from "@/components/away-panels";
 import { useAway } from "@/data/away";
 
 const NO_TASKS: TaskRow[] = [];
@@ -82,6 +83,7 @@ export default function WeekScreen() {
   const awayWeekPeriod = away.week(key);
   const awayStripPeriod = away.inWeek(key);
   const awayNow = !!away.now;
+  useVacationBackdrop(!!awayWeekPeriod);
 
   const { doc, patch, loading: weekLoading } = useWeek(key);
   const { tasks: weekTasks, loading: tasksLoading } = useWeekTasks(key);
@@ -146,7 +148,7 @@ export default function WeekScreen() {
     ? cycleWeek(key, quarter.start_date, completedWeeks.weeks, weekKey(new Date()))
     : null;
   const qWeek = cw?.kind === "week" ? cw.n : null;
-  const weekLabel = awayWeekPeriod ? "Vacation" : cw ? cycleWeekLabel(cw) : null;
+  const weekLabel = cw ? cycleWeekLabel(cw) : null;
 
   // "Complete week": the week's celebration, then on to planning the next week.
   // (?review=1 opens the celebration any time, just to look again.)
@@ -300,6 +302,7 @@ export default function WeekScreen() {
 
         <PageTitle
           eyebrow={weekLabel ?? "Week"}
+          badge={awayWeekPeriod ? <VacationBadge /> : undefined}
           title="Focus Plan"
           right={
             <View style={s.titleRight}>

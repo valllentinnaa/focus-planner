@@ -28,13 +28,15 @@ export type Answers = {
   colors: AreaColors;
   /** Sections picked for the Today page; null: not asked (keep the current ones). */
   daily: BuiltinKey[] | null;
+  /** Body section on Today: water and/or bowel tracking (null: not asked). */
+  body: BodyKey[] | null;
   /** Shared lists: the shopping list (lives in Food) and the family to-dos (the Family page). */
   shareShopping: boolean;
   shareFamily: boolean;
 };
 
 export const NO_ANSWERS: Answers = {
-  food: false, presents: false, name: "", gender: null, habits: [], calm: false, colors: SUGGESTED, daily: null, shareShopping: false, shareFamily: false,
+  food: false, presents: false, name: "", gender: null, habits: [], calm: false, colors: SUGGESTED, daily: null, body: null, shareShopping: false, shareFamily: false,
 };
 
 /** Colours come only after "keep it calm"; the calendar question only where it can be connected. */
@@ -74,6 +76,12 @@ export const DAILY_CHOICES: { key: BuiltinKey; label: string; note: string }[] =
   { key: "notes", label: "Diary", note: "A few lines about the day" },
 ];
 
+export type BodyKey = "water" | "bowel";
+export const BODY_CHOICES: { key: BodyKey; label: string; note: string }[] = [
+  { key: "water", label: "Water", note: "Tap a glass each time you drink" },
+  { key: "bowel", label: "Bowel movements", note: "A quick tick, private to you" },
+];
+
 /** Pre-ticked on the Today question: everything, or just gratitude for a calm planner. */
 export const defaultDaily = (calm: boolean): BuiltinKey[] => (calm ? ["gratitude"] : DAILY_CHOICES.map((c) => c.key));
 
@@ -105,6 +113,8 @@ export function onboardingSetup(a: Answers, current: { calm: boolean; layout: Da
     menu,
     layout,
     habits: a.habits,
+    /** null: not asked, so leave tracking as it is. */
+    body: a.body ? { water: a.body.includes("water"), bowel: a.body.includes("bowel") } : null,
     /** null: not asked, so leave their colours alone. */
     colors: a.calm ? { value: a.colors, on: hasAreaColors(a.colors) } : null,
   };

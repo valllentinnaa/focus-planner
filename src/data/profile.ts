@@ -73,9 +73,10 @@ export function useFinishOnboarding() {
       });
       if (error) throw error;
       qc.setQueryData(["profiles", userId, userId], data);
-      // Gender sits outside the setup transaction (one column; harmless if it fails).
-      if (x.gender) {
-        const row = await saveRow(rawDb, { table: "profiles", keyColumn: "id", keyValue: userId, columns: { gender: x.gender }, updateOnly: true }).catch(() => null);
+      // Gender and body tracking sit outside the setup transaction (plain columns; harmless if it fails).
+      const extra = { ...(x.gender ? { gender: x.gender } : {}), ...(x.body ? { track_water: x.body.water, track_bowel: x.body.bowel } : {}) };
+      if (Object.keys(extra).length) {
+        const row = await saveRow(rawDb, { table: "profiles", keyColumn: "id", keyValue: userId, columns: extra, updateOnly: true }).catch(() => null);
         if (row) qc.setQueryData(["profiles", userId, userId], row);
       }
       // The habits may have opened the first 12W.

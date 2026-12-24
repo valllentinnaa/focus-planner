@@ -1,12 +1,13 @@
 // Vacation mode on the Week page: the strip while you're away, a suggestion when your Google
 // Calendar shows time off (it always asks first), and "welcome back" once it's over.
 import { addDays, format } from "date-fns";
-import { Palmtree, Sparkles, X } from "lucide-react-native";
+import { Palmtree, Sparkles, Sun, X } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useAway, useDismissedAway } from "@/data/away";
 import { useCalendarEvents } from "@/data/calendar";
 import { vacationSuggestions, type AwayPeriod } from "@/lib/away";
 import { fromISO, toISO } from "@/lib/dates";
+import { Eyebrow } from "@/components/ui";
 import { alpha, colors, fonts, radius, space } from "@/theme/tokens";
 
 const day = (iso: string) => format(fromISO(iso), "MMM d");
@@ -113,3 +114,13 @@ const s = StyleSheet.create({
   btn: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.sm, backgroundColor: colors.gold },
   btnText: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 1.6, textTransform: "uppercase", color: colors.paper },
 });
+
+/** "☀ Vacation mode" next to a page's eyebrow. */
+export function VacationBadge() {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }} accessibilityRole="text" accessibilityLabel="Vacation mode">
+      <Sun size={18} color={colors.gold} strokeWidth={1.5} />
+      <Eyebrow>Vacation mode</Eyebrow>
+    </View>
+  );
+}

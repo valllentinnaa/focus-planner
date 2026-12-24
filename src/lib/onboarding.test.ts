@@ -81,3 +81,8 @@ describe("themeForGender", () => {
     expect(themeForGender("undisclosed")).toBe("light");
   });
 });
+
+describe("body tracking in setup", () => {
+  it("leaves tracking alone when not asked", () => expect(onboardingSetup({ ...NO_ANSWERS }).body).toBeNull());
+  it("turns on what they picked", () => expect(onboardingSetup({ ...NO_ANSWERS, body: ["water"] }).body).toEqual({ water: true, bowel: false }));
+});

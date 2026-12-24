@@ -11,7 +11,7 @@ import { calendarAvailable, useCalendarOps } from "@/data/calendar";
 import { circlesAvailable } from "@/data/circles";
 import { sharingErrorText, useProfileLink, profileUrl } from "@/data/connections";
 import { useFinishOnboarding } from "@/data/profile";
-import { chosenHabits, DAILY_CHOICES, defaultDaily, GENDERS, HABIT_IDEAS, MAX_HABITS, NO_ANSWERS, onboardingSetup, setupPages, stepsFor, themeForGender, type Answers, type Step } from "@/lib/onboarding";
+import { BODY_CHOICES, chosenHabits, DAILY_CHOICES, defaultDaily, GENDERS, HABIT_IDEAS, MAX_HABITS, NO_ANSWERS, onboardingSetup, setupPages, stepsFor, themeForGender, type Answers, type Step } from "@/lib/onboarding";
 import { setThemePref } from "@/theme/theme";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { CheckBox, Display, Eyebrow, GhostButton, GoldButton, OutlineButton, RuleInput } from "@/components/ui";
@@ -31,6 +31,7 @@ export default function Welcome() {
   const i = steps.indexOf(step);
   const back = () => setStep(steps[Math.max(0, i - 1)]!);
   const daily = answers.daily ?? defaultDaily(answers.calm);
+  const body = answers.body ?? [];
   const answer = (change: Partial<Answers> = {}) => {
     const next = { ...answers, ...change };
     const list = stepsFor(next, calendarAvailable);
@@ -263,8 +264,23 @@ export default function Welcome() {
                     );
                   })}
                 </View>
-                <Gold onPress={() => answer({ daily })}>Continue</Gold>
-                <GhostButton style={s.skip} onPress={() => answer({ daily: [] })}>Just tasks and calendar</GhostButton>
+                <Text style={s.group}>Body</Text>
+                <View style={s.list}>
+                  {BODY_CHOICES.map((c) => {
+                    const on = body.includes(c.key);
+                    return (
+                      <Tick
+                        key={c.key}
+                        checked={on}
+                        label={c.label}
+                        note={c.note}
+                        onPress={() => setAnswers((a) => ({ ...a, body: on ? body.filter((k) => k !== c.key) : [...body, c.key] }))}
+                      />
+                    );
+                  })}
+                </View>
+                <Gold onPress={() => answer({ daily, body })}>Continue</Gold>
+                <GhostButton style={s.skip} onPress={() => answer({ daily: [], body: [] })}>Just tasks and calendar</GhostButton>
               </>
             ) : null}
 
@@ -456,6 +472,7 @@ const s = StyleSheet.create({
   badge: { flexDirection: "row", alignItems: "center", gap: 4 },
   badgeText: { fontFamily: fonts.displayItalic, fontSize: 17, color: colors.gold },
   list: { marginVertical: space.xs },
+  group: { fontFamily: fonts.sans, fontSize: 11, letterSpacing: 2.2, textTransform: "uppercase", color: colors.mutedForeground, marginTop: space.md },
   tickRow: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44 },
   tickText: { flex: 1, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.rule, borderStyle: "dashed" },
   tickLabel: { fontFamily: fonts.sans, fontSize: 16, color: colors.ink },
