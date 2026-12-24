@@ -1,8 +1,8 @@
 // Clipboard — a quick dump. Type a line and hit Enter, or record a voice note. Flag it burgundy if
 // it needs attention. Give it a date and it moves into your planner as a task on that day.
 import { addDays, format } from "date-fns";
-import { CalendarPlus, ChevronDown, Flag, ImagePlus, Lightbulb } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { CalendarPlus, ChevronDown, Flag, ImagePlus, Lightbulb, NotebookPen, NotebookText } from "lucide-react-native";
+import { useEffect, useRef, useState } from "react";
 import { Image, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { importSharedInbox, isVoiceLimitError, useClipboard, useClipboardImageUrls, useClipboardVoiceUrls, usePlan, VOICE_LIMIT } from "@/data/clipboard";
 import { VoicePlayer, VoiceRecorder } from "@/components/checkin/voice-note";
@@ -17,6 +17,7 @@ import { CustomDate } from "@/components/custom-date";
 import { alpha, colors, fonts, space } from "@/theme/tokens";
 import { Hint, PageTitle, Screen } from "@/components/screen";
 import { CheckBox, Display, GhostButton, RemoveButton, RuleInput } from "@/components/ui";
+import { NoteDialog } from "@/components/note-dialog";
 
 const DUMP_AREAS: [GoalDumpRow["area"], string][] = [
   ["personal", "Personal life"],
@@ -36,7 +37,7 @@ const DUMPS: IdeaArea[] = ["food", "presents", "family"];
 
 export default function ClipboardScreen() {
   const { settings } = useSettings();
-  const { items, attachments, attachmentsOf, attachVoice, attachImages, removeAttachment, add, update, removeItem, moveToDay, moveToIdeas, moveToDump, moveToWishlist, addVoice, addShared, savingVoice, saveError } = useClipboard();
+  const { items, attachments, attachmentsOf, attachVoice, attachImages, removeAttachment, add, update, remove, removeItem, moveToDay, moveToIdeas, moveToDump, moveToWishlist, addVoice, addShared, savingVoice, saveError } = useClipboard();
   const voiceUrls = useClipboardVoiceUrls([...items.map((i) => i.audio_path), ...attachments.filter((a) => a.kind === "voice").map((a) => a.path)]);
   const imageUrls = useClipboardImageUrls([...items.map((i) => i.image_path), ...attachments.filter((a) => a.kind === "image").map((a) => a.path)]);
   // Lines opened to show their full text, voice notes and images.
@@ -82,6 +83,18 @@ export default function ClipboardScreen() {
     });
   };
 
+  // A note open in the dialog: an existing line, or "new" (the line is made on the first save).
+  const [noteFor, setNoteFor] = useState<ClipboardItemRow | "new" | null>(null);
+  const newNoteId = useRef<string | null>(null);
+  const openNote = (it: ClipboardItemRow | "new") => {
+    newNoteId.current = null;
+    setNoteFor(it);
+  };
+  const removeNew = () => {
+    if (newNoteId.current) remove(newNoteId.current);
+    newNoteId.current = null;
+  };
+
   const addLine = () => {
     const text = draft.trim();
     if (!text) return;
@@ -120,6 +133,21 @@ export default function ClipboardScreen() {
 
   return (
     <Screen>
+      {noteFor ? (
+        <NoteDialog
+          initial={noteFor === "new" ? { title: "", body: "" } : { title: noteFor.text, body: noteFor.body ?? "" }}
+          isNew={noteFor === "new"}
+          titlePlaceholder="Note title"
+          onSave={(v) => {
+            if (noteFor !== "new") return update(noteFor.id, { text: v.title, body: v.body });
+            if (newNoteId.current) return update(newNoteId.current, { text: v.title, body: v.body });
+            newNoteId.current = add({ text: v.title, body: v.body, attention: false, position: items.length });
+          }}
+          onDiscard={removeNew}
+          onEmpty={noteFor === "new" ? removeNew : undefined}
+          onClose={() => setNoteFor(null)}
+        />
+      ) : null}
       <PageTitle eyebrow="Quick dump" title="Clipboard" />
       <View style={{ width: "100%" }}>
         <View style={s.row}>
@@ -132,6 +160,9 @@ export default function ClipboardScreen() {
             blurOnSubmit={false}
             style={{ flex: 1, fontSize: 16 }}
           />
+          <GhostButton accessibilityLabel="New note" onPress={() => openNote("new")}>
+            <NotebookPen size={17} color={colors.mutedForeground} strokeWidth={1.6} />
+          </GhostButton>
           {canPickFiles ? (
             <GhostButton
               accessibilityLabel="Add an image"
@@ -219,6 +250,9 @@ export default function ClipboardScreen() {
                 <GhostButton accessibilityLabel={it.attention ? "Remove flag" : "Flag as needing attention"} onPress={() => update(it.id, { attention: !it.attention })}>
                   <Flag size={15} color={it.attention ? colors.burgundy : colors.mutedForeground} fill={it.attention ? colors.burgundy : "none"} strokeWidth={1.7} />
                 </GhostButton>
+                <GhostButton accessibilityLabel={it.body?.trim() ? "Open note" : "Add a note"} onPress={() => openNote(it)}>
+                  <NotebookText size={15} color={it.body?.trim() ? colors.gold : colors.mutedForeground} strokeWidth={1.7} />
+                </GhostButton>
                 <GhostButton accessibilityLabel="Give it a date" onPress={() => setDating(it)}>
                   <CalendarPlus size={15} color={colors.gold} strokeWidth={1.7} />
                 </GhostButton>
@@ -236,6 +270,11 @@ export default function ClipboardScreen() {
                     void removeItem(it);
                   }} />
               </View>
+              {it.body?.trim() ? (
+                <Pressable onPress={() => openNote(it)} accessibilityRole="button" accessibilityLabel="Open note" style={s.notePreview}>
+                  <Text style={s.notePreviewText} numberOfLines={2}>{it.body.trim()}</Text>
+                </Pressable>
+              ) : null}
               {open.has(it.id) ? (
                 <View style={s.media}>
                   {attachmentsOf(it.id).map((att) =>
@@ -445,6 +484,8 @@ const s = StyleSheet.create({
   saveError: { fontFamily: fonts.sans, fontSize: 12, color: colors.destructive, marginBottom: space.sm },
   list: { marginTop: space.lg, gap: 2 },
   row: { flexDirection: "row", alignItems: "center", gap: 6 },
+  notePreview: { paddingLeft: 26, paddingBottom: space.xs },
+  notePreviewText: { fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.mutedForeground },
   thumb: { width: 26, height: 26, borderRadius: 4, backgroundColor: colors.muted, marginRight: 2 },
   media: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md, paddingLeft: 26, paddingTop: space.xs, paddingBottom: space.sm },
   mediaItem: { flexDirection: "row", alignItems: "center", gap: 4 },
