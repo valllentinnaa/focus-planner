@@ -1,7 +1,7 @@
 // First-run setup, "All about you": quick, tappable, one question per screen. The answers decide
 // which parts of the planner are on (see lib/onboarding); anything skipped stays off.
 import { useRouter } from "expo-router";
-import { CakeSlice, CalendarDays, Check, Gift, Leaf, Lightbulb, ListChecks, ShoppingBasket, Sparkles, Sun, Type, Users, UtensilsCrossed, type LucideIcon } from "lucide-react-native";
+import { CakeSlice, CalendarDays, Check, Gift, Leaf, Lightbulb, ListChecks, Plane, ShoppingBasket, Sparkles, Sun, Type, Users, UtensilsCrossed, type LucideIcon } from "lucide-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -190,6 +190,21 @@ export default function Welcome() {
                 ]}
                 yes="Yes, I do"
                 onPick={(presents) => answer({ presents })}
+              />
+            ) : null}
+
+            {step === "travel" ? (
+              <Feature
+                icon={Plane}
+                eyebrow="Travel"
+                title="Do you travel now and then?"
+                points={[
+                  [ListChecks, "A packing list that remembers your usual things"],
+                  [CalendarDays, "Plan each day, and see what to book before you go"],
+                  [Sun, "Your week goes simple while you're away"],
+                ]}
+                yes="Yes, I do"
+                onPick={(travel) => answer({ travel })}
               />
             ) : null}
 

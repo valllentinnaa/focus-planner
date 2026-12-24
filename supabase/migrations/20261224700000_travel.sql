@@ -7,16 +7,61 @@ create table if not exists public.trips (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   destination text not null default '' check (char_length(destination) <= 120),
-  -- ISO country code for the flag ("PT"); null = no flag.
-  country text check (country is null or country ~ '^[A-Z]{2}$'),
-  start_date date not null,
-  end_date date not null,
+  -- Flags: ISO country codes ("PT") and/or a continent ("europe").
+  countries text[] not null default '{}',
+  -- Dates are optional: the day-by-day plan and travelling mode come once they're set.
+  start_date date,
+  end_date date,
+  -- People coming along who aren't listed by name ("+2").
+  others integer not null default 0 check (others between 0 and 99),
   notes text not null default '' check (char_length(notes) <= 5000),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint trips_dates check (end_date >= start_date and end_date - start_date <= 366)
 );
 create index if not exists trips_user on public.trips (user_id, start_date);
+-- (For a database that ran an earlier draft of this file.)
+alter table public.trips add column if not exists countries text[] not null default '{}';
+alter table public.trips add column if not exists others integer not null default 0;
+alter table public.trips drop column if exists country;
+alter table public.trips alter column start_date drop not null;
+alter table public.trips alter column end_date drop not null;
+alter table public.trips drop constraint if exists trips_dates;
+alter table public.trips add constraint trips_dates
+  check ((start_date is null) = (end_date is null) and (end_date is null or (end_date >= start_date and end_date - start_date <= 366)));
+alter table public.trips drop constraint if exists trips_countries;
+alter table public.trips add constraint trips_countries check (
+  cardinality(countries) <= 20
+  and array_to_string(countries, ',') ~ '^((([A-Z]{2})|europe|asia|africa|north-america|south-america|oceania|world)(,|$))*$');
+alter table public.trips drop constraint if exists trips_others;
+alter table public.trips add constraint trips_others check (others between 0 and 99);
+
+-- Who's coming: app friends, people by email, or just a name.
+create table if not exists public.trip_people (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  trip_id uuid not null references public.trips (id) on delete cascade,
+  friend_id uuid references auth.users (id) on delete cascade,
+  email text check (email is null or (char_length(email) <= 320 and email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$')),
+  name text not null default '' check (char_length(name) <= 120),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint trip_people_who check (friend_id is not null or email is not null or btrim(name) <> '')
+);
+create index if not exists trip_people_trip on public.trip_people (user_id, trip_id);
+
+-- Travelling mode can carry flags too (from the trip, or picked in Settings → Modes).
+alter table public.away_periods add column if not exists countries text[] not null default '{}';
+alter table public.away_periods drop constraint if exists away_periods_countries;
+alter table public.away_periods add constraint away_periods_countries check (
+  cardinality(countries) <= 20
+  and array_to_string(countries, ',') ~ '^((([A-Z]{2})|europe|asia|africa|north-america|south-america|oceania|world)(,|$))*$');
+
+-- Travel and Ideas are off for new people until setup (or Settings) turns them on; Ideas stays on
+-- for everyone who already has it.
+alter table public.profiles add column if not exists show_travel boolean not null default false;
+alter table public.profiles add column if not exists show_ideas boolean not null default true;
+alter table public.profiles alter column show_ideas set default false;
 
 create table if not exists public.trip_items (
   id uuid primary key default gen_random_uuid(),
@@ -48,7 +93,7 @@ create index if not exists packing_defaults_user on public.packing_defaults (use
 do $$
 declare t text;
 begin
-  foreach t in array array['trips', 'trip_items', 'packing_defaults'] loop
+  foreach t in array array['trips', 'trip_items', 'packing_defaults', 'trip_people'] loop
     execute format('drop trigger if exists %1$s_updated_at on public.%1$s', t);
     execute format('create trigger %1$s_updated_at before update on public.%1$s for each row execute function public.set_updated_at()', t);
     execute format('alter table public.%s enable row level security', t);
@@ -60,6 +105,8 @@ begin
 end $$;
 create policy "trips owner" on public.trips for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy "packing_defaults owner" on public.packing_defaults for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+create policy "trip_people owner" on public.trip_people for all to authenticated using (user_id = auth.uid())
+  with check (user_id = auth.uid() and exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()));
 create policy "trip_items owner" on public.trip_items for all to authenticated using (user_id = auth.uid())
   with check (user_id = auth.uid() and exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid()));
 

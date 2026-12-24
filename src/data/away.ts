@@ -20,9 +20,9 @@ export function useAway() {
     week: (mondayISO: string) => awayWeek(periods, mondayISO),
     /** Away any day of the week: the strip. */
     inWeek: (mondayISO: string) => awayInWeek(periods, mondayISO),
-    add: (p: { start_date: string; end_date: string | null; title?: string; source_key?: string | null; kind?: AwayKind }) =>
+    add: (p: { start_date: string; end_date: string | null; title?: string; source_key?: string | null; kind?: AwayKind; countries?: string[] }) =>
       list.add({ kind: "vacation", title: "", source_key: null, ...p }),
-    update: (id: string, change: Partial<Pick<AwayPeriod, "start_date" | "end_date" | "title">>) => list.update(id, change),
+    update: (id: string, change: Partial<Pick<AwayPeriod, "start_date" | "end_date" | "title" | "countries">>) => list.update(id, change),
     remove: list.remove,
     /** The mode of this kind that's on today. */
     active: (kind: AwayKind) => activeOf(periods, kind, today),

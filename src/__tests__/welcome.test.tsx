@@ -27,6 +27,7 @@ describe("All about you", () => {
     await renderScreen(<Welcome />);
     await press("Not now"); // food
     await press("Not now"); // presents
+    await press("Not now"); // travel
     await press("Skip"); // name
     await press("Prefer not to say"); // gender
     expect(mockTheme).toHaveBeenCalledWith("light");
@@ -38,13 +39,14 @@ describe("All about you", () => {
     await press("Not now"); // calendar
     await press("Start planning");
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/"));
-    expect(mockFinish.mock.calls[0][0]).toMatchObject({ food: false, presents: false, habits: [], calm: false, shareShopping: false, shareFamily: false, daily: [] });
+    expect(mockFinish.mock.calls[0][0]).toMatchObject({ food: false, presents: false, travel: false, habits: [], calm: false, shareShopping: false, shareFamily: false, daily: [] });
   });
 
   test("calm, habits and a shared list; answers are saved before going to Google", async () => {
     await renderScreen(<Welcome />);
     await press("Yes, please");
     await press("Yes, I do");
+    await press("Yes, I do"); // travel
     await fireEvent.changeText(screen.getByPlaceholderText("Your name"), "Val");
     await press("That's me");
     await press("Man");
@@ -61,14 +63,14 @@ describe("All about you", () => {
     await press("Continue");
     await press("Connect it now");
     await waitFor(() => expect(mockConnect).toHaveBeenCalled());
-    expect(mockFinish.mock.calls[0][0]).toMatchObject({ food: true, presents: true, name: "Val", gender: "man", habits: ["Read", "Piano"], calm: true, shareFamily: true, daily: ["gratitude", "notes"] });
+    expect(mockFinish.mock.calls[0][0]).toMatchObject({ food: true, presents: true, travel: true, name: "Val", gender: "man", habits: ["Read", "Piano"], calm: true, shareFamily: true, daily: ["gratitude", "notes"] });
     expect(mockFinish.mock.invocationCallOrder[0]).toBeLessThan(mockConnect.mock.invocationCallOrder[0]!);
   });
 
   test("if saving fails, it says so and doesn't leave for Google", async () => {
     mockFinish.mockRejectedValue(new Error("offline"));
     await renderScreen(<Welcome />);
-    for (const t of ["Not now", "Not now", "Skip", "Woman", "Not now", "No, show me everything", "Continue", "Just me for now", "Connect it now"]) await press(t);
+    for (const t of ["Not now", "Not now", "Not now", "Skip", "Woman", "Not now", "No, show me everything", "Continue", "Just me for now", "Connect it now"]) await press(t);
     await waitFor(() => expect(screen.getByText("offline")).toBeTruthy());
     expect(mockConnect).not.toHaveBeenCalled();
   });

@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useAway, useDismissedAway } from "@/data/away";
 import { useCalendarEvents } from "@/data/calendar";
 import { lastDay, vacationSuggestions, type AwayKind, type AwayPeriod } from "@/lib/away";
+import { countryName, flagEmoji } from "@/lib/countries";
 import { fromISO, toISO } from "@/lib/dates";
 import { Eyebrow } from "@/components/ui";
 import { alpha, colors, fonts, radius, space } from "@/theme/tokens";
@@ -120,13 +121,16 @@ const s = StyleSheet.create({
 });
 
 /** "☀ Vacation mode" / "✈ Travelling mode" next to a page's eyebrow. */
-export function VacationBadge({ kind = "vacation" }: { kind?: AwayKind }) {
+export function VacationBadge({ kind = "vacation", countries = [] }: { kind?: AwayKind; countries?: string[] }) {
   const label = kind === "travel" ? "Travelling mode" : "Vacation mode";
   const Icon = kind === "travel" ? Plane : Sun;
+  const names = countries.map(countryName).join(", ");
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }} accessibilityRole="text" accessibilityLabel={label}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }} accessibilityRole="text" accessibilityLabel={names ? `${label}: ${names}` : label}>
       <Icon size={18} color={colors.gold} strokeWidth={1.5} />
       <Eyebrow>{label}</Eyebrow>
+      {/* Where you are: the trip's flags, big enough to see at a glance. */}
+      {countries.length ? <Text style={{ fontSize: 22, lineHeight: 26, letterSpacing: 2 }}>{countries.slice(0, 6).map(flagEmoji).join("")}</Text> : null}
     </View>
   );
 }

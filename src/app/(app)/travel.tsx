@@ -15,8 +15,9 @@ export default function TravelScreen() {
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const [showPast, setShowPast] = useState(false);
   const today = toISO(new Date());
-  const coming = t.trips.filter((x) => x.end_date >= today);
-  const past = t.trips.filter((x) => x.end_date < today).reverse();
+  // Trips without dates count as coming (someday); past ones have ended.
+  const coming = t.trips.filter((x) => !x.end_date || x.end_date >= today);
+  const past = t.trips.filter((x) => !!x.end_date && x.end_date < today).reverse();
   return (
     <Screen>
       <PageTitle eyebrow="Trips" title="Travel" />

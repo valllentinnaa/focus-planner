@@ -5,7 +5,7 @@ const layout = { hidden: ["steps" as const], custom: [{ id: "a", label: "Mood", 
 
 describe("stepsFor", () => {
   it("asks for colours only after calm, and about the calendar last", () => {
-    expect(stepsFor({ calm: false }, true)).toEqual(["food", "presents", "name", "gender", "habits", "calm", "today", "shared", "calendar", "done"]);
+    expect(stepsFor({ calm: false }, true)).toEqual(["food", "presents", "travel", "name", "gender", "habits", "calm", "today", "shared", "calendar", "done"]);
     expect(stepsFor({ calm: true }, true)).toContain("colors");
     expect(stepsFor({ calm: false }, false)).not.toContain("calendar");
     expect(stepsFor({ calm: false }, false)).not.toContain("textSize");

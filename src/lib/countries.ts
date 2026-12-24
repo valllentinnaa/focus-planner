@@ -35,8 +35,21 @@ const PLACES: Record<string, string> = {
   "tel aviv": "IL", jerusalem: "IL", cyprus: "CY", paphos: "CY", larnaca: "CY", malta: "MT", valletta: "MT",
 };
 
-/** 🇵🇹 from "PT". */
+/** Continents (and "anywhere") for trips that span several countries. */
+export const REGIONS: { code: string; name: string; flag: string; aliases: string[] }[] = [
+  { code: "europe", name: "Europe", flag: "🇪🇺", aliases: ["europe", "европа", "eu"] },
+  { code: "asia", name: "Asia", flag: "🌏", aliases: ["asia", "азия", "southeast asia"] },
+  { code: "africa", name: "Africa", flag: "🌍", aliases: ["africa", "африка"] },
+  { code: "north-america", name: "North America", flag: "🌎", aliases: ["north america", "северна америка"] },
+  { code: "south-america", name: "South America", flag: "🌎", aliases: ["south america", "latin america", "южна америка"] },
+  { code: "oceania", name: "Oceania", flag: "🌏", aliases: ["oceania", "australia and new zealand", "океания"] },
+  { code: "world", name: "Around the world", flag: "🌐", aliases: ["world", "around the world", "world trip", "околосветско"] },
+];
+
+/** 🇵🇹 from "PT"; a continent's sign from "europe". */
 export function flagEmoji(code: string | null | undefined) {
+  const region = REGIONS.find((r) => r.code === code);
+  if (region) return region.flag;
   if (!code || !/^[A-Za-z]{2}$/.test(code)) return "";
   return String.fromCodePoint(...[...code.toUpperCase()].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
 }
@@ -73,6 +86,7 @@ function nameIndex() {
     }
   }
   for (const [k, v] of Object.entries(PLACES)) names.set(norm(k), v);
+  for (const r of REGIONS) for (const a of r.aliases) names.set(norm(a), r.code);
   return names;
 }
 
@@ -91,13 +105,30 @@ export function guessCountry(place: string): string | null {
   return best?.code ?? null;
 }
 
-/** All countries, by English name, for the picker. */
+/** Every country and continent a place list mentions ("Lisbon, Madrid & Morocco" → PT, ES, MA). */
+export function guessCountries(text: string): string[] {
+  const out: string[] = [];
+  for (const part of text.split(/,|;|\/|&|\+| and | и |→|->|–| - /i)) {
+    const c = guessCountry(part);
+    if (c && !out.includes(c)) out.push(c);
+  }
+  if (!out.length) {
+    const c = guessCountry(text);
+    if (c) out.push(c);
+  }
+  return out;
+}
+
+/** Continents first, then all countries by English name, for the picker. */
 export function countryList(): { code: string; name: string }[] {
   const d = display("en");
-  return CODES.map((code) => ({ code, name: d?.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name));
+  return [
+    ...REGIONS.map((r) => ({ code: r.code, name: r.name })),
+    ...CODES.map((code) => ({ code, name: d?.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name)),
+  ];
 }
 
 export function countryName(code: string | null | undefined) {
   if (!code) return "";
-  return display("en")?.of(code) ?? code;
+  return REGIONS.find((r) => r.code === code)?.name ?? display("en")?.of(code) ?? code;
 }

@@ -147,7 +147,8 @@ export default function TodayScreen() {
   // Vacation: just the day's list and calendar (the journal waits until you're back).
   const away = useAway();
   const awayToday = away.on(iso);
-  useVacationBackdrop(awayToday?.kind === "vacation");
+  // Vacation and travelling share the backgrounds; travelling shows its flags in the title.
+  useVacationBackdrop(!!awayToday);
   const show = (key: BuiltinKey) => (awayToday ? key === "tasks" || key === "calendar" : isShown(layout, key));
   const field = (key: TextKey, label: string, lines = 1) => (
     <View key={key} style={{ flex: 1, minWidth: 0 }}>
@@ -237,7 +238,7 @@ export default function TodayScreen() {
       {awayToday ? null : <First12wCard />}
       <PageTitle
         eyebrow={iso === todayISO ? "Today" : format(date, "EEEE")}
-        badge={awayToday ? <VacationBadge kind={awayToday.kind} /> : undefined}
+        badge={awayToday ? <VacationBadge kind={awayToday.kind} countries={awayToday.countries ?? []} /> : undefined}
         title="Daily Journal"
         right={
           <View style={{ gap: space.sm, alignItems: wide ? "flex-end" : "flex-start" }}>

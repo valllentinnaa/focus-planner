@@ -1,4 +1,4 @@
-import { flagEmoji, guessCountry } from "./countries";
+import { flagEmoji, guessCountries, guessCountry } from "./countries";
 
 describe("trip flags", () => {
   it("makes a flag from a country code", () => {
@@ -18,5 +18,14 @@ describe("trip flags", () => {
   it("says nothing when it can't tell", () => {
     expect(guessCountry("")).toBeNull();
     expect(guessCountry("grandma's")).toBeNull();
+  });
+});
+
+describe("several places", () => {
+  it("finds every country and continent", () => {
+    expect(guessCountries("Lisbon, Madrid & Morocco")).toEqual(["PT", "ES", "MA"]);
+    expect(guessCountries("Europe")).toEqual(["europe"]);
+    expect(flagEmoji("europe")).toBe("🇪🇺");
+    expect(guessCountries("Рим и Атина")).toEqual(["IT", "GR"]);
   });
 });

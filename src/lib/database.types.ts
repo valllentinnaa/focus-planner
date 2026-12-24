@@ -34,6 +34,8 @@ export type ProfileRow = {
   dismissed_prompts?: string[];
   /** The board the Vision page opens on. */
   vision_home_board?: string | null;
+  show_travel?: boolean;
+  show_ideas?: boolean;
   /** { work: "sky", … } — swatch names; see lib/area-colors. */
   area_colors?: unknown;
   show_area_colors?: boolean;
@@ -232,6 +234,8 @@ export type AwayPeriodRow = {
   start_date: string;
   /** null: on until switched off. */
   end_date: string | null;
+  /** Travelling: flags to show (country codes or continents). */
+  countries?: string[];
   title: string;
   source_key: string | null;
   created_at: string;
@@ -261,10 +265,13 @@ export type TripRow = {
   id: string;
   user_id: string;
   destination: string;
-  /** ISO country code for the flag ("PT"), or null. */
-  country: string | null;
-  start_date: string;
-  end_date: string;
+  /** Flags: ISO country codes ("PT") and/or continents ("europe"). */
+  countries: string[];
+  /** Optional: the day-by-day plan and travelling mode come once both are set. */
+  start_date: string | null;
+  end_date: string | null;
+  /** People along who aren't listed by name. */
+  others: number;
   notes: string;
 } & Timestamps;
 
@@ -283,6 +290,9 @@ export type TripItemRow = {
   keep: boolean;
   position: number;
 } & Timestamps;
+
+/** Someone on a trip: an app friend, an email, or just a name. */
+export type TripPersonRow = { id: string; user_id: string; trip_id: string; friend_id: string | null; email: string | null; name: string } & Timestamps;
 
 export type PackingDefaultRow = { id: string; user_id: string; text: string; position: number } & Timestamps;
 
@@ -446,7 +456,8 @@ export type Database = {
       entitlements: Table<EntitlementRow, "user_id" | "plan", "updated_at" | "comped">;
       vision_items: Table<VisionItemRow, "kind">;
       vision_boards: Table<VisionBoardRow, never>;
-      trips: Table<TripRow, "start_date" | "end_date">;
+      trips: Table<TripRow, never>;
+      trip_people: Table<TripPersonRow, "trip_id">;
       trip_items: Table<TripItemRow, "trip_id" | "kind">;
       packing_defaults: Table<PackingDefaultRow, "text">;
       vision_board_links: Table<VisionBoardLinkRow, "board_id" | "quarter_id">;

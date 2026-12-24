@@ -7,6 +7,8 @@ import { addDays, format } from "date-fns";
 import { calendarAvailable, useCalendarAreas, useCalendarEvents, useCalendarOps, useCalendarStatus } from "@/data/calendar";
 import { useAway } from "@/data/away";
 import type { AwayKind } from "@/lib/away";
+import { flagEmoji } from "@/lib/countries";
+import { FlagPicker } from "@/components/trip-card";
 import { DateNav } from "@/components/date-nav";
 import { AREA_NAMES } from "@/components/calendar-event";
 import { getTextSize, setTextSize, TEXT_SIZES, type TextSize, textPx, textSizeSupported } from "@/lib/text-size";
@@ -328,6 +330,7 @@ const MODES: { kind: AwayKind; label: string; hint: string }[] = [
 
 function ModesSection() {
   const away = useAway();
+  const [flagsFor, setFlagsFor] = useState<string | null>(null);
   const today = toISO(new Date());
   return (
     <View>
@@ -353,6 +356,20 @@ function ModesSection() {
                     <GhostButton onPress={() => away.update(cur.id, { end_date: null })}>No end date</GhostButton>
                   ) : null}
                 </View>
+              ) : null}
+              {/* Travelling: where (flags show next to "Travelling mode"). A trip's own flags come from the trip. */}
+              {cur && m.kind === "travel" ? (
+                cur.source_key?.startsWith("trip:") ? (
+                  <Text style={s.fixed}>From your trip{cur.title ? ` to ${cur.title}` : ""}: change it on the Travel page.</Text>
+                ) : flagsFor === cur.id ? (
+                  <FlagPicker value={cur.countries ?? []} onChange={(countries) => away.update(cur.id, { countries })} onClose={() => setFlagsFor(null)} />
+                ) : (
+                  <View style={s.modeRow}>
+                    <Text style={s.fixed}>Where</Text>
+                    <Text style={{ fontSize: 20 }}>{(cur.countries ?? []).map(flagEmoji).join(" ") || "—"}</Text>
+                    <GhostButton onPress={() => setFlagsFor(cur.id)}>{cur.countries?.length ? "Change" : "+ Flags"}</GhostButton>
+                  </View>
+                )
               ) : null}
               {ahead.map((p) => (
                 <View key={p.id} style={s.modeRow}>
@@ -397,7 +414,7 @@ function PagesSection() {
   const { settings, update } = useSettings();
   const inMenu = new Set(settings.menuPages);
   const place = (key: MenuPage): Place => {
-    if ((key === "food" && !settings.showFood) || (key === "presents" && !settings.showPresents) || (key === "family" && !settings.showFamily) || (key === "clipboard" && !settings.showClipboard)) return "off";
+    if ((key === "food" && !settings.showFood) || (key === "presents" && !settings.showPresents) || (key === "family" && !settings.showFamily) || (key === "clipboard" && !settings.showClipboard) || (key === "travel" && !settings.showTravel) || (key === "ideas" && !settings.showIdeas)) return "off";
     return inMenu.has(key) ? "menu" : "more";
   };
   const setPlace = (key: MenuPage, next: Place) => {
@@ -408,6 +425,8 @@ function PagesSection() {
       ...(key === "presents" ? { showPresents: next !== "off" } : {}),
       ...(key === "family" ? { showFamily: next !== "off" } : {}),
       ...(key === "clipboard" ? { showClipboard: next !== "off" } : {}),
+      ...(key === "travel" ? { showTravel: next !== "off" } : {}),
+      ...(key === "ideas" ? { showIdeas: next !== "off" } : {}),
     });
   };
   const rows = PAGES.filter((p): p is (typeof PAGES)[number] & { key: MenuPage } => (MENU_PAGES as string[]).includes(p.key));
@@ -431,7 +450,7 @@ function PagesSection() {
           />
         </View>
         {rows.map((p) => {
-          const canHide = p.key === "food" || p.key === "presents" || p.key === "family" || p.key === "clipboard";
+          const canHide = p.key === "food" || p.key === "presents" || p.key === "family" || p.key === "clipboard" || p.key === "travel" || p.key === "ideas";
           // Clipboard "in the menu" is a + button in the header, not a tab.
           const menuLabel = "Menu";
           return (

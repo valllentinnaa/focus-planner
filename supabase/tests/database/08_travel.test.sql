@@ -10,7 +10,7 @@ insert into auth.users (id, email) values
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000000a","role":"authenticated"}', true);
-insert into trips (id, destination, country, start_date, end_date) values ('00000000-0000-4000-8000-0000000000e1', 'Lisbon', 'PT', '2027-05-10', '2027-05-16');
+insert into trips (id, destination, countries, start_date, end_date) values ('00000000-0000-4000-8000-0000000000e1', 'Lisbon', '{PT}', '2027-05-10', '2027-05-16');
 insert into trip_items (id, trip_id, kind, text) values
   ('00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000e1', 'pack', 'Sunscreen'),
   ('00000000-0000-4000-8000-0000000000d2', '00000000-0000-4000-8000-0000000000e1', 'todo', 'Book museum');
@@ -45,9 +45,15 @@ select is((select count(*)::int from tasks where text <> 'sneaky'), 0, 'deleting
 
 select throws_ok($$ insert into trips (destination, start_date, end_date) values ('x', '2027-05-10', '2027-05-01') $$, '23514', null, 'a trip can''t end before it starts');
 
+select lives_ok($$ insert into trips (destination, countries) values ('Someday', '{europe,JP}') $$, 'a trip without dates, with a continent and a country');
+select throws_ok($$ insert into trips (destination, countries) values ('x', '{Portugal}') $$, '23514', null, 'flags are country codes or continents');
+select throws_ok($$ insert into trips (destination, start_date) values ('x', '2027-01-01') $$, '23514', null, 'both dates or neither');
 insert into trips (id, destination, start_date, end_date) values ('00000000-0000-4000-8000-0000000000e2', 'Rome', '2027-06-01', '2027-06-03');
+insert into trip_people (trip_id, name) values ('00000000-0000-4000-8000-0000000000e2', 'Ana');
+select throws_ok($$ insert into trip_people (trip_id, email) values ('00000000-0000-4000-8000-0000000000e2', 'not-an-email') $$, '23514', null, 'emails must look like emails');
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000000b","role":"authenticated"}', true);
 select is((select count(*)::int from trips), 0, 'B can''t see A''s trips');
+select is((select count(*)::int from trip_people), 0, 'B can''t see who''s on A''s trips');
 select throws_ok($$ insert into trip_items (trip_id, kind, text) values ('00000000-0000-4000-8000-0000000000e2', 'todo', 'x') $$, '42501', null, 'B can''t add to A''s trip');
 
 select * from finish();

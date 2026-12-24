@@ -83,7 +83,8 @@ export default function WeekScreen() {
   const awayWeekPeriod = away.week(key);
   const awayStripPeriod = away.inWeek(key);
   const awayNow = !!away.now;
-  useVacationBackdrop(awayWeekPeriod?.kind === "vacation");
+  // Vacation and travelling share the backgrounds; travelling shows its flags in the title.
+  useVacationBackdrop(!!awayWeekPeriod);
 
   const { doc, patch, loading: weekLoading } = useWeek(key);
   const { tasks: weekTasks, loading: tasksLoading } = useWeekTasks(key);
@@ -305,7 +306,7 @@ export default function WeekScreen() {
 
         <PageTitle
           eyebrow={weekLabel ?? "Week"}
-          badge={awayWeekPeriod ? <VacationBadge kind={awayWeekPeriod.kind} /> : undefined}
+          badge={awayWeekPeriod ? <VacationBadge kind={awayWeekPeriod.kind} countries={awayWeekPeriod.countries ?? []} /> : undefined}
           title="Focus Plan"
           right={
             <View style={s.titleRight}>

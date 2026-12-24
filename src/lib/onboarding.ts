@@ -14,11 +14,13 @@ export const GENDERS: { value: Gender; label: string }[] = [
 /** The planner's look picked from the answer: dark for men, light otherwise (changeable in Settings). */
 export const themeForGender = (g: Gender): "light" | "dark" => (g === "man" ? "dark" : "light");
 
-export type Step = "textSize" | "food" | "presents" | "name" | "gender" | "habits" | "calm" | "colors" | "today" | "shared" | "calendar" | "done";
+export type Step = "textSize" | "food" | "presents" | "travel" | "name" | "gender" | "habits" | "calm" | "colors" | "today" | "shared" | "calendar" | "done";
 
 export type Answers = {
   food: boolean;
   presents: boolean;
+  /** Travels: the Travel page goes under More. */
+  travel: boolean;
   name: string;
   /** null: skipped. */
   gender: Gender | null;
@@ -36,7 +38,7 @@ export type Answers = {
 };
 
 export const NO_ANSWERS: Answers = {
-  food: false, presents: false, name: "", gender: null, habits: [], calm: false, colors: SUGGESTED, daily: null, body: null, shareShopping: false, shareFamily: false,
+  food: false, presents: false, travel: false, name: "", gender: null, habits: [], calm: false, colors: SUGGESTED, daily: null, body: null, shareShopping: false, shareFamily: false,
 };
 
 /** Colours come only after "keep it calm"; the calendar question only where it can be connected. */
@@ -44,7 +46,7 @@ export const NO_ANSWERS: Answers = {
 export function stepsFor(a: Pick<Answers, "calm">, calendar: boolean, textSize = false): Step[] {
   return [
     ...(textSize ? (["textSize"] as const) : []),
-    "food", "presents", "name", "gender", "habits", "calm",
+    "food", "presents", "travel", "name", "gender", "habits", "calm",
     ...(a.calm ? (["colors"] as const) : []),
     "today",
     "shared",
@@ -110,6 +112,7 @@ export function onboardingSetup(a: Answers, current: { calm: boolean; layout: Da
     gender: a.gender,
     food,
     presents: a.presents,
+    travel: a.travel,
     family: a.shareFamily || a.shareShopping,
     calm: a.calm,
     menu,
@@ -124,6 +127,6 @@ export function onboardingSetup(a: Answers, current: { calm: boolean; layout: Da
 export type Setup = ReturnType<typeof onboardingSetup>;
 
 /** The pages to list on the last screen. */
-export const setupPages = (x: Pick<Setup, "food" | "presents" | "family">) => [
-  "Today", "Week", "12 weeks", ...(x.food ? ["Food"] : []), ...(x.presents ? ["Presents"] : []), ...(x.family ? ["Family"] : []),
+export const setupPages = (x: Pick<Setup, "food" | "presents" | "family"> & { travel?: boolean }) => [
+  "Today", "Week", "12 weeks", ...(x.food ? ["Food"] : []), ...(x.presents ? ["Presents"] : []), ...(x.travel ? ["Travel"] : []), ...(x.family ? ["Family"] : []),
 ];

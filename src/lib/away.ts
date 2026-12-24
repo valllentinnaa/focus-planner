@@ -5,7 +5,7 @@ import { fromISO, toISO } from "./dates";
 
 export type AwayKind = "vacation" | "travel";
 /** end_date null: on until switched off. */
-export type AwayPeriod = { id: string; kind: AwayKind; start_date: string; end_date: string | null; title: string; source_key: string | null };
+export type AwayPeriod = { id: string; kind: AwayKind; start_date: string; end_date: string | null; title: string; source_key: string | null; countries?: string[] };
 
 /** The last day of a period (open-ended ones run on). */
 export const lastDay = (p: Pick<AwayPeriod, "end_date">) => p.end_date ?? "9999-12-31";

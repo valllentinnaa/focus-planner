@@ -23,14 +23,21 @@ export const DEFAULT_MENU: MenuPage[] = ["quarter", "clipboard"];
 export const PHONE_MAX_EXTRA = 3;
 
 export function splitMenu(
-  opts: { menuPages: readonly string[]; showFood: boolean; showPresents: boolean; showClipboard?: boolean; showFamily?: boolean },
+  opts: { menuPages: readonly string[]; showFood: boolean; showPresents: boolean; showClipboard?: boolean; showFamily?: boolean; showTravel?: boolean; showIdeas?: boolean },
   phone: boolean,
 ) {
   const showClipboard = opts.showClipboard ?? true;
   // Family is off until switched on in Settings.
   const showFamily = opts.showFamily ?? false;
   const enabled = PAGES.filter(
-    (p) => (p.key !== "food" || opts.showFood) && (p.key !== "presents" || opts.showPresents) && (p.key !== "clipboard" || showClipboard) && (p.key !== "family" || showFamily),
+    (p) =>
+      (p.key !== "food" || opts.showFood) &&
+      (p.key !== "presents" || opts.showPresents) &&
+      (p.key !== "clipboard" || showClipboard) &&
+      (p.key !== "family" || showFamily) &&
+      // Travel is off until setup or Settings turns it on; Ideas is on unless switched off.
+      (p.key !== "travel" || (opts.showTravel ?? false)) &&
+      (p.key !== "ideas" || (opts.showIdeas ?? true)),
   );
   const chosen = new Set(opts.menuPages);
   /** Clipboard in the menu = the + button, not a tab. */
