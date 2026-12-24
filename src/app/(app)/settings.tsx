@@ -98,7 +98,6 @@ export default function SettingsScreen() {
       <Column>
       <View style={s.col}>
         <AppearanceSection />
-        <AccessibilitySection />
 
         <View>
           <SectionLabel>Week</SectionLabel>
@@ -133,6 +132,8 @@ export default function SettingsScreen() {
         <GoogleCalendarSection />
 
         <ShareToClipboardSection />
+
+        <AccessibilitySection />
 
         <Hint>
           Focus Planner {Constants.expoConfig?.version} · internal build
