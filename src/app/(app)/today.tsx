@@ -61,11 +61,15 @@ export default function TodayScreen() {
   const todayISO = toISO(new Date());
   // Opening or reloading the page on an old day (the address still says yesterday) shows today.
   // A day you browse to inside the app stays.
-  const [stale] = useState(() => firstOpen() && isISODate(param) && param < todayISO);
+  // Only that first, stale address is ignored: once it's cleared, browsing back to earlier days works.
+  const [stale, setStale] = useState(() => (firstOpen() && isISODate(param) && param < todayISO ? param : null));
   useEffect(() => {
-    if (stale) router.setParams({ date: undefined });
-  }, [stale, router]);
-  const iso = isISODate(param) && !(stale && param < todayISO) ? param : todayISO;
+    if (!stale) return;
+    if (param === stale) router.setParams({ date: undefined });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- cleared once the address no longer says it
+    else setStale(null);
+  }, [stale, param, router]);
+  const iso = isISODate(param) && param !== stale ? param : todayISO;
   const goTo = (next: string) => router.setParams({ date: next });
 
   const date = fromISO(iso);
