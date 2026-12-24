@@ -1,3 +1,5 @@
+import { AwayStrip } from "@/components/away-panels";
+import { useAway } from "@/data/away";
 import { First12wCard } from "@/components/first-12w";
 import { addDays, format, startOfMonth } from "date-fns";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
@@ -137,7 +139,10 @@ export default function TodayScreen() {
   const weekTasks = useWeekTasks(toISO(monday)).tasks;
   const areaOf = (t: TaskRow) => t.area ?? (t.parent_id ? (weekTasks.find((w) => w.id === t.parent_id)?.area ?? null) : null);
   const layout = settings.dailyLayout;
-  const show = (key: BuiltinKey) => isShown(layout, key);
+  // Vacation: just the day's list and calendar (the journal waits until you're back).
+  const away = useAway();
+  const awayToday = away.on(iso);
+  const show = (key: BuiltinKey) => (awayToday ? key === "tasks" || key === "calendar" : isShown(layout, key));
   const field = (key: TextKey, label: string, lines = 1) => (
     <View key={key} style={{ flex: 1, minWidth: 0 }}>
       <SectionLabel>{label}</SectionLabel>
@@ -190,7 +195,7 @@ export default function TodayScreen() {
       ? [{ key: "water", long: false, node: <WaterTracker key="water" glasses={body.glasses} amount={waterLabel(body.waterMl, settings.waterUnit)} onChange={body.setGlasses} /> }]
       : []),
     ...(settings.trackBowel ? [{ key: "bowel", long: false, node: <BowelTracker key="bowel" count={body.bowel} onChange={body.setBowel} /> }] : []),
-    ...layout.custom.map((f) => ({ key: f.id, long: f.size === "long", node: customField(f) })),
+    ...(awayToday ? [] : layout.custom).map((f) => ({ key: f.id, long: f.size === "long", node: customField(f) })),
   ];
 
   // Drag between "Your day" and Practices / Vitamins (to fix something put in the wrong place).
@@ -223,7 +228,7 @@ export default function TodayScreen() {
     {/* Phone: swipe right to the week (Today sits after the week, like one strip). */}
     <Screen touch={isPhone ? swipeToWeek : undefined}>
       {/* Phones open on Today, so new people see the first-12W invite here too. */}
-      <First12wCard />
+      {awayToday ? null : <First12wCard />}
       <PageTitle
         eyebrow={iso === todayISO ? "Today" : format(date, "EEEE")}
         title="Daily Journal"
@@ -271,7 +276,11 @@ export default function TodayScreen() {
         }
       />
 
-      <DayFocus doc={doc} patch={patch} tasks={tasks} ops={ops} iso={iso} weekStart={toISO(monday)} dateLabel={format(date, "MMM d")} />
+      {awayToday ? (
+        <AwayStrip period={awayToday} />
+      ) : (
+        <DayFocus doc={doc} patch={patch} tasks={tasks} ops={ops} iso={iso} weekStart={toISO(monday)} dateLabel={format(date, "MMM d")} />
+      )}
 
       <Columns>
         <Column>

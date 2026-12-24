@@ -220,6 +220,19 @@ export type ClipboardAttachmentRow = {
   position: number;
 } & Timestamps;
 
+/** Dates you're away (vacation mode; traveling later). */
+export type AwayPeriodRow = {
+  id: string;
+  user_id: string;
+  kind: "vacation" | "travel";
+  start_date: string;
+  end_date: string;
+  title: string;
+  source_key: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 export type ClipboardItemRow = {
   /** A longer note behind the line ("" when none). */
   body?: string;
@@ -375,6 +388,7 @@ export type Database = {
       gift_ideas: Table<GiftIdeaRow, "person_id" | "text">;
       wishlist_items: Table<WishlistItemRow, "text">;
       clipboard_items: Table<ClipboardItemRow, never>;
+      away_periods: Table<AwayPeriodRow, "start_date" | "end_date">;
       clipboard_attachments: Table<ClipboardAttachmentRow, "item_id" | "kind" | "path">;
       ideas: Table<IdeaRow, "area">;
       goal_dump: Table<GoalDumpRow, "area">;

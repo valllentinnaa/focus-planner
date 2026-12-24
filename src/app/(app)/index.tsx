@@ -12,7 +12,14 @@ import type { DayEvent } from "@/lib/calendar-events";
 import { CalendarEventRow, EventsLoading } from "@/components/calendar-event";
 import { ShoppingLine } from "@/components/shopping-line";
 import { CheckinDateLine } from "@/components/checkin/checkin-date-line";
-import { blankRowsFor, eventRoomFor, foldLabel, pickEvents, pickTasks, taskRoomFor } from "@/lib/day-box";
+import {
+  blankRowsFor,
+  eventRoomFor,
+  foldLabel,
+  pickEvents,
+  pickTasks,
+  taskRoomFor,
+} from "@/lib/day-box";
 import { asAgendaMeal, dayAgenda, isAgendaMeal } from "@/lib/task-time";
 import type { FoodItemRow, TaskRow } from "@/lib/database.types";
 import { multiDayState } from "@/lib/multi-day";
@@ -40,8 +47,17 @@ import { CheckinNudge } from "@/components/checkin/nudge";
 import { First12wCard } from "@/components/first-12w";
 import { FriendsSharedLine } from "@/components/checkin/friends-shared";
 import { WeekReview } from "@/components/week-review";
-import { canReopenWeek, completeWeekButton, openOnLastWeek, planWeekTarget, weekBefore, weekSummary } from "@/lib/week-review";
+import {
+  canReopenWeek,
+  completeWeekButton,
+  openOnLastWeek,
+  planWeekTarget,
+  weekBefore,
+  weekSummary,
+} from "@/lib/week-review";
 import { CompleteLastWeek } from "@/components/complete-last-week";
+import { AwayStrip, VacationSuggest, WelcomeBack } from "@/components/away-panels";
+import { useAway } from "@/data/away";
 
 const NO_TASKS: TaskRow[] = [];
 
@@ -61,6 +77,11 @@ export default function WeekScreen() {
   const [pickFrom12w, setPickFrom12w] = useState(false);
   const setWeekStartState = (d: Date) => setWeekStart(mondayOf(d));
   const key = weekKey(weekStart);
+  // Vacation mode: away for most of this week → the simple week (one list, no focus or areas).
+  const away = useAway();
+  const awayWeekPeriod = away.week(key);
+  const awayStripPeriod = away.inWeek(key);
+  const awayNow = !!away.now;
 
   const { doc, patch, loading: weekLoading } = useWeek(key);
   const { tasks: weekTasks, loading: tasksLoading } = useWeekTasks(key);
@@ -83,7 +104,12 @@ export default function WeekScreen() {
   useEffect(() => {
     if (resolved.current || settingsLoading || lastWeek.loading || lastTasks.pending) return;
     const today = toISO(new Date());
-    const goBack = openOnLastWeek(lastWeek.doc.reviewSeen, lastTasks.tasks.some((t) => t.text.trim()), readShownOn(), today);
+    const goBack = openOnLastWeek(
+      lastWeek.doc.reviewSeen,
+      lastTasks.tasks.some((t) => t.text.trim()),
+      readShownOn(),
+      today,
+    );
     // Going back needs the server's answer: the copy saved on this device can be from before the
     // week was completed somewhere else (e.g. on the phone).
     if (goBack && !lastWeek.fresh) return;
@@ -97,7 +123,18 @@ export default function WeekScreen() {
       return;
     }
     if (launchDestination(settings.showDaily, wide) === "today") router.replace("/today");
-  }, [settingsLoading, settings.showDaily, wide, router, lastWeek.loading, lastWeek.fresh, lastWeek.doc.reviewSeen, lastTasks.pending, lastTasks.tasks, lastKey]);
+  }, [
+    settingsLoading,
+    settings.showDaily,
+    wide,
+    router,
+    lastWeek.loading,
+    lastWeek.fresh,
+    lastWeek.doc.reviewSeen,
+    lastTasks.pending,
+    lastTasks.tasks,
+    lastKey,
+  ]);
 
   // Otherwise: today's box is in view straight away, without scrolling for it.
   const todayBox = useRef<ComponentRef<typeof View>>(null);
@@ -105,9 +142,11 @@ export default function WeekScreen() {
 
   // Week N of 12 counts completed weeks (a skipped week doesn't count).
   const completedWeeks = useCompletedWeeks(quarter?.start_date);
-  const cw = quarter ? cycleWeek(key, quarter.start_date, completedWeeks.weeks, weekKey(new Date())) : null;
+  const cw = quarter
+    ? cycleWeek(key, quarter.start_date, completedWeeks.weeks, weekKey(new Date()))
+    : null;
   const qWeek = cw?.kind === "week" ? cw.n : null;
-  const weekLabel = cw ? cycleWeekLabel(cw) : null;
+  const weekLabel = awayWeekPeriod ? "Vacation" : cw ? cycleWeekLabel(cw) : null;
 
   // "Complete week": the week's celebration, then on to planning the next week.
   // (?review=1 opens the celebration any time, just to look again.)
@@ -133,19 +172,34 @@ export default function WeekScreen() {
   // "Start planning" (Sat–Mon): the 12W picker opens only when you ask for it.
   const planTarget = planWeekTarget(new Date());
   const planWeek = useWeek(planTarget ?? key);
-  const showPlan = !!planTarget && !!quarter && !planWeek.loading && !planWeek.doc.promptDismissed;
+  const showPlan =
+    !!planTarget &&
+    !!quarter &&
+    !planWeek.loading &&
+    !planWeek.doc.promptDismissed &&
+    !away.week(planTarget);
   const [planFor, setPlanFor] = useState<string | null>(null);
+  const planWeekFor = (target: string) => {
+    setWeekStart(fromISO(target));
+    setPlanFor(target);
+  };
   const startPlanning = () => {
-    if (!planTarget) return;
-    setWeekStart(fromISO(planTarget));
-    setPlanFor(planTarget);
+    if (planTarget) planWeekFor(planTarget);
   };
   const thisWeekKey = weekKey(new Date());
   const [completing, setCompleting] = useState(false);
   const [replayClosed, setReplayClosed] = useState(false);
   const replay = params.review === "1" && !replayClosed;
   const reviewOpen = !tasksLoading && (completing || replay);
-  const completeButton = completeWeekButton(new Date(), key, weekKey(new Date()), doc.reviewSeen);
+  const completeButtonRaw = completeWeekButton(
+    new Date(),
+    key,
+    weekKey(new Date()),
+    doc.reviewSeen,
+  );
+  // Away: no red "Complete week" nudge (you can still complete it).
+  const completeButton =
+    completeButtonRaw === "highlight" && away.week(key) ? "show" : completeButtonRaw;
   const closeReview = () => {
     setReplayClosed(true);
     if (!completing) return;
@@ -184,7 +238,10 @@ export default function WeekScreen() {
     return m;
   }, [tasks]);
 
-  const weekFocus = resolveFocus({ focus: doc.focus, focusTaskId: doc.focusTaskId, focusDone: doc.focusDone }, tasks);
+  const weekFocus = resolveFocus(
+    { focus: doc.focus, focusTaskId: doc.focusTaskId, focusDone: doc.focusDone },
+    tasks,
+  );
   const focusLink = {
     focusTaskId: weekFocus.task?.id ?? null,
     canChange: canChangeFocus(weekFocus),
@@ -194,241 +251,381 @@ export default function WeekScreen() {
   return (
     // Task rows read this to show ★ and offer "Make this the week's focus".
     <FocusLink.Provider value={focusLink}>
-    <Screen>
-      {reviewOpen ? (
-        <WeekReview
-          weekNo={qWeek}
-          summary={weekSummary(tasks, key)}
-          nextWeekEmpty={!nextWeek.loading && !nextWeek.tasks.some((t) => t.text.trim())}
-          onPlanNext={() => {
-            if (!completing) setWeekStartState(addWeeks(weekStart, 1));
-            closeReview();
-          }}
-          onClose={closeReview}
-        />
-      ) : null}
-      {starting ? <Starting12w weekLabel={`Week 1 · ${format(weekStart, "MMM d")} – ${format(addDays(weekStart, 6), "MMM d")}`} /> : null}
-      {/* The 12W picker for a new week: from "Plan next week" or after completing a week (not on its
+      <Screen>
+        {reviewOpen ? (
+          <WeekReview
+            weekNo={qWeek}
+            summary={weekSummary(tasks, key)}
+            nextWeekEmpty={!nextWeek.loading && !nextWeek.tasks.some((t) => t.text.trim())}
+            onPlanNext={() => {
+              if (!completing) setWeekStartState(addWeeks(weekStart, 1));
+              closeReview();
+            }}
+            onClose={closeReview}
+          />
+        ) : null}
+        {starting ? (
+          <Starting12w
+            weekLabel={`Week 1 · ${format(weekStart, "MMM d")} – ${format(addDays(weekStart, 6), "MMM d")}`}
+          />
+        ) : null}
+        {/* The 12W picker for a new week: from "Plan next week" or after completing a week (not on its
           own, so planning a day ahead isn't interrupted). "+ From my 12W" opens it any time. */}
-      <NewWeekDialog
-        key={key}
-        weekStart={weekStart}
-        // Not before this week's own row has loaded: until then it reads as "not dismissed".
-        enabled={planFor === key && !weekLoading && !doc.promptDismissed}
-        manual={pickFrom12w}
-        onCloseManual={() => setPickFrom12w(false)}
-        onDismiss={() => {
-          patch({ promptDismissed: true });
-          setPlanFor(null);
-        }}
-        onOpenChange={setFreshWeek}
-        onApply={(lines) => {
-          if (!pickFrom12w) {
+        <NewWeekDialog
+          key={key}
+          weekStart={weekStart}
+          // Not before this week's own row has loaded: until then it reads as "not dismissed".
+          enabled={planFor === key && !weekLoading && !doc.promptDismissed}
+          manual={pickFrom12w}
+          onCloseManual={() => setPickFrom12w(false)}
+          onDismiss={() => {
             patch({ promptDismissed: true });
             setPlanFor(null);
-          }
-          (Object.keys(lines) as (keyof typeof lines)[]).forEach((area) => {
-            lines[area].forEach((text, i) => ops.add({ kind: "area", area }, key, text, byArea[area]!.length + i, { focus: false }));
-          });
-        }}
-      />
-
-      <PageTitle
-        eyebrow={weekLabel ?? "Week"}
-        title="Focus Plan"
-        right={
-          <View style={s.titleRight}>
-            <DateNav
-              printable
-              label={`${format(weekStart, "MMM d")}  →  ${format(weekEnd, "MMM d, yyyy")}`}
-              isoValue={key}
-              onPrev={() => setWeekStartState(addWeeks(weekStart, -1))}
-              onNext={() => setWeekStartState(addWeeks(weekStart, 1))}
-              onPick={(iso) => setWeekStartState(mondayOf(fromISO(iso)))}
-            />
-            {/* This week ⇄ next week, like This 12W ⇄ Next 12W. */}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setWeekStart(key === thisWeekKey ? addWeeks(fromISO(thisWeekKey), 1) : fromISO(thisWeekKey))}
-              style={({ pressed }) => [s.complete, pressed && { opacity: 0.6 }]}
-            >
-              <Text style={s.completeText}>{key === thisWeekKey ? "Next week →" : "← This week"}</Text>
-            </Pressable>
-            {showPlan ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={startPlanning}
-                style={({ pressed }) => [s.complete, s.planOn, pressed && { opacity: 0.6 }]}
-              >
-                <Text style={[s.completeText, s.planTextOn]}>Start planning</Text>
-              </Pressable>
-            ) : null}
-            {completeButton !== "hidden" ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setCompleting(true)}
-                style={({ pressed }) => [s.complete, completeButton === "highlight" && s.completeOn, pressed && { opacity: 0.6 }]}
-              >
-                <Text style={[s.completeText, completeButton === "highlight" && s.completeTextOn]}>Complete week</Text>
-              </Pressable>
-            ) : null}
-            {canReopenWeek(key, weekKey(new Date()), doc.reviewSeen) ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Reopen this week"
-                onPress={() => {
-                  patch({ reviewSeen: false });
-                  completedWeeks.mark(key, false);
-                }}
-                hitSlop={8}
-                style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [s.reopen, (pressed || hovered) && { opacity: 1 }]}
-              >
-                <Text style={s.reopenText}>Reopen week</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        }
-      />
-
-      <RevealOnce target={todayBox} when={showToday} />
-      <First12wCard />
-      {key === thisWeekKey ? (
-        <CompleteLastWeek
-          weekKey={lastKey}
-          open={!lastWeek.loading && !lastWeek.doc.reviewSeen && lastTasks.tasks.some((t) => t.text.trim())}
-          onComplete={() => {
-            setWeekStart(fromISO(lastKey));
-            setCompleting(true);
+          }}
+          onOpenChange={setFreshWeek}
+          onApply={(lines) => {
+            if (!pickFrom12w) {
+              patch({ promptDismissed: true });
+              setPlanFor(null);
+            }
+            (Object.keys(lines) as (keyof typeof lines)[]).forEach((area) => {
+              lines[area].forEach((text, i) =>
+                ops.add({ kind: "area", area }, key, text, byArea[area]!.length + i, {
+                  focus: false,
+                }),
+              );
+            });
           }}
         />
-      ) : null}
-      <CheckinNudge />
-      <FriendsSharedLine />
-      <ClipboardNudge />
 
-      {quarter?.theme?.trim() ? (
-        <Link href="/quarter" asChild>
-          <Pressable style={s.themeReminder}>
-            <Text style={s.themeReminderLabel}>Focus this quarter</Text>
-            <Text style={s.themeReminderText}>{quarter.theme.trim()}</Text>
-          </Pressable>
-        </Link>
-      ) : null}
-
-      {/* Google stopped accepting the sign-in: one tap goes straight to Google to sign in again. */}
-      {calendar.errors.some((e) => e.error === "reconnect") ? (
-        <Pressable onPress={() => void calendarOps.connect().catch(() => undefined)} accessibilityRole="button">
-          <Text style={s.calendarWarning}>Google Calendar stopped syncing — tap to reconnect ↗</Text>
-        </Pressable>
-      ) : calendar.errors.length ? (
-        <Text style={s.calendarWarning}>{calendarProblem(calendar.errors)}</Text>
-      ) : null}
-
-
-      <SwipePager
-        labels={["Week list", "The week"]}
-        initialPage={1}
-        ratios={[35, 65]}
-        // Phone: Week list ← the week ← Today, one strip — swiping on past the week opens Today.
-        onPastEnd={settings.showDaily ? () => router.push("/today") : undefined}
-      >
-        <View style={{ gap: space.xl }}>
-          {/* Focus of the week sits at the top of the left side; the right side is all day boxes. */}
-          <WeekFocus doc={freshWeek ? { ...doc, focus: "", focusTaskId: null, focusDone: false } : doc} patch={patch} tasks={tasks} ops={ops} />
-          <GhostButton onPress={() => setPickFrom12w(true)} style={{ alignSelf: "flex-start", marginBottom: -space.md }}>
-            + From my 12W
-          </GhostButton>
-          {AREAS.map((area) => (
-            <DropZone key={area} id={`area-${area}`} onDrop={(t) => ops.move(t, { kind: "area", area })} style={s.zone} highlightStyle={s.zoneActive}>
-              <SectionLabel>{AREA_LABELS[area]}</SectionLabel>
-              <View style={{ gap: 4 }}>
-                {area === "personal" && settings.showFood ? <ShoppingLine weekStart={key} /> : null}
-                {area === "personal" && !freshWeek ? (
-                  <CheckinDateLine weekStart={key} onAdd={(text) => ops.add({ kind: "area", area: "personal" }, key, text, 0)} />
-                ) : null}
-                {(() => {
-                  // Open first, then done; the first 5 show and the rest fold into "+N more".
-                  // A new item pushes the last shown one into the fold.
-                  const habitRow = ({ habit, left, target, done, period }: (typeof habitsToPlace)[number]) => (
-                    <HabitPlanRow key={habit.id} habit={habit} left={left} target={target} done={done} period={period} weekStart={key} ops={ops} />
-                  );
-                  const taskRow = (t: TaskRow) => <TaskItem key={t.id} task={t} ops={ops} draggable showDay kids={kidsOf.get(t.id)} />;
-                  const habits = area === "development" && !freshWeek ? habitsToPlace : [];
-                  const list = byArea[area]!;
-                  // A multi-day item with nothing left (days ticked or passed) counts as done.
-                  const isDone = (t: TaskRow) => { const k = kidsOf.get(t.id); return k?.length ? multiDayState(t, k, todayISO).done : t.done; };
-                  const rows = [
-                    ...habits.filter((h) => !h.done).map(habitRow),
-                    ...list.filter((t) => !isDone(t)).map(taskRow),
-                    ...habits.filter((h) => h.done).map(habitRow),
-                    ...list.filter(isDone).map(taskRow),
-                  ];
-                  const open = showDone.has(area);
-                  const hidden = rows.filter((r, i) => i >= AREA_VISIBLE && !ops.recent.has(String(r.key))).length;
-                  return (
-                    <>
-                      {/* Lines written just now always show (even past the fold), so typing never jumps out of sight. */}
-                      {open ? rows : rows.filter((r, i) => i < AREA_VISIBLE || ops.recent.has(String(r.key)))}
-                      <BlankRows count={Math.max(1, AREA_VISIBLE - rows.length)} startOnType lead={<GripSpace />} onWrite={(text, focus) => ops.add({ kind: "area", area }, key, text, list.length, { focus })} />
-                      {hidden ? (
-                        <Pressable
-                          onPress={() => setShowDone((cur) => { const next = new Set(cur); if (open) next.delete(area); else next.add(area); return next; })}
-                          accessibilityRole="button"
-                          accessibilityState={{ expanded: open }}
-                          style={({ pressed }) => [s.doneToggle, pressed && { opacity: 0.6 }]}
-                        >
-                          <Text style={s.moreText}>{open ? "Show less ↑" : `+${hidden} more →`}</Text>
-                        </Pressable>
-                      ) : null}
-                    </>
-                  );
-                })()}
-              </View>
-            </DropZone>
-          ))}
-          {loose.length ? (
-            <View>
-              <SectionLabel>This week · unscheduled</SectionLabel>
-              <View style={{ gap: 4 }}>{loose.map((t) => <TaskItem key={t.id} task={t} ops={ops} />)}</View>
+        <PageTitle
+          eyebrow={weekLabel ?? "Week"}
+          title="Focus Plan"
+          right={
+            <View style={s.titleRight}>
+              <DateNav
+                printable
+                label={`${format(weekStart, "MMM d")}  →  ${format(weekEnd, "MMM d, yyyy")}`}
+                isoValue={key}
+                onPrev={() => setWeekStartState(addWeeks(weekStart, -1))}
+                onNext={() => setWeekStartState(addWeeks(weekStart, 1))}
+                onPick={(iso) => setWeekStartState(mondayOf(fromISO(iso)))}
+              />
+              {/* This week ⇄ next week, like This 12W ⇄ Next 12W. */}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  setWeekStart(
+                    key === thisWeekKey ? addWeeks(fromISO(thisWeekKey), 1) : fromISO(thisWeekKey),
+                  )
+                }
+                style={({ pressed }) => [s.complete, pressed && { opacity: 0.6 }]}
+              >
+                <Text style={s.completeText}>
+                  {key === thisWeekKey ? "Next week →" : "← This week"}
+                </Text>
+              </Pressable>
+              {showPlan ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={startPlanning}
+                  style={({ pressed }) => [s.complete, s.planOn, pressed && { opacity: 0.6 }]}
+                >
+                  <Text style={[s.completeText, s.planTextOn]}>Start planning</Text>
+                </Pressable>
+              ) : null}
+              {completeButton !== "hidden" ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setCompleting(true)}
+                  style={({ pressed }) => [
+                    s.complete,
+                    completeButton === "highlight" && s.completeOn,
+                    pressed && { opacity: 0.6 },
+                  ]}
+                >
+                  <Text
+                    style={[s.completeText, completeButton === "highlight" && s.completeTextOn]}
+                  >
+                    Complete week
+                  </Text>
+                </Pressable>
+              ) : null}
+              {canReopenWeek(key, weekKey(new Date()), doc.reviewSeen) ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Reopen this week"
+                  onPress={() => {
+                    patch({ reviewSeen: false });
+                    completedWeeks.mark(key, false);
+                  }}
+                  hitSlop={8}
+                  style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+                    s.reopen,
+                    (pressed || hovered) && { opacity: 1 },
+                  ]}
+                >
+                  <Text style={s.reopenText}>Reopen week</Text>
+                </Pressable>
+              ) : null}
             </View>
-          ) : null}
-        </View>
+          }
+        />
 
-        <View>
-          <View style={s.grid}>
-            {DAY_LABELS.map((label, i) => {
-              const date = addDays(weekStart, i);
-              const iso = toISO(date);
-              return (
-                <DayBox
-                  key={label}
-                  label={label}
-                  iso={iso}
-                  isToday={iso === todayISO}
-                  markRef={iso === todayISO ? todayBox : undefined}
-                  tasks={byDay[iso] ?? []}
-                  events={freshWeek ? [] : (calendar.byDay[iso] ?? [])}
-                  eventsLoading={calendar.loading}
-                  onRemoveEvent={calendarOps.hide}
-                  meals={settings.showFood && !freshWeek ? (meals.byDay[iso] ?? []) : []}
-                  onMealDone={meals.setDone}
-                  onMealTime={meals.setTime}
-                  onMealText={meals.setText}
-                  onMealOff={meals.unplan}
-                  onMealMove={meals.moveTo}
-                  journalReady={dailyWeek.loaded}
+        <RevealOnce target={todayBox} when={showToday} />
+        {awayStripPeriod ? <AwayStrip period={awayStripPeriod} /> : null}
+        {key === thisWeekKey && !awayNow ? <VacationSuggest /> : null}
+        {key === thisWeekKey ? <WelcomeBack onPlan={() => planWeekFor(thisWeekKey)} /> : null}
+        {awayNow ? null : <First12wCard />}
+        {key === thisWeekKey && !awayNow && !away.week(lastKey) ? (
+          <CompleteLastWeek
+            weekKey={lastKey}
+            open={
+              !lastWeek.loading &&
+              !lastWeek.doc.reviewSeen &&
+              lastTasks.tasks.some((t) => t.text.trim())
+            }
+            onComplete={() => {
+              setWeekStart(fromISO(lastKey));
+              setCompleting(true);
+            }}
+          />
+        ) : null}
+        {awayNow ? null : <CheckinNudge />}
+        <FriendsSharedLine />
+        <ClipboardNudge />
+
+        {quarter?.theme?.trim() && !awayWeekPeriod ? (
+          <Link href="/quarter" asChild>
+            <Pressable style={s.themeReminder}>
+              <Text style={s.themeReminderLabel}>Focus this quarter</Text>
+              <Text style={s.themeReminderText}>{quarter.theme.trim()}</Text>
+            </Pressable>
+          </Link>
+        ) : null}
+
+        {/* Google stopped accepting the sign-in: one tap goes straight to Google to sign in again. */}
+        {calendar.errors.some((e) => e.error === "reconnect") ? (
+          <Pressable
+            onPress={() => void calendarOps.connect().catch(() => undefined)}
+            accessibilityRole="button"
+          >
+            <Text style={s.calendarWarning}>
+              Google Calendar stopped syncing — tap to reconnect ↗
+            </Text>
+          </Pressable>
+        ) : calendar.errors.length ? (
+          <Text style={s.calendarWarning}>{calendarProblem(calendar.errors)}</Text>
+        ) : null}
+
+        <SwipePager
+          labels={["Week list", "The week"]}
+          initialPage={1}
+          ratios={[35, 65]}
+          // Phone: Week list ← the week ← Today, one strip — swiping on past the week opens Today.
+          onPastEnd={settings.showDaily ? () => router.push("/today") : undefined}
+        >
+          <View style={{ gap: space.xl }}>
+            {awayWeekPeriod ? (
+              // Vacation: one list for the week (items keep their area, the list just isn't split).
+              <View>
+                <SectionLabel>Your list</SectionLabel>
+                <View style={{ gap: 4 }}>
+                  {[...AREAS.flatMap((a) => byArea[a]!), ...loose].map((t) => (
+                    <TaskItem
+                      key={t.id}
+                      task={t}
+                      ops={ops}
+                      draggable
+                      showDay
+                      kids={kidsOf.get(t.id)}
+                    />
+                  ))}
+                  <BlankRows
+                    count={3}
+                    startOnType
+                    lead={<GripSpace />}
+                    onWrite={(text, focus) =>
+                      ops.add({ kind: "loose" }, key, text, loose.length, { focus })
+                    }
+                  />
+                </View>
+              </View>
+            ) : null}
+            {awayWeekPeriod ? null : (
+              <>
+                {/* Focus of the week sits at the top of the left side; the right side is all day boxes. */}
+                <WeekFocus
+                  doc={freshWeek ? { ...doc, focus: "", focusTaskId: null, focusDone: false } : doc}
+                  patch={patch}
+                  tasks={tasks}
                   ops={ops}
-                  weekStart={key}
-                  wide={wide}
-                  onOpen={() => router.push({ pathname: "/today", params: { date: iso } })}
                 />
-              );
-            })}
+                <GhostButton
+                  onPress={() => setPickFrom12w(true)}
+                  style={{ alignSelf: "flex-start", marginBottom: -space.md }}
+                >
+                  + From my 12W
+                </GhostButton>
+                {AREAS.map((area) => (
+                  <DropZone
+                    key={area}
+                    id={`area-${area}`}
+                    onDrop={(t) => ops.move(t, { kind: "area", area })}
+                    style={s.zone}
+                    highlightStyle={s.zoneActive}
+                  >
+                    <SectionLabel>{AREA_LABELS[area]}</SectionLabel>
+                    <View style={{ gap: 4 }}>
+                      {area === "personal" && settings.showFood ? (
+                        <ShoppingLine weekStart={key} />
+                      ) : null}
+                      {area === "personal" && !freshWeek ? (
+                        <CheckinDateLine
+                          weekStart={key}
+                          onAdd={(text) =>
+                            ops.add({ kind: "area", area: "personal" }, key, text, 0)
+                          }
+                        />
+                      ) : null}
+                      {(() => {
+                        // Open first, then done; the first 5 show and the rest fold into "+N more".
+                        // A new item pushes the last shown one into the fold.
+                        const habitRow = ({
+                          habit,
+                          left,
+                          target,
+                          done,
+                          period,
+                        }: (typeof habitsToPlace)[number]) => (
+                          <HabitPlanRow
+                            key={habit.id}
+                            habit={habit}
+                            left={left}
+                            target={target}
+                            done={done}
+                            period={period}
+                            weekStart={key}
+                            ops={ops}
+                          />
+                        );
+                        const taskRow = (t: TaskRow) => (
+                          <TaskItem
+                            key={t.id}
+                            task={t}
+                            ops={ops}
+                            draggable
+                            showDay
+                            kids={kidsOf.get(t.id)}
+                          />
+                        );
+                        const habits = area === "development" && !freshWeek ? habitsToPlace : [];
+                        const list = byArea[area]!;
+                        // A multi-day item with nothing left (days ticked or passed) counts as done.
+                        const isDone = (t: TaskRow) => {
+                          const k = kidsOf.get(t.id);
+                          return k?.length ? multiDayState(t, k, todayISO).done : t.done;
+                        };
+                        const rows = [
+                          ...habits.filter((h) => !h.done).map(habitRow),
+                          ...list.filter((t) => !isDone(t)).map(taskRow),
+                          ...habits.filter((h) => h.done).map(habitRow),
+                          ...list.filter(isDone).map(taskRow),
+                        ];
+                        const open = showDone.has(area);
+                        const hidden = rows.filter(
+                          (r, i) => i >= AREA_VISIBLE && !ops.recent.has(String(r.key)),
+                        ).length;
+                        return (
+                          <>
+                            {/* Lines written just now always show (even past the fold), so typing never jumps out of sight. */}
+                            {open
+                              ? rows
+                              : rows.filter(
+                                  (r, i) => i < AREA_VISIBLE || ops.recent.has(String(r.key)),
+                                )}
+                            <BlankRows
+                              count={Math.max(1, AREA_VISIBLE - rows.length)}
+                              startOnType
+                              lead={<GripSpace />}
+                              onWrite={(text, focus) =>
+                                ops.add({ kind: "area", area }, key, text, list.length, { focus })
+                              }
+                            />
+                            {hidden ? (
+                              <Pressable
+                                onPress={() =>
+                                  setShowDone((cur) => {
+                                    const next = new Set(cur);
+                                    if (open) next.delete(area);
+                                    else next.add(area);
+                                    return next;
+                                  })
+                                }
+                                accessibilityRole="button"
+                                accessibilityState={{ expanded: open }}
+                                style={({ pressed }) => [s.doneToggle, pressed && { opacity: 0.6 }]}
+                              >
+                                <Text style={s.moreText}>
+                                  {open ? "Show less ↑" : `+${hidden} more →`}
+                                </Text>
+                              </Pressable>
+                            ) : null}
+                          </>
+                        );
+                      })()}
+                    </View>
+                  </DropZone>
+                ))}
+                {loose.length ? (
+                  <View>
+                    <SectionLabel>This week · unscheduled</SectionLabel>
+                    <View style={{ gap: 4 }}>
+                      {loose.map((t) => (
+                        <TaskItem key={t.id} task={t} ops={ops} />
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+              </>
+            )}
           </View>
-        </View>
-      </SwipePager>
 
-    </Screen>
+          <View>
+            <View style={s.grid}>
+              {DAY_LABELS.map((label, i) => {
+                const date = addDays(weekStart, i);
+                const iso = toISO(date);
+                return (
+                  <DayBox
+                    away={!!awayWeekPeriod}
+                    key={label}
+                    label={label}
+                    iso={iso}
+                    isToday={iso === todayISO}
+                    markRef={iso === todayISO ? todayBox : undefined}
+                    tasks={byDay[iso] ?? []}
+                    events={freshWeek ? [] : (calendar.byDay[iso] ?? [])}
+                    eventsLoading={calendar.loading}
+                    onRemoveEvent={calendarOps.hide}
+                    meals={settings.showFood && !freshWeek ? (meals.byDay[iso] ?? []) : []}
+                    onMealDone={meals.setDone}
+                    onMealTime={meals.setTime}
+                    onMealText={meals.setText}
+                    onMealOff={meals.unplan}
+                    onMealMove={meals.moveTo}
+                    journalReady={dailyWeek.loaded}
+                    ops={ops}
+                    weekStart={key}
+                    wide={wide}
+                    onOpen={() => router.push({ pathname: "/today", params: { date: iso } })}
+                  />
+                );
+              })}
+            </View>
+          </View>
+        </SwipePager>
+      </Screen>
     </FocusLink.Provider>
   );
 }
@@ -446,7 +643,13 @@ function useMinuteClock(active: boolean) {
 
 /** A day box: its focus line (shared with the Daily journal) and its scheduled tasks. */
 /** Scrolls the page to `target` once, the first time `when` is true (once per visit). */
-function RevealOnce({ target, when }: { target: React.RefObject<ComponentRef<typeof View> | null>; when: boolean }) {
+function RevealOnce({
+  target,
+  when,
+}: {
+  target: React.RefObject<ComponentRef<typeof View> | null>;
+  when: boolean;
+}) {
   const { reveal } = useScreenScroll();
   const done = useRef(false);
   useEffect(() => {
@@ -458,7 +661,29 @@ function RevealOnce({ target, when }: { target: React.RefObject<ComponentRef<typ
   return null;
 }
 
-function DayBox({ label, iso, isToday, markRef, tasks, events, eventsLoading, onRemoveEvent, meals, onMealDone, onMealTime, onMealText, onMealOff, onMealMove, journalReady, ops, weekStart, wide, onOpen }: {
+function DayBox({
+  away,
+  label,
+  iso,
+  isToday,
+  markRef,
+  tasks,
+  events,
+  eventsLoading,
+  onRemoveEvent,
+  meals,
+  onMealDone,
+  onMealTime,
+  onMealText,
+  onMealOff,
+  onMealMove,
+  journalReady,
+  ops,
+  weekStart,
+  wide,
+  onOpen,
+}: {
+  away?: boolean;
   label: string;
   iso: string;
   isToday: boolean;
@@ -493,8 +718,12 @@ function DayBox({ label, iso, isToday, markRef, tasks, events, eventsLoading, on
   const shownMeals = meals.slice(0, Math.max(0, room - tk.shown.length));
   const hiddenMeals = meals.length - shownMeals.length;
   const hidden = ev.hidden + tk.hidden + hiddenMeals;
-  const hiddenOpen = ev.hidden + tk.hiddenOpen + meals.slice(shownMeals.length).filter((m) => !m.done).length;
-  const fit = { shown: dayAgenda(ev.shown, [...tk.shown, ...shownMeals.map(asAgendaMeal)]), hidden };
+  const hiddenOpen =
+    ev.hidden + tk.hiddenOpen + meals.slice(shownMeals.length).filter((m) => !m.done).length;
+  const fit = {
+    shown: dayAgenda(ev.shown, [...tk.shown, ...shownMeals.map(asAgendaMeal)]),
+    hidden,
+  };
   return (
     <DropZone
       id={`day-${iso}`}
@@ -504,16 +733,39 @@ function DayBox({ label, iso, isToday, markRef, tasks, events, eventsLoading, on
     >
       {markRef ? <View ref={markRef} /> : null}
       {/* Only the day's name and date open the day; the rest of the box is for writing. */}
-      <Pressable style={s.dayHead} onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Open ${label}`} hitSlop={6}>
-        <Text style={s.dayName}>{label}{isToday ? <Text style={{ color: colors.gold }}> ↗</Text> : null}</Text>
+      <Pressable
+        style={s.dayHead}
+        onPress={onOpen}
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${label}`}
+        hitSlop={6}
+      >
+        <Text style={s.dayName}>
+          {label}
+          {isToday ? <Text style={{ color: colors.gold }}> ↗</Text> : null}
+        </Text>
         <Text style={s.dayDate}>{format(fromISO(iso), "MMM d").toUpperCase()}</Text>
       </Pressable>
-      <RuleInput italicGold value={day.doc.focus} onChangeText={(v) => day.patch({ focus: v })} placeholder="focus…" style={{ fontSize: 14, marginBottom: 6 }} />
+      {away ? null : (
+        <RuleInput
+          italicGold
+          value={day.doc.focus}
+          onChangeText={(v) => day.patch({ focus: v })}
+          placeholder="focus…"
+          style={{ fontSize: 14, marginBottom: 6 }}
+        />
+      )}
       {eventsLoading ? <EventsLoading /> : null}
       <View style={{ gap: 2 }}>
         {fit.shown.map((item) =>
           item.kind === "event" ? (
-            <CalendarEventRow key={item.event.key} event={item.event} day={iso} onRemove={onRemoveEvent} hideTime={!wide} />
+            <CalendarEventRow
+              key={item.event.key}
+              event={item.event}
+              day={iso}
+              onRemove={onRemoveEvent}
+              hideTime={!wide}
+            />
           ) : isAgendaMeal(item.task) ? (
             <MealRow
               key={item.task.id}
@@ -528,17 +780,39 @@ function DayBox({ label, iso, isToday, markRef, tasks, events, eventsLoading, on
               lead={<GripSpace />}
             />
           ) : (
-            <TaskItem key={item.task.id} task={item.task} ops={ops} compact draggable inDay hideTime={!wide} />
+            <TaskItem
+              key={item.task.id}
+              task={item.task}
+              ops={ops}
+              compact
+              draggable
+              inDay
+              hideTime={!wide}
+            />
           ),
         )}
         {/* Always room to write a new task. */}
-        <BlankRows count={blankRowsFor(ev.shown.length + tk.shown.length + shownMeals.length)} size={16} startOnType lead={<GripSpace />} onWrite={(text, focus) => ops.add({ kind: "day", date: iso }, weekStart, text, tasks.length, { focus })} />
+        <BlankRows
+          count={blankRowsFor(ev.shown.length + tk.shown.length + shownMeals.length)}
+          size={16}
+          startOnType
+          lead={<GripSpace />}
+          onWrite={(text, focus) =>
+            ops.add({ kind: "day", date: iso }, weekStart, text, tasks.length, { focus })
+          }
+        />
       </View>
       {/* Footer: add on the left; what's folded away (opens the day) on the right. */}
       <View style={s.foot}>
         <View />
         {fit.hidden ? (
-          <Pressable onPress={onOpen} hitSlop={6} style={s.more} accessibilityRole="button" accessibilityLabel={`${foldLabel(fit.hidden, hiddenOpen)} on ${label}. Open the day`}>
+          <Pressable
+            onPress={onOpen}
+            hitSlop={6}
+            style={s.more}
+            accessibilityRole="button"
+            accessibilityLabel={`${foldLabel(fit.hidden, hiddenOpen)} on ${label}. Open the day`}
+          >
             <Text style={s.moreText}>{foldLabel(fit.hidden, hiddenOpen)} →</Text>
           </Pressable>
         ) : null}
@@ -549,10 +823,17 @@ function DayBox({ label, iso, isToday, markRef, tasks, events, eventsLoading, on
 
 /** One line saying which calendar had trouble (by name), instead of a vague warning. */
 function calendarProblem(errors: { error: string; calendar?: string; account: string }[]) {
-  const names = (kind: string) => [...new Set(errors.filter((e) => e.error === kind).map((e) => (e.calendar ? `“${e.calendar}”` : e.account)))];
+  const names = (kind: string) => [
+    ...new Set(
+      errors
+        .filter((e) => e.error === kind)
+        .map((e) => (e.calendar ? `“${e.calendar}”` : e.account)),
+    ),
+  ];
   const gone = names("gone");
   const failed = names("failed");
-  if (gone.length) return `${gone.join(", ")} ${gone.length > 1 ? "aren't" : "isn't"} in Google Calendar anymore, so ${gone.length > 1 ? "they've" : "it's"} been switched off here.`;
+  if (gone.length)
+    return `${gone.join(", ")} ${gone.length > 1 ? "aren't" : "isn't"} in Google Calendar anymore, so ${gone.length > 1 ? "they've" : "it's"} been switched off here.`;
   return `${failed.join(", ")} couldn't load right now — it'll try again.`;
 }
 
@@ -579,32 +860,80 @@ const s = StyleSheet.create({
   // "Complete week": burgundy outline; filled burgundy when it's time (Sunday, or last week left open).
   // "Reopen week": quiet text in the Complete week spot, for a week completed too early.
   reopen: { alignSelf: "flex-end", paddingVertical: 6, paddingHorizontal: 2, opacity: 0.7 },
-  reopenText: { fontFamily: fonts.sansMedium, fontSize: 10, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },
+  reopenText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 10,
+    letterSpacing: 2,
+    textTransform: "uppercase",
+    color: colors.mutedForeground,
+  },
   // Right edge lined up with the day boxes below.
   // Neutral like the other buttons; burgundy and filled only when it's time (Sunday, or last week left open).
-  complete: { alignSelf: "flex-end", borderWidth: 1, borderColor: colors.rule, borderRadius: 6, paddingVertical: 6, paddingHorizontal: 14 },
+  complete: {
+    alignSelf: "flex-end",
+    borderWidth: 1,
+    borderColor: colors.rule,
+    borderRadius: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+  },
   completeOn: { backgroundColor: colors.wineFill, borderColor: colors.wineLine },
   // Filled gold, like the Today button.
   planOn: { backgroundColor: colors.gold, borderColor: colors.gold },
   planTextOn: { color: colors.paper },
-  completeText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 2, textTransform: "uppercase", color: colors.ink },
+  completeText: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    letterSpacing: 2,
+    textTransform: "uppercase",
+    color: colors.ink,
+  },
   completeTextOn: { color: colors.onWine },
-  themeReminder: { borderLeftWidth: 2, borderLeftColor: colors.gold, paddingLeft: space.md, paddingVertical: 2, gap: 2 },
-  themeReminderLabel: { fontFamily: fonts.sans, fontSize: 9, letterSpacing: 2, textTransform: "uppercase", color: colors.mutedForeground },
+  themeReminder: {
+    borderLeftWidth: 2,
+    borderLeftColor: colors.gold,
+    paddingLeft: space.md,
+    paddingVertical: 2,
+    gap: 2,
+  },
+  themeReminderLabel: {
+    fontFamily: fonts.sans,
+    fontSize: 9,
+    letterSpacing: 2,
+    textTransform: "uppercase",
+    color: colors.mutedForeground,
+  },
   themeReminderText: { fontFamily: fonts.displayItalic, fontSize: 18, color: colors.gold },
   calendarWarning: { fontFamily: fonts.sans, fontSize: 12, color: colors.destructive },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
-  dayBox: { borderWidth: 1, borderColor: colors.ruleStrong, borderRadius: 4, padding: space.md, minHeight: 120, gap: 4 },
+  dayBox: {
+    borderWidth: 1,
+    borderColor: colors.ruleStrong,
+    borderRadius: 4,
+    padding: space.md,
+    minHeight: 120,
+    gap: 4,
+  },
   dayBoxCol: { flexBasis: "48%", flexGrow: 1 },
   dayBoxColNarrow: { minHeight: 96, padding: space.sm },
   dayBoxToday: { borderColor: colors.gold, backgroundColor: alpha("card", "80") },
   dayBoxDrop: { borderColor: colors.gold, backgroundColor: alpha("gold", "22") },
   zone: { borderRadius: 4 },
   zoneActive: { backgroundColor: alpha("gold", "18") },
-  foot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 4 },
+  foot: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 4,
+  },
   more: { paddingVertical: 4 },
   moreText: { fontFamily: fonts.sansMedium, fontSize: 11, letterSpacing: 1, color: colors.gold },
-  dayHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginBottom: 2 },
+  dayHead: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "baseline",
+    marginBottom: 2,
+  },
   dayName: { fontFamily: fonts.display, fontSize: 18, color: colors.ink },
   dayDate: { fontFamily: fonts.sans, fontSize: 9, letterSpacing: 2, color: colors.mutedForeground },
 });

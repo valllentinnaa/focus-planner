@@ -71,6 +71,7 @@ function useHidden() {
 }
 
 /** Events from the enabled calendars for a range of days, grouped by day, minus removed ones. */
+const NO_EVENTS: CalendarEvent[] = [];
 export function useCalendarEvents(firstISO: string, lastISO: string) {
   const userId = useUserId();
   const hidden = useHidden();
@@ -97,7 +98,7 @@ export function useCalendarEvents(firstISO: string, lastISO: string) {
     [birthdays, q.data, hidden.data],
   );
   // First load only (no cached copy yet): screens show a placeholder where events go.
-  return { byDay, errors: q.data?.errors ?? [], connected, loading: connected && q.isLoading };
+  return { byDay, events: q.data?.events ?? NO_EVENTS, errors: q.data?.errors ?? [], connected, loading: connected && q.isLoading };
 }
 
 export function useCalendarOps() {

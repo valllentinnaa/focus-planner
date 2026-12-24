@@ -3,11 +3,13 @@ import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { useAuth } from "@/data/auth";
-import { addDays } from "date-fns";
+import { addDays, format } from "date-fns";
 import { calendarAvailable, useCalendarAreas, useCalendarEvents, useCalendarOps, useCalendarStatus } from "@/data/calendar";
+import { useAway } from "@/data/away";
+import { DateNav } from "@/components/date-nav";
 import { AREA_NAMES } from "@/components/calendar-event";
 import { getTextSize, setTextSize, TEXT_SIZES, type TextSize, textPx, textSizeSupported } from "@/lib/text-size";
-import { mondayOf, toISO } from "@/lib/dates";
+import { fromISO, mondayOf, toISO } from "@/lib/dates";
 import { useRestartOnboarding, useSettings } from "@/data/profile";
 import { env } from "@/lib/env";
 import { MENU_PAGES, PAGES, PHONE_MAX_EXTRA, type MenuPage } from "@/lib/menu";
@@ -21,7 +23,7 @@ import { ShareProfileSection } from "@/components/share-profile";
 import { FamilyCircleSettings } from "@/components/family-circle";
 import { MyBirthdaySection } from "@/components/my-birthday";
 import { DeleteAccount } from "@/components/delete-account";
-import { Body, GhostButton, OutlineButton, RuleInput, SectionLabel } from "@/components/ui";
+import { Body, GhostButton, OutlineButton, RemoveButton, RuleInput, SectionLabel } from "@/components/ui";
 import { shareInUrl, shareKeyAvailable, useShareKey } from "@/data/share-key";
 import { SHORTCUT_URL } from "@/lib/share-shortcut";
 
@@ -105,6 +107,7 @@ export default function SettingsScreen() {
         </View>
 
         <PagesSection />
+        <AwaySection />
         {settings.showFamily ? <FamilyCircleSettings ownerName={name} /> : null}
         <Link href="/daily-settings" asChild>
           <Pressable style={s.navRow} accessibilityRole="link">
@@ -292,6 +295,49 @@ function AccessibilitySection() {
       </View>
       {size !== "default" ? <GhostButton onPress={() => pick("default")} style={{ alignSelf: "flex-start" }}>Reset to default</GhostButton> : null}
       <Hint>Saved on this device. Pinch-zoom works too, and your browser’s own text size is respected.</Hint>
+    </View>
+  );
+}
+
+/** Vacation mode: the dates you're away (now, or coming up). Past ones drop off the list. */
+function AwaySection() {
+  const away = useAway();
+  const today = toISO(new Date());
+  const shown = away.periods.filter((p) => p.end_date >= today);
+  return (
+    <View>
+      <SectionLabel>Away</SectionLabel>
+      <Hint>
+        Vacation mode keeps those days simple: one list, no focus, no planning reminders, and the weeks don&apos;t count against your 12.
+        It also offers itself when your Google Calendar shows time off.
+      </Hint>
+      <View style={{ marginTop: space.sm, gap: space.sm }}>
+        {shown.map((p) => (
+          <View key={p.id} style={s.pageRow}>
+            <Text style={s.toggleLabel}>{p.title.trim() || "Vacation"}</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm }}>
+              <DateNav
+                label={format(fromISO(p.start_date), "MMM d")}
+                isoValue={p.start_date}
+                onPick={(iso) => away.update(p.id, { start_date: iso, ...(iso > p.end_date ? { end_date: iso } : {}) })}
+              />
+              <Text style={s.fixed}>→</Text>
+              <DateNav
+                label={format(fromISO(p.end_date), "MMM d, yyyy")}
+                isoValue={p.end_date}
+                onPick={(iso) => away.update(p.id, { end_date: iso < p.start_date ? p.start_date : iso })}
+              />
+              <RemoveButton accessibilityLabel="Remove these dates" onPress={() => away.remove(p.id)} />
+            </View>
+          </View>
+        ))}
+        <GhostButton
+          style={{ alignSelf: "flex-start" }}
+          onPress={() => away.add({ start_date: today, end_date: toISO(addDays(new Date(), 6)) })}
+        >
+          + Add vacation dates
+        </GhostButton>
+      </View>
     </View>
   );
 }
