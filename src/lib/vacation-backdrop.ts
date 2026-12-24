@@ -35,16 +35,22 @@ const photo = (file: string, base: string) =>
 const bg = photo("vacation-light.webp", "#EBE2D8");
 const darkBg = photo("vacation-dark.webp", "#0A0A09");
 const surfaces = (wrap: (s: string) => string, b: string) => `${wrap("#fp-screen")}, ${wrap("#fp-header")} { ${b} } ${wrap("#fp-scroll")} { background-color: transparent !important; }`;
+// The phone's bottom bar sits over the page: always solid.
+const solidNav = (wrap: (s: string) => string, color: string) => `${wrap("#fp-bottom-nav")} { background-color: ${color} !important; }`;
 const CSS = `
+${solidNav(LIGHT, PALETTE.card)}
+${solidNav(DARKSEL, DARK_PALETTE.card)}
 ${LIGHT("").trim()} { ${vars} }
 ${surfaces(LIGHT, bg)}
 ${DARKSEL("").trim()} { ${darkVars} }
 ${surfaces(DARKSEL, darkBg)}
 @media (prefers-color-scheme: light) {
+  ${solidNav(SYSTEM, PALETTE.card)}
   ${SYSTEM("").trim()} { ${vars} }
   ${surfaces(SYSTEM, bg)}
 }
 @media (prefers-color-scheme: dark) {
+  ${solidNav(SYSTEM, DARK_PALETTE.card)}
   ${SYSTEM("").trim()} { ${darkVars} }
   ${surfaces(SYSTEM, darkBg)}
 }
