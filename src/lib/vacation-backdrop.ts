@@ -11,7 +11,7 @@ const CSS = `
 :root[data-vacation] #fp-screen > div { background-color: transparent !important; }
 `;
 function rule() {
-  return `background-image: url("/backgrounds/vacation-light.webp") !important; background-size: cover !important; background-position: center top !important; background-attachment: fixed !important;`;
+  return `background-image: url("/backgrounds/vacation-light.webp") !important; background-size: cover !important; background-position: right top !important; background-attachment: fixed !important;`;
 }
 
 let installed = false;
