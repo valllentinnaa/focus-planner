@@ -74,6 +74,7 @@ export function Screen({ children, touch }: { children: ReactNode; /** Touch han
       <ScreenScroll.Provider value={ctx}>
       <ScrollView
         ref={scroll}
+        nativeID="fp-scroll"
         style={s.root}
         scrollEventThrottle={32}
         onScroll={(e) => (offset.current = e.nativeEvent.contentOffset.y)}

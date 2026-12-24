@@ -33,7 +33,7 @@ const photo = (file: string, base: string) =>
   `background-color: ${base} !important; background-image: url("/backgrounds/${file}") !important; background-size: cover !important; background-position: center top !important; background-repeat: no-repeat !important; background-attachment: fixed !important;`;
 const bg = photo("vacation-light.webp", "#EBE2D8");
 const darkBg = photo("vacation-dark.webp", "#0A0A09");
-const surfaces = (wrap: (s: string) => string, b: string) => `${wrap("#fp-screen")}, ${wrap("#fp-header")} { ${b} } ${wrap("#fp-screen > div")} { background-color: transparent !important; }`;
+const surfaces = (wrap: (s: string) => string, b: string) => `${wrap("#fp-screen")}, ${wrap("#fp-header")} { ${b} } ${wrap("#fp-scroll")} { background-color: transparent !important; }`;
 const CSS = `
 ${LIGHT("").trim()} { ${vars} }
 ${surfaces(LIGHT, bg)}
