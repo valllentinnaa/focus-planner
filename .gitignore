@@ -48,3 +48,6 @@ yarn-error.*
 # supabase local
 supabase/.branches
 supabase/.temp
+dist-e2e/
+test-results/
+playwright-report/

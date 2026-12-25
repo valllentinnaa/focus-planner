@@ -21,12 +21,27 @@ export async function saveRow(
   db: Db,
   o: { table: string; keyColumn: string; keyValue: string; columns: Record<string, unknown>; conflictColumns?: string; updateOnly?: boolean },
 ): Promise<Record<string, unknown>> {
-  const q = o.updateOnly
-    ? db.from(o.table).update(o.columns).eq(o.keyColumn, o.keyValue)
-    : db.from(o.table).upsert({ ...o.columns, [o.keyColumn]: o.keyValue }, { onConflict: o.conflictColumns ?? `user_id,${o.keyColumn}` });
-  const { data, error } = await q.select("*").single();
-  if (error) throw error;
-  return data;
+  let columns = { ...o.columns };
+  // Backwards compatible: a new app version can reach a database whose migration hasn't run yet.
+  // A column the database doesn't know is left out (and the rest still saves) instead of every save
+  // failing. Bounded, so a real error still surfaces.
+  for (let attempt = 0; ; attempt++) {
+    const q = o.updateOnly
+      ? db.from(o.table).update(columns).eq(o.keyColumn, o.keyValue)
+      : db.from(o.table).upsert({ ...columns, [o.keyColumn]: o.keyValue }, { onConflict: o.conflictColumns ?? `user_id,${o.keyColumn}` });
+    const { data, error } = await q.select("*").single();
+    if (!error) return data;
+    const missing = missingColumn(error);
+    if (!missing || !(missing in columns) || attempt >= 8) throw error;
+    const { [missing]: _drop, ...rest } = columns;
+    columns = rest;
+  }
+}
+
+/** The column a PostgREST "unknown column" error (PGRST204) names, if that's what it is. */
+export function missingColumn(error: { code?: string; message?: string } | null | undefined): string | null {
+  if (!error || error.code !== "PGRST204") return null;
+  return /'([^']+)' column/.exec(error.message ?? "")?.[1] ?? null;
 }
 
 export function useDocument<T extends DocTable, Doc extends object>(opts: {

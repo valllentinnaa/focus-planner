@@ -15,7 +15,8 @@
     "export:web": "expo export --platform web",
     "db:push": "supabase db push",
     "db:reset": "supabase db reset",
-    "build:web": "EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH=1 EXPO_UNSTABLE_TREE_SHAKING=1 expo export -p web && node scripts/pwa-head.mjs && node scripts/static-pages.mjs"
+    "build:web": "EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH=1 EXPO_UNSTABLE_TREE_SHAKING=1 expo export -p web && node scripts/pwa-head.mjs && node scripts/static-pages.mjs",
+    "e2e": "playwright test"
   },
   "jest": {
     "preset": "jest-expo",
@@ -66,6 +67,7 @@
     "react-native-web": "~0.21.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@testing-library/react-native": "^14.1.0",
     "@types/aes-js": "^3.1.4",
     "@types/jest": "^30.0.0",

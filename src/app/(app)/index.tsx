@@ -79,8 +79,14 @@ export default function WeekScreen() {
   const key = weekKey(weekStart);
   // Vacation mode: away for most of this week → the simple week (one list, no focus or areas).
   const away = useAway();
-  const awayWeekPeriod = away.week(key);
-  const awayStripPeriod = away.inWeek(key);
+  // In the current week, a vacation that has already ended no longer makes it simple (you're back;
+  // "Welcome back" offers planning instead). Past weeks keep it, future weeks show it ahead.
+  const nowISO = toISO(new Date());
+  const thisMonday = weekKey(new Date());
+  const ended = (p: { end_date: string | null }) => key === thisMonday && !!p.end_date && p.end_date < nowISO;
+  const rawAwayWeek = away.week(key);
+  const awayWeekPeriod = rawAwayWeek && !ended(rawAwayWeek) ? rawAwayWeek : null;
+  const awayStripPeriod = away.periods.find((p) => p.start_date <= toISO(addDays(fromISO(key), 6)) && (p.end_date ?? "9999-12-31") >= key && !ended(p)) ?? null;
   const awayNow = !!away.now;
 
   const { doc, patch, loading: weekLoading } = useWeek(key);

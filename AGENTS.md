@@ -23,6 +23,12 @@ npx expo install --fix      # fix incompatible package versions
 
 Run lint and typecheck before declaring any task done.
 
+## QA is required
+
+Real people use the app. Follow `docs/QA.md` for every change: unit and end-to-end tests
+(`npm run e2e`, desktop and phone), a failing test first for bugs, pgTAP for database rules, and
+backwards compatibility both ways (old app + new database, new app + old database).
+
 ## Navigation & Routing
 
 - Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
