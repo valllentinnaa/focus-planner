@@ -39,18 +39,23 @@ export function DateRangeButton({ start, end, onChange, placeholder }: { start: 
   );
 }
 
-export function DateRangePicker({ start, end, onPick, onClose }: { start: string | null; end: string | null; onPick: (start: string, end: string) => void; onClose: () => void }) {
+/** single: one day (tap it and it's picked), used by every date's pencil. */
+export function DateRangePicker({ start, end, onPick, onClose, single = false }: { start: string | null; end: string | null; onPick: (start: string, end: string) => void; onClose: () => void; single?: boolean }) {
   const [month, setMonth] = useState(() => startOfMonth(start ? fromISO(start) : new Date()));
   const [first, setFirst] = useState<string | null>(null);
   const today = toISO(new Date());
   const from = first ?? start;
-  const to = first ? null : end;
+  const to = first || single ? null : end;
   const gridStart = mondayOf(startOfMonth(month));
   const last = endOfMonth(month);
   const days: Date[] = [];
   for (let d = gridStart; d <= last || days.length % 7; d = addDays(d, 1)) days.push(d);
 
   const tap = (iso: string) => {
+    if (single) {
+      onPick(iso, iso);
+      return;
+    }
     if (!first || iso < first) {
       setFirst(iso);
       return;
@@ -62,7 +67,7 @@ export function DateRangePicker({ start, end, onPick, onClose }: { start: string
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={s.backdrop} onPress={onClose} accessibilityLabel="Close">
         <Pressable style={s.card}>
-          <Text style={s.hint}>{first ? "Now tap the last day" : "Tap the first day, then the last"}</Text>
+          <Text style={s.hint}>{single ? "Tap a day" : first ? "Now tap the last day" : "Tap the first day, then the last"}</Text>
           <View style={s.head}>
             <GhostButton accessibilityLabel="Previous month" onPress={() => setMonth(addMonths(month, -1))}>
               <Text style={s.arrow}>‹</Text>
@@ -98,7 +103,9 @@ export function DateRangePicker({ start, end, onPick, onClose }: { start: string
             })}
           </View>
           <View style={s.foot}>
-            {first ? (
+            {single ? (
+              <GhostButton onPress={() => onPick(today, today)}>Today</GhostButton>
+            ) : first ? (
               <GhostButton onPress={() => onPick(first, first)}>Just this day</GhostButton>
             ) : null}
             <GhostButton onPress={onClose}>Cancel</GhostButton>

@@ -153,3 +153,19 @@ test("Settings: Accessibility sits at the bottom and text size sticks", async ({
   await expect.poll(() => page.evaluate(() => localStorage.getItem("fp.textSize"))).toBe("large");
   noErrors(errors);
 });
+
+test("Dates are picked on a calendar (vacation end date, Today)", async ({ page }) => {
+  const errors = await start(page, { away_periods: [row({ id: "a1", kind: "vacation", start_date: "2026-12-23", end_date: null, title: "", source_key: null, countries: [] })] });
+  await page.goto("/settings");
+  const until = page.getByText("Until", { exact: true }).filter({ visible: true }).first();
+  await until.scrollIntoViewIfNeeded();
+  await page.getByLabel(/No end date\. Pick a date/).filter({ visible: true }).first().click();
+  await expect(page.getByText("Tap a day")).toBeVisible();
+  await page.getByLabel("Thursday, December 31, 2026").click();
+  await expect(page.getByText("Dec 31, 2026").filter({ visible: true }).first()).toBeVisible();
+  await page.goto("/today");
+  await page.getByLabel("Edit date").filter({ visible: true }).first().click();
+  await page.getByLabel("Monday, December 21, 2026").click();
+  await expect(page).toHaveURL(/date=2026-12-21/);
+  noErrors(errors);
+});
