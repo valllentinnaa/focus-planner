@@ -10,6 +10,9 @@ export function useAway() {
   const list = useItems({ table: "away_periods", filters: {}, orderBy: ["start_date"] });
   const periods: AwayPeriod[] = list.items;
   const today = toISO(new Date());
+  const yesterday = toISO(addDays(new Date(), -1));
+  /** Ends yesterday; removed if it began today or later. */
+  const stop = (p: AwayPeriod) => (p.start_date >= today ? list.remove(p.id) : list.update(p.id, { end_date: yesterday }));
   return {
     periods,
     loading: list.loading,
@@ -28,17 +31,18 @@ export function useAway() {
     active: (kind: AwayKind) => activeOf(periods, kind, today),
     /** Switch a mode on (from today, no end date) or off (ends yesterday; removed if it began today or later). */
     toggle: (kind: AwayKind, on: boolean) => {
-      const cur = activeOf(periods, kind, today);
       if (on) {
-        if (!cur) list.add({ kind, title: "", source_key: null, start_date: today, end_date: null });
+        if (!activeOf(periods, kind, today)) list.add({ kind, title: "", source_key: null, start_date: today, end_date: null });
         return;
       }
-      if (!cur) return;
-      if (cur.start_date >= today) list.remove(cur.id);
-      else list.update(cur.id, { end_date: toISO(addDays(new Date(), -1)) });
+      // Off means off: end every period of this kind that's on today (there can be more than one,
+      // e.g. one switched on by hand and one from your calendar).
+      for (const p of periods) if (p.kind === kind && p.start_date <= today && today <= (p.end_date ?? "9999-12-31")) stop(p);
     },
-    /** End whatever is on today (the "End it" button). */
-    end: (p: AwayPeriod) => (p.start_date >= today ? list.remove(p.id) : list.update(p.id, { end_date: toISO(addDays(new Date(), -1)) })),
+    /** End it today: this period and any other of its kind that's on today. */
+    end: (period: AwayPeriod) => {
+      for (const p of periods) if (p.kind === period.kind && p.start_date <= today && today <= (p.end_date ?? "9999-12-31")) stop(p);
+    },
   };
 }
 

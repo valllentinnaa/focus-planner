@@ -56,6 +56,15 @@ async function load(table: string): Promise<Row[]> {
     return [];
   }
 }
+// One query at a time: each reads, changes and writes a whole table, so two at once would lose
+// one of the writes (a real database doesn't have this problem).
+let queue: Promise<unknown> = Promise.resolve();
+function serial<T>(job: () => Promise<T>): Promise<T> {
+  const next = queue.then(job, job);
+  queue = next.catch(() => undefined);
+  return next;
+}
+
 const store = (table: string, rows: Row[]) => AsyncStorage.setItem(PREFIX + table, JSON.stringify(rows));
 
 const stamp = (table: string, row: Row): Row => {
@@ -143,7 +152,7 @@ class Query implements PromiseLike<Result<unknown>> {
     onfulfilled?: ((value: Result<unknown>) => R1 | PromiseLike<R1>) | null,
     onrejected?: ((reason: unknown) => R2 | PromiseLike<R2>) | null,
   ) {
-    return this.run().then(onfulfilled, onrejected);
+    return serial(() => this.run()).then(onfulfilled, onrejected);
   }
 }
 
@@ -278,7 +287,7 @@ async function rpc(fn: string, args: Record<string, unknown>): Promise<Result<un
 }
 
 export function createFakeDb() {
-  return { from: (table: string) => new Query(table), rpc };
+  return { from: (table: string) => new Query(table), rpc: (fn: string, args: Record<string, unknown>) => serial(() => rpc(fn, args)) };
 }
 
 export async function clearDemoData() {
