@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { useAuth } from "@/data/auth";
 import { addDays, format } from "date-fns";
-import { calendarAvailable, useCalendarAreas, useCalendarEvents, useCalendarOps, useCalendarStatus } from "@/data/calendar";
+import { calendarAvailable, useCalendarAreas, useCalendarEvents, useCalendarOps, useCalendarStatus, type CalendarAccount } from "@/data/calendar";
 import { useAway } from "@/data/away";
 import type { AwayKind } from "@/lib/away";
 import { flagEmoji } from "@/lib/countries";
@@ -485,9 +485,9 @@ function Segmented({ options, value, onChange }: { options: [string, string][]; 
 }
 
 const CONNECT_RESULT: Record<string, string> = {
-  connected: "Google Calendar connected.",
+  connected: "Calendar connected.",
   cancelled: "Connecting was cancelled.",
-  error: "Couldn't connect Google Calendar. Please try again.",
+  error: "Couldn't connect the calendar. Please try again.",
 };
 
 function GoogleCalendarSection() {
@@ -500,7 +500,7 @@ function GoogleCalendarSection() {
   const monday = mondayOf(new Date());
   const { errors } = useCalendarEvents(toISO(monday), toISO(addDays(monday, 6)));
   const needsReconnect = new Set(errors.filter((e) => e.error === "reconnect").map((e) => e.account));
-  const reconnect = () => ops.connect().catch(() => setMessage(CONNECT_RESULT.error!));
+  const reconnect = (a: CalendarAccount) => ops.connect({ email: a.email, provider: a.provider }).catch(() => setMessage(CONNECT_RESULT.error!));
   // Back from Google (web redirect lands here fresh): show the outcome once.
   const [message, setMessage] = useState<string | null>(() => (result ? (CONNECT_RESULT[result] ?? null) : null));
   const { refreshAll } = ops;
@@ -514,7 +514,7 @@ function GoogleCalendarSection() {
   if (!calendarAvailable) {
     return (
       <View>
-        <SectionLabel large>Google Calendar</SectionLabel>
+        <SectionLabel large>Calendars</SectionLabel>
         <Body muted>Not available in demo mode.</Body>
       </View>
     );
@@ -522,25 +522,27 @@ function GoogleCalendarSection() {
 
   return (
     <View>
-      <SectionLabel large>Google Calendar</SectionLabel>
-      <Hint>Events show in your Day, Week and Month. ✕ on an event asks first: delete it in Google (once you allow edits for that account) or only hide it in the planner.</Hint>
+      <SectionLabel large>Calendars</SectionLabel>
+      <Hint>Google and Outlook / Teams. Events show in your Day, Week and Month. ✕ on an event asks first: delete it in the calendar (once you allow edits for that account) or only hide it in the planner.</Hint>
 
       {accounts.map((a) => (
         <View key={a.id} style={s.account}>
           <View style={s.accountHead}>
-            <Text style={s.accountEmail}>{a.email || "Google account"}</Text>
+            <Text style={s.accountEmail}>
+              {a.email || "Account"} <Text style={s.accountKind}>· {a.provider === "microsoft" ? "Outlook" : "Google"}</Text>
+            </Text>
             {needsReconnect.has(a.email) ? (
-              <OutlineButton gold onPress={reconnect}>Reconnect</OutlineButton>
+              <OutlineButton gold onPress={() => reconnect(a)}>Reconnect</OutlineButton>
             ) : null}
             <GhostButton disabled={ops.busy} onPress={() => ops.disconnect(a.id)}>Disconnect</GhostButton>
           </View>
           {needsReconnect.has(a.email) ? (
-            <Text style={s.reconnectNote}>Google stopped letting the planner read this calendar. Reconnect and sign in with {a.email || "this account"} again — your settings stay.</Text>
+            <Text style={s.reconnectNote}>{a.provider === "microsoft" ? "Microsoft" : "Google"} stopped letting the planner read this calendar. Reconnect and sign in with {a.email || "this account"} again — your settings stay.</Text>
           ) : null}
           {a.canWrite ? (
             <Text style={s.reconnectNote}>Can add and delete events.</Text>
           ) : (
-            <GhostButton onPress={() => ops.connect({ write: true, email: a.email }).catch(() => setMessage(CONNECT_RESULT.error!))} style={{ alignSelf: "flex-start" }}>
+            <GhostButton onPress={() => ops.connect({ write: true, email: a.email, provider: a.provider }).catch(() => setMessage(CONNECT_RESULT.error!))} style={{ alignSelf: "flex-start" }}>
               Allow adding & deleting events →
             </GhostButton>
           )}
@@ -561,7 +563,14 @@ function GoogleCalendarSection() {
           disabled={loading}
           onPress={() => ops.connect().catch(() => setMessage(CONNECT_RESULT.error!))}
         >
-          {accounts.length ? "+ Add another account" : "Connect Google Calendar"}
+          {accounts.some((a) => a.provider !== "microsoft") ? "+ Google account" : "Connect Google Calendar"}
+        </OutlineButton>
+        <OutlineButton
+          gold
+          disabled={loading}
+          onPress={() => ops.connect({ provider: "microsoft" }).catch(() => setMessage(CONNECT_RESULT.error!))}
+        >
+          {accounts.some((a) => a.provider === "microsoft") ? "+ Outlook account" : "Connect Outlook / Teams"}
         </OutlineButton>
         {accounts.length ? (
           <>
@@ -657,5 +666,6 @@ const s = StyleSheet.create({
   account: { marginTop: space.md, borderLeftWidth: 2, borderLeftColor: colors.rule, paddingLeft: space.md },
   accountHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   accountEmail: { fontFamily: fonts.sansMedium, fontSize: 13, color: colors.ink },
+  accountKind: { fontFamily: fonts.sans, color: colors.mutedForeground },
   calActions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md, marginTop: space.md },
 });

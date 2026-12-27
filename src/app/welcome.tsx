@@ -30,6 +30,7 @@ export default function Welcome() {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [own, setOwn] = useState<string[]>([""]);
   const [saving, setSaving] = useState(false);
+  const [opening, setOpening] = useState<"google" | "microsoft">("google");
   const [error, setError] = useState<string | null>(null);
   const steps = stepsFor(answers, calendarAvailable, !!zoomSize);
   const i = steps.indexOf(step);
@@ -66,14 +67,15 @@ export default function Welcome() {
     if (await save()) router.replace("/");
   };
   // Google's sign-in leaves the app on web, so everything is saved first. It comes back to Settings.
-  const connectCalendar = async () => {
+  const connectCalendar = async (provider: "google" | "microsoft" = "google") => {
     if (!(await save())) return;
+    setOpening(provider);
     try {
-      await calendar.connect();
+      await calendar.connect(provider === "microsoft" ? { provider } : undefined);
       if (Platform.OS !== "web") router.replace("/");
     } catch {
       setSaving(false);
-      setError("Couldn't open Google. You can connect it later in Settings.");
+      setError(`Couldn't open ${provider === "microsoft" ? "Microsoft" : "Google"}. You can connect it later in Settings.`);
     }
   };
 
@@ -374,10 +376,11 @@ export default function Welcome() {
               <>
                 <Hero icon={CalendarDays} />
                 <Eyebrow>Calendar</Eyebrow>
-                <Display italic style={s.title}>Do you use Google Calendar?</Display>
+                <Display italic style={s.title}>Do you use Google or Outlook calendar?</Display>
                 <Text style={s.lead}>Your events show up in your planner by themselves. We only read them, unless you allow more in Settings.</Text>
                 {error ? <Text style={s.error}>{error}</Text> : null}
-                <Gold disabled={saving} onPress={connectCalendar}>{saving ? "Opening Google…" : "Connect it now"}</Gold>
+                <Gold disabled={saving} onPress={() => void connectCalendar("google")}>{saving && opening === "google" ? "Opening Google…" : "Connect Google"}</Gold>
+                <Gold disabled={saving} onPress={() => void connectCalendar("microsoft")}>{saving && opening === "microsoft" ? "Opening Microsoft…" : "Connect Outlook / Teams"}</Gold>
                 {/* Always works, even while Google is opening (or if that never finished). */}
                 <GhostButton
                   style={s.skip}

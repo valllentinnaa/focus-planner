@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { X } from "lucide-react-native";
-import { calendarAvailable, useCalendarOps, useCalendarStatus, writableCalendars, writeError } from "@/data/calendar";
+import { calendarAvailable, providerName, providerOf, useCalendarOps, useCalendarStatus, writableCalendars, writeError } from "@/data/calendar";
 import type { CalendarEvent , DayEvent } from "@/lib/calendar-events";
 import { dayChipLabel, fromISO, toISO } from "@/lib/dates";
 import { parseHM } from "@/lib/task-time";
@@ -19,9 +19,11 @@ const isOccurrence = (key: string) => /_\d{8}(T\d{6}Z?)?$/.test(key);
 /** × on a calendar event: delete it in Google (if allowed), or only take it off the planner. */
 export function RemoveEventDialog({ event, onHide, onClose }: { event: DayEvent; onHide: () => void; onClose: () => void }) {
   const ops = useCalendarOps();
+  const status = useCalendarStatus();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fromGoogle = !!event.account;
+  const where = providerName(providerOf(status.accounts, event.account));
   const del = async () => {
     setBusy(true);
     setError(null);
@@ -38,18 +40,18 @@ export function RemoveEventDialog({ event, onHide, onClose }: { event: DayEvent;
       {event.canEdit ? (
         <Text style={s.hint}>
           {event.organizer === false
-            ? "Delete it from your Google Calendar? You're a guest, so it stays on the organiser's calendar."
-            : "Delete it from Google Calendar? Anyone invited is told it's cancelled."}
+            ? `Delete it from your ${where}? You're a guest, so it stays on the organiser's calendar.`
+            : `Delete it from ${where}? Anyone invited is told it's cancelled.`}
           {isOccurrence(event.key) ? " Only this time — the rest of the series stays." : ""}
         </Text>
       ) : (
-        <Text style={s.hint}>Take it off the planner? It stays in {fromGoogle ? "Google Calendar" : "Presents"}.</Text>
+        <Text style={s.hint}>Take it off the planner? It stays in {fromGoogle ? where : "Presents"}.</Text>
       )}
       {error ? <Text style={s.error}>{error}</Text> : null}
       <View style={s.buttons}>
         {event.canEdit ? (
           <Pressable disabled={busy} onPress={del} accessibilityRole="button" style={({ pressed }) => [s.danger, (pressed || busy) && { opacity: 0.6 }]}>
-            <Text style={s.dangerText}>{busy ? "Deleting…" : "Delete in Google Calendar"}</Text>
+            <Text style={s.dangerText}>{busy ? "Deleting…" : `Delete in ${where}`}</Text>
           </Pressable>
         ) : null}
         <Pressable
@@ -65,7 +67,7 @@ export function RemoveEventDialog({ event, onHide, onClose }: { event: DayEvent;
         </Pressable>
         <GhostButton onPress={onClose} style={{ alignSelf: "center" }}>Keep it</GhostButton>
       </View>
-      {fromGoogle && !event.canEdit ? <AllowEdits emails={[event.account!]} note="To delete events in Google from here too:" /> : null}
+      {fromGoogle && !event.canEdit ? <AllowEdits emails={[event.account!]} note={`To delete events in ${where} from here too:`} /> : null}
     </Sheet>
   );
 }
@@ -112,6 +114,10 @@ export function AddEventSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const chosen = sorted.find((c) => c.id === calId) ?? sorted[0];
+  // Google and Outlook accounts both connected: "your calendar"; one kind: its name.
+  const kinds = new Set(status.accounts.map((a) => a.provider ?? "google"));
+  const sheetName = kinds.size > 1 ? "your calendar" : providerName([...kinds][0]);
+  const teams = chosen?.provider === "microsoft";
   const time = parseHM(timeText);
   const ready = !!title.trim() && !!chosen && (allDay || !!time) && !busy;
   const days = Array.from({ length: 7 }, (_, i) => addDays(fromISO(initial.date), i));
@@ -141,12 +147,12 @@ export function AddEventSheet({
   };
 
   return (
-    <Sheet title="Add to Google Calendar" onClose={onClose}>
+    <Sheet title={`Add to ${sheetName}`} onClose={onClose}>
       {!status.loading && !cals.length ? (
         status.accounts.length ? (
           <AllowEdits emails={status.accounts.map((a) => a.email)} note="First, let the planner add events to your calendar:" path="today?gcal=add" />
         ) : (
-          <Text style={s.hint}>Connect a Google account in Settings first.</Text>
+          <Text style={s.hint}>Connect a Google or Outlook calendar in Settings first.</Text>
         )
       ) : (
         <>
@@ -186,7 +192,7 @@ export function AddEventSheet({
           <Text style={s.group}>Details</Text>
           <RuleInput value={description} onChangeText={setDescription} placeholder="Notes for the invite (optional)" accessibilityLabel="Description" autoGrow maxLength={8000} />
           <View style={s.chips}>
-            <Chip on={meet} label={meet ? "✓ Google Meet link" : "+ Google Meet link"} onPress={() => setMeet(!meet)} />
+            <Chip on={meet} label={`${meet ? "✓" : "+"} ${teams ? "Teams meeting link" : "Google Meet link"}`} onPress={() => setMeet(!meet)} />
           </View>
           {sorted.length > 1 ? (
             <>
@@ -203,7 +209,7 @@ export function AddEventSheet({
           {error ? <Text style={s.error}>{error}</Text> : null}
           <View style={s.buttons}>
             <Pressable disabled={!ready} onPress={add} accessibilityRole="button" style={({ pressed }) => [s.primary, (!ready || pressed) && { opacity: 0.5 }]}>
-              <Text style={s.primaryText}>{busy ? "Adding…" : "Add to Google Calendar"}</Text>
+              <Text style={s.primaryText}>{busy ? "Adding…" : chosen ? `Add to ${providerName(chosen.provider)}` : "Add"}</Text>
             </Pressable>
             <GhostButton onPress={onClose} style={{ alignSelf: "center" }}>Cancel</GhostButton>
           </View>
@@ -223,7 +229,7 @@ function AllowEdits({ emails, note, path = "today" }: { emails: string[]; note: 
     <View style={s.allow}>
       <Text style={s.hint}>{note}</Text>
       {need.map((email) => (
-        <GhostButton key={email} onPress={() => void ops.connect({ write: true, email, path })} style={{ alignSelf: "flex-start" }}>
+        <GhostButton key={email} onPress={() => void ops.connect({ write: true, email, path, provider: providerOf(status.accounts, email) })} style={{ alignSelf: "flex-start" }}>
           <Text style={s.link}>Allow edits for {email} →</Text>
         </GhostButton>
       ))}

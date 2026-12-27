@@ -22,8 +22,9 @@ export function splitEventKey(key: unknown): { calendarId: string; eventId: stri
   if (at <= 0 || at === key.length - 1) return null;
   const calendarId = key.slice(0, at);
   const eventId = key.slice(at + 1);
-  // Google event ids: base32hex letters, digits, "_" for a recurring instance.
-  if (!/^[a-zA-Z0-9_]{1,1024}$/.test(eventId)) return null;
+  // Google event ids: base32hex letters, digits, "_" for a recurring instance. Outlook ids are
+  // base64: also "-", "=", "+", "/".
+  if (!/^[a-zA-Z0-9_\-=+/]{1,1024}$/.test(eventId)) return null;
   return { calendarId, eventId };
 }
 

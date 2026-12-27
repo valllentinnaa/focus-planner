@@ -269,7 +269,7 @@ export function TaskItem({
 
             {canAddEvent ? (
               <Pressable style={s.makeFocus} onPress={() => { setMenu(false); setAddingEvent(true); }}>
-                <Text style={s.postponeText}>＋  Add to Google Calendar</Text>
+                <Text style={s.postponeText}>＋  Add to calendar</Text>
               </Pressable>
             ) : null}
 

@@ -22,9 +22,9 @@ export function DeleteLinkedEvent({
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={s.backdrop} onPress={onClose} accessibilityLabel="Close">
         <Pressable style={s.card}>
-          <Text style={s.title}>Delete from Google Calendar too?</Text>
+          <Text style={s.title}>Delete from your calendar too?</Text>
           <Text style={s.body}>
-            “{title.trim() || "This task"}” is also in your Google Calendar. Deleting it there removes it from your calendar, and anyone invited is told it&apos;s cancelled.
+            “{title.trim() || "This task"}” is also in your calendar. Deleting it there removes it from your calendar, and anyone invited is told it&apos;s cancelled.
           </Text>
           {error ? <Text style={s.error}>{error}</Text> : null}
           <Pressable

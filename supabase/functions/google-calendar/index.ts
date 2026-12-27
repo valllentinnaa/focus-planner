@@ -1,6 +1,7 @@
-// Google Calendar for Focus Planner: read events; add / delete them once the user allows it.
+// Calendars for Focus Planner (Google, and Outlook / Microsoft 365 / Teams): read events; add /
+// delete them once the user allows it. One endpoint for both, so the app treats them the same.
 //
-//   POST /google-calendar/auth-url    { returnTo, write?, loginHint? } → { url }   connect an account (write: also add/delete events)
+//   POST /google-calendar/auth-url    { returnTo, write?, loginHint?, provider? } → { url }   connect an account (provider "microsoft" for Outlook)
 //   GET  /google-calendar/callback    ?code&state             → 302 back to the app
 //   POST /google-calendar/status                              → { accounts }
 //   POST /google-calendar/refresh                             → re-sync each account's calendar list
@@ -19,6 +20,7 @@
 // through to the user's own device and never stored here; the app saves only the ones they pick.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { WRITE_SCOPE, hasWriteScope, isWritableRole, newEventBody, splitEventKey } from "../_shared/calendar-write.ts";
+import { GRAPH, MS_AUTH, MS_READ_SCOPES, MS_TOKEN, MS_WRITE_SCOPE, msEventBody, msHasWriteScope, msIdentity, msShowEvent, msToAppEvent, type MsCalendar, type MsEvent } from "../_shared/outlook.ts";
 
 const GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN = "https://oauth2.googleapis.com/token";
@@ -53,6 +55,8 @@ const admin = (): SupabaseClient =>
 // this function), which Google can verify we own; without it, this function's Supabase address.
 // Must be listed under the OAuth client's "Authorized redirect URIs" in Google Cloud.
 const callbackUrl = () => Deno.env.get("GOOGLE_REDIRECT_URI") || `${env("SUPABASE_URL")}/functions/v1/google-calendar/callback`;
+// Microsoft sends you back here (listed under the Entra app's Web redirect URIs).
+const msCallbackUrl = () => Deno.env.get("MICROSOFT_REDIRECT_URI") || `${env("SUPABASE_URL")}/functions/v1/google-calendar/callback`;
 
 // ---------- crypto (one secret → separate AES and HMAC keys via HKDF) ----------
 const enc = new TextEncoder();
@@ -89,7 +93,8 @@ async function decrypt(packed: string) {
   return dec.decode(pt);
 }
 
-type State = { u: string; r: string; n: string; e: number };
+/** p: "ms" when connecting a Microsoft account. */
+type State = { u: string; r: string; n: string; e: number; p?: "ms" };
 async function signState(s: State) {
   const body = b64url(enc.encode(JSON.stringify(s)));
   const sig = await crypto.subtle.sign("HMAC", (await getKeys()).hmac, enc.encode(body));
@@ -153,9 +158,43 @@ async function googleToken(params: Record<string, string>) {
   return body as { access_token: string; refresh_token?: string; id_token?: string; expires_in: number; scope?: string };
 }
 
-type Connection = { id: string; user_id: string; email: string; refresh_token_enc: string; can_write: boolean };
+type Connection = { id: string; user_id: string; email: string; refresh_token_enc: string; can_write: boolean; provider?: string };
+const isMs = (c: Connection) => c.provider === "microsoft";
+const CONN_COLS = "id, user_id, email, refresh_token_enc, can_write, provider";
+
+// ---------- Microsoft ----------
+async function msToken(params: Record<string, string>) {
+  const res = await fetch(MS_TOKEN, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: env("MICROSOFT_CLIENT_ID"), client_secret: env("MICROSOFT_CLIENT_SECRET"), ...params }),
+  });
+  const body = await res.json();
+  if (!res.ok) throw new HttpError(res.status === 400 ? 409 : 502, body.error ?? "microsoft_token_error");
+  return body as { access_token: string; refresh_token?: string; id_token?: string; expires_in: number; scope?: string };
+}
+
+async function graph<T>(token: string, path: string, init?: { method: "POST" | "DELETE"; body?: unknown }) {
+  const res = await fetch(path.startsWith("http") ? path : `${GRAPH}${path}`, {
+    method: init?.method ?? "GET",
+    headers: { Authorization: `Bearer ${token}`, Prefer: 'outlook.timezone="UTC"', ...(init?.body ? { "Content-Type": "application/json" } : {}) },
+    body: init?.body ? JSON.stringify(init.body) : undefined,
+  });
+  if (!res.ok) throw new HttpError(res.status === 401 ? 409 : 502, `microsoft_graph_${res.status}`);
+  return (res.status === 202 || res.status === 204 ? null : await res.json()) as T;
+}
 
 async function accessTokenFor(c: Connection) {
+  if (isMs(c)) {
+    const t = await msToken({ grant_type: "refresh_token", refresh_token: await decrypt(c.refresh_token_enc) });
+    // Microsoft hands out a new refresh token each time: keep it (the old one stops working later).
+    if (t.refresh_token) {
+      const refresh_token_enc = await encrypt(t.refresh_token);
+      await admin().from("google_connections").update({ refresh_token_enc }).eq("id", c.id);
+      c.refresh_token_enc = refresh_token_enc;
+    }
+    return t.access_token;
+  }
   const t = await googleToken({ grant_type: "refresh_token", refresh_token: await decrypt(c.refresh_token_enc) });
   return t.access_token;
 }
@@ -175,7 +214,7 @@ type GCalendar = { id: string; summary: string; summaryOverride?: string; backgr
 /** Pull the account's calendar list into calendar_sources (keeps the user's on/off choices). */
 async function syncCalendars(db: SupabaseClient, c: Connection, token?: string) {
   token ??= await accessTokenFor(c);
-  const list = await gcal<{ items: GCalendar[] }>(token, "/users/me/calendarList?minAccessRole=reader&maxResults=250");
+  const list = isMs(c) ? { items: (await msCalendars(token)) } : await gcal<{ items: GCalendar[] }>(token, "/users/me/calendarList?minAccessRole=reader&maxResults=250");
   const { data: existing } = await db.from("calendar_sources").select("calendar_id").eq("connection_id", c.id);
   const known = new Set((existing ?? []).map((r) => r.calendar_id as string));
   const row = (cal: GCalendar) => ({
@@ -200,6 +239,19 @@ async function syncCalendars(db: SupabaseClient, c: Connection, token?: string) 
   }
   const gone = [...known].filter((id) => !list.items.some((cal) => cal.id === id));
   if (gone.length) await db.from("calendar_sources").delete().eq("connection_id", c.id).in("calendar_id", gone);
+}
+
+/** Outlook calendars in the same shape as Google's list (default calendar = primary, on to start). */
+async function msCalendars(token: string): Promise<GCalendar[]> {
+  const res = await graph<{ value: MsCalendar[] }>(token, "/me/calendars?$top=250&$select=id,name,hexColor,canEdit,isDefaultCalendar");
+  return (res?.value ?? []).map((cal) => ({
+    id: cal.id,
+    summary: cal.name ?? "",
+    backgroundColor: cal.hexColor || "#0078d4",
+    primary: !!cal.isDefaultCalendar,
+    selected: !!cal.isDefaultCalendar,
+    accessRole: cal.canEdit ? "owner" : "reader",
+  }));
 }
 
 type GEvent = {
@@ -244,6 +296,29 @@ async function handle(req: Request, action: string) {
     const back = (result: string) => Response.redirect(withParam(state.r, "calendar", result), 302);
     const code = url.searchParams.get("code");
     if (!code) return back("cancelled");
+    if (state.p === "ms") {
+      try {
+        // No scope here: Microsoft returns what was asked for and granted (a code works only once).
+        const t = await msToken({ grant_type: "authorization_code", code, redirect_uri: msCallbackUrl() });
+        if (!t.refresh_token || !t.id_token) return back("error");
+        const who = msIdentity(JSON.parse(dec.decode(unb64url(t.id_token.split(".")[1]!))));
+        if (!who) return back("error");
+        const { data: conn, error } = await db
+          .from("google_connections")
+          .upsert(
+            { user_id: state.u, provider: "microsoft", google_sub: who.sub, email: who.email, refresh_token_enc: await encrypt(t.refresh_token), can_write: msHasWriteScope(t.scope) },
+            { onConflict: "user_id,google_sub" },
+          )
+          .select(CONN_COLS)
+          .single();
+        if (error) throw error;
+        await syncCalendars(db, conn as Connection, t.access_token);
+        return back("connected");
+      } catch (e) {
+        console.error("ms callback", e);
+        return back("error");
+      }
+    }
     try {
       const t = await googleToken({ grant_type: "authorization_code", code, redirect_uri: callbackUrl() });
       // Granted scopes (include_granted_scopes: everything this account allowed so far).
@@ -257,7 +332,7 @@ async function handle(req: Request, action: string) {
           { user_id: state.u, google_sub: claims.sub, email: claims.email ?? "", refresh_token_enc: await encrypt(t.refresh_token), can_write: canWrite },
           { onConflict: "user_id,google_sub" },
         )
-        .select("id, user_id, email, refresh_token_enc, can_write")
+        .select(CONN_COLS)
         .single();
       if (error) throw error;
       await syncCalendars(db, conn as Connection, t.access_token);
@@ -273,7 +348,7 @@ async function handle(req: Request, action: string) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
 
   const connections = async () => {
-    const { data, error } = await db.from("google_connections").select("id, user_id, email, refresh_token_enc, can_write").eq("user_id", userId);
+    const { data, error } = await db.from("google_connections").select(CONN_COLS).eq("user_id", userId);
     if (error) throw error;
     return (data ?? []) as Connection[];
   };
@@ -281,6 +356,20 @@ async function handle(req: Request, action: string) {
   switch (action) {
     case "auth-url": {
       if (!allowedReturn(body.returnTo)) throw new HttpError(400, "returnTo not allowed");
+      if (body.provider === "microsoft") {
+        const msState = await signState({ u: userId, r: body.returnTo, n: crypto.randomUUID(), e: Date.now() + STATE_TTL_MS, p: "ms" });
+        const params = new URLSearchParams({
+          client_id: env("MICROSOFT_CLIENT_ID"),
+          redirect_uri: msCallbackUrl(),
+          response_type: "code",
+          response_mode: "query",
+          scope: [...MS_READ_SCOPES, ...(body.write === true ? [MS_WRITE_SCOPE] : [])].join(" "),
+          prompt: "select_account",
+          state: msState,
+        });
+        if (typeof body.loginHint === "string" && body.loginHint.length <= 320 && body.loginHint.includes("@")) params.set("login_hint", body.loginHint);
+        return json({ url: `${MS_AUTH}?${params}` });
+      }
       const state = await signState({ u: userId, r: body.returnTo, n: crypto.randomUUID(), e: Date.now() + STATE_TTL_MS });
       const params = new URLSearchParams({
         client_id: env("GOOGLE_CLIENT_ID"),
@@ -305,7 +394,7 @@ async function handle(req: Request, action: string) {
         .eq("user_id", userId)
         .order("summary");
       return json({
-        accounts: conns.map((c) => ({ id: c.id, email: c.email, canWrite: c.can_write, calendars: (cals ?? []).filter((k) => k.connection_id === c.id) })),
+        accounts: conns.map((c) => ({ id: c.id, email: c.email, canWrite: c.can_write, provider: c.provider ?? "google", calendars: (cals ?? []).filter((k) => k.connection_id === c.id) })),
       });
     }
 
@@ -340,6 +429,21 @@ async function handle(req: Request, action: string) {
             await Promise.all(
               mine.map(async (cal) => {
                 try {
+                  if (isMs(c)) {
+                    const q = new URLSearchParams({
+                      startDateTime: min.toISOString(),
+                      endDateTime: max.toISOString(),
+                      $top: "250",
+                      $select: "id,subject,isAllDay,isCancelled,isOrganizer,webLink,showAs,responseStatus,start,end",
+                    });
+                    let next: string | undefined = `/me/calendars/${encodeURIComponent(cal.calendar_id)}/calendarView?${q}`;
+                    for (let page = 0; next && page < 4; page++) {
+                      const res: { value?: MsEvent[]; "@odata.nextLink"?: string } | null = await graph(token, next);
+                      for (const ev of res?.value ?? []) if (msShowEvent(ev)) events.push(msToAppEvent(ev, cal, c.email, c.can_write && cal.writable));
+                      next = res?.["@odata.nextLink"];
+                    }
+                    return;
+                  }
                   const q = new URLSearchParams({
                     timeMin: min.toISOString(),
                     timeMax: max.toISOString(),
@@ -357,7 +461,7 @@ async function handle(req: Request, action: string) {
                 } catch (e) {
                   const msg = e instanceof HttpError ? e.message : String(e);
                   if (e instanceof HttpError && e.status === 409) throw e; // the sign-in itself: whole account
-                  if (/google_calendar_(404|410)$/.test(msg)) {
+                  if (/(google_calendar|microsoft_graph)_(404|410)$/.test(msg)) {
                     // Gone from Google (unsubscribed, deleted, the old Birthdays calendar): stop asking for it.
                     await db.from("calendar_sources").update({ enabled: false }).eq("user_id", userId).eq("connection_id", c.id).eq("calendar_id", cal.calendar_id);
                     errors.push({ account: c.email, error: "gone", calendar: cal.summary });
@@ -387,7 +491,8 @@ async function handle(req: Request, action: string) {
       const contacts: { id: string; name: string; month: number | null; day: number | null; year: number | null; account: string }[] = [];
       const needsAccess: string[] = [];
       const errors: { account: string; error: string }[] = [];
-      const conns = await connections();
+      // Contacts come from Google accounts (Outlook contacts aren't asked for).
+      const conns = (await connections()).filter((c) => !isMs(c));
       for (const c of conns) {
         try {
           const token = await accessTokenFor(c);
@@ -463,6 +568,16 @@ async function handle(req: Request, action: string) {
       if (!cal || !c) throw new HttpError(404, "Calendar not found");
       if (!c.can_write || !cal.writable) throw new HttpError(403, "not_allowed");
       const token = await accessTokenFor(c);
+      if (isMs(c)) {
+        const input = { title: String(body.title), date: String(body.date), allDay: body.allDay === true, time: body.time as string | null, minutes: body.minutes as number | null, timeZone: body.timeZone as string | null, location: body.location as string | null, description: body.description as string | null };
+        const path = `/me/calendars/${encodeURIComponent(cal.calendar_id)}/events`;
+        const post = (teams: boolean) => graph<MsEvent>(token, path, { method: "POST", body: msEventBody(input, teams) });
+        // A Teams link needs a work or school account: without it, add the event without the link.
+        const ev = await (made.meet ? post(true).catch(() => post(false)) : post(false)).catch((e) => {
+          throw e instanceof HttpError && /_403$/.test(e.message) ? new HttpError(403, "not_allowed") : e;
+        });
+        return json({ event: msToAppEvent(ev!, cal, c.email, true) });
+      }
       const ev = await gcal<GEvent>(token, `/calendars/${encodeURIComponent(cal.calendar_id)}/events${made.meet ? "?conferenceDataVersion=1" : ""}`, { method: "POST", body: made.body }).catch((e) => {
         throw e instanceof HttpError && /_403$/.test(e.message) ? new HttpError(403, "not_allowed") : e;
       });
@@ -483,6 +598,19 @@ async function handle(req: Request, action: string) {
       const c = conns.find((k) => (cals ?? []).some((cal) => cal.connection_id === k.id));
       if (!c) throw new HttpError(403, "not_allowed");
       const token = await accessTokenFor(c);
+      if (isMs(c)) {
+        const id = encodeURIComponent(parts.eventId);
+        try {
+          // Your own meeting: cancel it (guests are told). Someone else's: just take it off your calendar.
+          await graph(token, `/me/events/${id}/cancel`, { method: "POST", body: {} }).catch(() => graph(token, `/me/events/${id}`, { method: "DELETE" }));
+        } catch (e) {
+          const msg = e instanceof HttpError ? e.message : "";
+          if (/_(404|410)$/.test(msg)) return json({ ok: true });
+          if (/_403$/.test(msg)) throw new HttpError(403, "not_allowed");
+          throw e;
+        }
+        return json({ ok: true });
+      }
       try {
         // sendUpdates=all: guests are told it's cancelled (as Google does when you delete there).
         await gcal(token, `/calendars/${encodeURIComponent(parts.calendarId)}/events/${encodeURIComponent(parts.eventId)}?sendUpdates=all`, { method: "DELETE" });
@@ -498,7 +626,9 @@ async function handle(req: Request, action: string) {
     case "disconnect": {
       const c = (await connections()).find((k) => k.id === body.connectionId);
       if (!c) throw new HttpError(404, "Not found");
-      try {
+      // Microsoft has no single-token revoke: forgetting it here is what's possible (the app can be
+      // removed under account.microsoft.com → Privacy → Apps).
+      if (!isMs(c)) try {
         await fetch(GOOGLE_REVOKE, {
           method: "POST",
           headers: { "Content-Type": "application/x-www-form-urlencoded" },

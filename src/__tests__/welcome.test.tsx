@@ -61,16 +61,22 @@ describe("All about you", () => {
     await press("Continue");
     await press("Family to-dos");
     await press("Continue");
-    await press("Connect it now");
-    await waitFor(() => expect(mockConnect).toHaveBeenCalled());
+    await press("Connect Google");
+    await waitFor(() => expect(mockConnect).toHaveBeenCalledWith(undefined));
     expect(mockFinish.mock.calls[0][0]).toMatchObject({ food: true, presents: true, travel: true, name: "Val", gender: "man", habits: ["Read", "Piano"], calm: true, shareFamily: true, daily: ["gratitude", "notes"] });
     expect(mockFinish.mock.invocationCallOrder[0]).toBeLessThan(mockConnect.mock.invocationCallOrder[0]!);
+  });
+
+  test("Outlook / Teams connects through Microsoft", async () => {
+    await renderScreen(<Welcome />);
+    for (const t of ["Not now", "Not now", "Not now", "Skip", "Woman", "Not now", "No, show me everything", "Continue", "Just me for now", "Connect Outlook / Teams"]) await press(t);
+    await waitFor(() => expect(mockConnect).toHaveBeenCalledWith({ provider: "microsoft" }));
   });
 
   test("if saving fails, it says so and doesn't leave for Google", async () => {
     mockFinish.mockRejectedValue(new Error("offline"));
     await renderScreen(<Welcome />);
-    for (const t of ["Not now", "Not now", "Not now", "Skip", "Woman", "Not now", "No, show me everything", "Continue", "Just me for now", "Connect it now"]) await press(t);
+    for (const t of ["Not now", "Not now", "Not now", "Skip", "Woman", "Not now", "No, show me everything", "Continue", "Just me for now", "Connect Google"]) await press(t);
     await waitFor(() => expect(screen.getByText("offline")).toBeTruthy());
     expect(mockConnect).not.toHaveBeenCalled();
   });

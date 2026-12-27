@@ -7,7 +7,7 @@ import { useCurrentQuarter } from "@/data/quarter";
 import { useWeek } from "@/data/week";
 import { useDaily, useDailyWeek } from "@/data/daily";
 import { useWeekTasks, useTaskOps, type TaskOps } from "@/data/tasks";
-import { useCalendarEvents, useCalendarOps } from "@/data/calendar";
+import { providerOf, useCalendarEvents, useCalendarOps, useCalendarStatus } from "@/data/calendar";
 import type { DayEvent } from "@/lib/calendar-events";
 import { CalendarEventRow, EventsLoading } from "@/components/calendar-event";
 import { ShoppingLine } from "@/components/shopping-line";
@@ -223,6 +223,7 @@ export default function WeekScreen() {
   const weekEnd = useMemo(() => addDays(weekStart, 6), [weekStart]);
   const calendar = useCalendarEvents(key, toISO(weekEnd));
   const calendarOps = useCalendarOps();
+  const calendarStatus = useCalendarStatus();
   // One request for the week's journal entries instead of one per day box.
   const dailyWeek = useDailyWeek(key);
   const meals = useMeals(key, settings.showFood);
@@ -419,11 +420,15 @@ export default function WeekScreen() {
         {/* Google stopped accepting the sign-in: one tap goes straight to Google to sign in again. */}
         {calendar.errors.some((e) => e.error === "reconnect") ? (
           <Pressable
-            onPress={() => void calendarOps.connect().catch(() => undefined)}
+            onPress={() => {
+              // Back to the service that stopped (Google or Microsoft), on that account.
+              const email = calendar.errors.find((e) => e.error === "reconnect")?.account;
+              void calendarOps.connect({ email, provider: providerOf(calendarStatus.accounts, email) }).catch(() => undefined);
+            }}
             accessibilityRole="button"
           >
             <Text style={s.calendarWarning}>
-              Google Calendar stopped syncing — tap to reconnect ↗
+              Your calendar stopped syncing — tap to reconnect ↗
             </Text>
           </Pressable>
         ) : calendar.errors.length ? (
@@ -845,7 +850,7 @@ function calendarProblem(errors: { error: string; calendar?: string; account: st
   const gone = names("gone");
   const failed = names("failed");
   if (gone.length)
-    return `${gone.join(", ")} ${gone.length > 1 ? "aren't" : "isn't"} in Google Calendar anymore, so ${gone.length > 1 ? "they've" : "it's"} been switched off here.`;
+    return `${gone.join(", ")} ${gone.length > 1 ? "aren't" : "isn't"} in your calendar anymore, so ${gone.length > 1 ? "they've" : "it's"} been switched off here.`;
   return `${failed.join(", ")} couldn't load right now — it'll try again.`;
 }
 

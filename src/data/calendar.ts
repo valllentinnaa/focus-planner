@@ -28,11 +28,20 @@ const EVENTS_FRESH_MS = 15_000;
 export const calendarAvailable = !env.demo;
 
 export type CalendarSource = { id: string; connection_id: string; calendar_id: string; summary: string; color: string; enabled: boolean; writable?: boolean };
-export type CalendarAccount = { id: string; email: string; canWrite?: boolean; calendars: CalendarSource[] };
+/** Older servers send no provider: those accounts are Google. */
+export type CalendarProvider = "google" | "microsoft";
+export type CalendarAccount = { id: string; email: string; canWrite?: boolean; provider?: CalendarProvider; calendars: CalendarSource[] };
+/** "Google Calendar" / "Outlook" for a provider. */
+export const providerName = (p: CalendarProvider | undefined) => (p === "microsoft" ? "Outlook" : "Google Calendar");
+/** Which service an account (by address) is on. */
+export const providerOf = (accounts: CalendarAccount[], email: string | undefined): CalendarProvider =>
+  accounts.find((a) => a.email === email)?.provider ?? "google";
 /** A calendar new events can go to: on, writable, on an account that allowed edits. */
-export type WritableCalendar = CalendarSource & { email: string };
+export type WritableCalendar = CalendarSource & { email: string; provider: CalendarProvider };
 export const writableCalendars = (accounts: CalendarAccount[]): WritableCalendar[] =>
-  accounts.flatMap((a) => (a.canWrite ? a.calendars.filter((c) => c.enabled && c.writable).map((c) => ({ ...c, email: a.email })) : []));
+  accounts.flatMap((a) =>
+    a.canWrite ? a.calendars.filter((c) => c.enabled && c.writable).map((c) => ({ ...c, email: a.email, provider: a.provider ?? "google" })) : [],
+  );
 /** reconnect: the sign-in stopped working; gone: a calendar no longer exists (it's been switched off); failed: try again later. */
 type AccountError = { account: string; error: "reconnect" | "failed" | "gone"; calendar?: string };
 
@@ -173,13 +182,19 @@ export function useCalendarOps() {
   const resync = useMutation({ mutationFn: () => call("refresh"), onSettled: refreshAll });
 
   /**
-   * Send the user to Google to connect an account. Web: full-page redirect back to `path`.
-   * `contacts` also asks for read-only contacts (Presents import).
+   * Send the user to Google (or Microsoft, for Outlook) to connect an account. Web: full-page
+   * redirect back to `path`. `contacts` also asks for read-only contacts (Presents import, Google).
    */
-  const connect = useCallback(async (opts?: { contacts?: boolean; path?: string; write?: boolean; email?: string }) => {
+  const connect = useCallback(async (opts?: { contacts?: boolean; path?: string; write?: boolean; email?: string; provider?: CalendarProvider }) => {
     const path = opts?.path ?? "settings";
     const returnTo = Platform.OS === "web" ? `${window.location.origin}/${path}` : Linking.createURL(path);
-    const { url } = await call<{ url: string }>("auth-url", { returnTo, contacts: !!opts?.contacts, write: !!opts?.write, loginHint: opts?.email });
+    const { url } = await call<{ url: string }>("auth-url", {
+      returnTo,
+      contacts: !!opts?.contacts,
+      write: !!opts?.write,
+      loginHint: opts?.email,
+      ...(opts?.provider === "microsoft" ? { provider: "microsoft" } : {}),
+    });
     if (Platform.OS === "web") {
       window.location.assign(url);
       return;
@@ -291,7 +306,7 @@ export async function writeError(e: unknown): Promise<string> {
   // supabase-js FunctionsHttpError: the function's JSON is on .context (a Response).
   const ctx = (e as { context?: Response } | null)?.context;
   const body = ctx && typeof ctx.json === "function" ? ((await ctx.json().catch(() => ({}))) as { error?: string }) : {};
-  if (body.error === "not_allowed") return "Google says you can't change this calendar.";
-  if (body.error === "google_token_error" || ctx?.status === 409) return "Google needs you to sign in again — reconnect the account in Settings.";
-  return "Couldn't reach Google Calendar — please try again.";
+  if (body.error === "not_allowed") return "You're not allowed to change this calendar.";
+  if (body.error === "google_token_error" || body.error === "microsoft_token_error" || ctx?.status === 409) return "The calendar needs you to sign in again — reconnect the account in Settings.";
+  return "Couldn't reach your calendar — please try again.";
 }
